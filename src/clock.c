@@ -165,7 +165,7 @@ static void deck_power_place(void) {
     info_deck_power_at(lv_obj_get_x(obj) + x);
 }
 
-/* Time on top (seconds smaller), voltages below, both always shown. */
+/* The power on top, the time below (seconds smaller), both always shown. */
 /* The clock and the power box are set every 500 ms: a label's text or colour set again as it was is no change, which
  * LVGL would lay out and draw again all the same */
 static void label_text(lv_obj_t *label, const char *text) {
@@ -344,7 +344,9 @@ lv_obj_t * clock_init(lv_obj_t * parent) {
     lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 0);
+    /* Under the power row; 2 px down, the empty line under the digits over the border, keeps the rows apart in every font.
+     * VISION: alone in its box */
+    lv_obj_align(row, theme_shape.vision ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0, theme_shape.vision ? 0 : 2);
 
     time_label = lv_label_create(row);
     lv_obj_set_style_text_font(time_label, theme_shape.vision ? &sony_40 : &sony_38, 0);
@@ -355,14 +357,14 @@ lv_obj_t * clock_init(lv_obj_t * parent) {
     if (theme_shape.vision)
         lv_obj_add_flag(sec_label, LV_OBJ_FLAG_HIDDEN);
 
-    /* Voltages: symbols in Montserrat, numbers in Sony */
+    /* The power, over the time: symbols in Montserrat, numbers in Sony */
     row = lv_obj_create(obj);
     lv_obj_remove_style_all(row);
     lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 4, 0);
-    lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, -3);
+    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 3);
 
     for (int i = 0; i < 4; i++) {
         power_labels[i] = lv_label_create(row);
