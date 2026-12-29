@@ -2,3 +2,5 @@
 # this order. A change stays here until an official release has it (it is then skipped by itself) or the line goes.
 base-notice-skip-version
 band-keys-wrap
+battery-above-clock
+rx-only
