@@ -1,4 +1,4 @@
-# This fork's X6200 builds: every six hours a look for a new official release (or a changed branch in changes.txt),
+# This fork's X6200 builds: once a day a look for a new official release (or a changed branch in changes.txt),
 # and when there is one, a build and a release the radio's own updater finds. See README.md.
 #
 # A look, not a build: GitHub tells a fork nothing of the official project's releases, so the plan job asks, which takes
@@ -7,7 +7,7 @@ name: Fork build
 
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    - cron: '23 5 * * *'
   workflow_dispatch:
     inputs:
       test_only:
