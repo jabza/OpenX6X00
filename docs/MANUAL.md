@@ -2289,7 +2289,7 @@ Per band S-meter cal: see [S-meter](#s-meter). TCI SERVER: see
 - Theme: see [Themes](#themes). A new theme applies at once, without a restart.
 - Font: Sony Sketch, Roboto or DejaVu (default). A new font applies at once.
   Themes with their own font (Classic, Black Metal, Total Black, 1bit,
-  Amber Trey, a theme file that sets one) keep it.
+  Matrix, Amber Trey, a theme file that sets one) keep it.
 - Language: English (default), Español, Français, Nederlands, 简体中文; see
   [Languages](#languages). A new language applies at once, without a restart.
 - Broadcast names (from v0.127): tuned to a broadcast station on the air,
@@ -7341,7 +7341,7 @@ Internet radio stations, which anyone can add a station to.
 - While a station plays the speaker plays it in place of the receiver, as
   for the RX recorder's playback; the receiver comes back at Stop.
 - While a station plays the S-meter shows how loud it is, marked so that it
-  is not taken for a signal: the box says Audio (AUDIO on Codec and Ops
+  is not taken for a signal: the box says Audio (AUDIO on Matrix, Codec and Ops
   Room, AF on Black Metal and Total Black) and its scale reads -60, -40,
   -20, -10 and 0 dB of full scale where the S units were. It shows the
   receiver again the moment the station stops, and the TX meter in TX; CAT,
@@ -8348,6 +8348,7 @@ restart.
 | Total Black | designed by 2E0JFS: Black Metal on pure black with a thin grey top border on each button |
 | 1bit | black on one white, like a monochrome LCD: every pixel ink or paper, a pixel font, inverted boxes for what is on or selected, the frequency in big pixel digits, the S-meter as segments, the spectrum as black bars, the waterfall as dots (the stronger, the denser); its own font and icons |
 | Amber Trey | designed by OM0WT: an amber segment LCD over everything above the bottom buttons: the bar graph with the S, SWR/CMP and RF/ALC scales and a CW tuning aid, the filter graphic with the notch, the VFO in use in seven segments with VOX, ATU, RIT, XIT, SPLT, AGC, ATT, PRE, NB and NR under it, the other VFO in fourteen segments, the lock, A and B for which is which, TX for the one that sends, and the mode icons. Under it a spectrum strip, shown whatever Settings > Display > Spectrum says, and under that the power, IF, the time in UTC (not the local time the other themes show) and the voltage; in CW, while sending and for 10 s after decoded text, the strip takes the left half and the text runs in fourteen segments on the right. The buttons 36 px high with one line of text (an action's two lines joined with a space), a line between them, no frames; Roboto, its own font |
+| Matrix | after the Matrix rain screensaver, made to be looked at all day: steps of one green on black, the brighter the more it matters, red kept for TX and errors, amber for warnings. The boxes are a monitor's glass, with faint scan lines and a light along the top; the S-meter is a bar of blocks from dim to bright, the last lit one pale; the 3D waterfall is a green wire frame (3D colours: Strength; Blue and Waterfall stay as chosen) with the newest trace pale; the spectrum fades down from its trace. The screensaver's characters are only a backdrop: a few fall slowly, very faint, behind the 3D waterfall's traces and behind the spectrum (red and faster while the radio transmits). Nothing else moves by itself. The waterfall goes from black through green to nearly white. Share Tech Mono, its own font; Settings > Display > S-meter type and S-meter colours have no effect under it |
 | your files | `/mnt/themes/<name>.json`, or a folder `/mnt/themes/<name>/theme.json` with PNG images |
 | in the source, to copy | the source's `themes/` folder ([themes/README.md](../themes/README.md)): Holo and Material 3 (theme files), and two folders designed by Trey (rewtraw): Codec (green phosphor boxes with corner brackets, its own font, the S-meter as a SIGNAL bar) and Ops Room (amber operations-room frames, a 7-segment clock with the battery's time left, a hexagon S-meter, a red TRANSMIT band while sending). Copy one to `/mnt/themes/` |
 

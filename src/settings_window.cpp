@@ -408,7 +408,7 @@ static void font_update_cb(lv_event_t * e) {
     lv_async_call(theme_apply, (void *)1);   /* not from inside the dropdown's own event */
 }
 
-static char theme_names[16][32];   /* the list as make_theme() made it: a name by its place, the shown one may be translated */
+static char theme_names[17][32];   /* the list as make_theme() made it: a name by its place, the shown one may be translated */
 static int  n_theme_names;
 
 static void theme_update_cb(lv_event_t * e) {
@@ -1515,7 +1515,7 @@ static uint8_t make_screen_rec_split(uint8_t row) {
 /* The built-in themes and the files in /mnt/themes */
 static uint8_t make_theme(uint8_t row) {
     char      (*names)[32] = theme_names;
-    int         n = n_theme_names = theme_list(theme_names, 16);
+    int         n = n_theme_names = theme_list(theme_names, 17);    /* the built-in ones and seven files */
     std::string options;
     uint16_t    sel = 0;
 

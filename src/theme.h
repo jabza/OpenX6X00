@@ -144,6 +144,12 @@ extern "C" {
     X(finder_band,       0xf87171, 0xff5050, 0x830000, 0xff5050) /* app waterfalls: passband */ \
     X(finder_cursor,     0x34d399, 0x50ff50, 0x008300, 0x50ff50) \
     \
+    /* the 3D waterfall (waterfall_view.c) */ \
+    X(d3_grid,           0x2c3848, 0x2c3848, 0x2c3848, 0x2c3848) /* the lines on its floor */ \
+    X(d3_wall,           0x222c3a, 0x222c3a, 0x222c3a, 0x222c3a) /* and on its walls */ \
+    X(d3_trace,          0xff4020, 0xff4020, 0xff4020, 0xff4020) /* 3D colours Strength: the newest trace */ \
+    X(d3_ramp,           0x000000, 0x000000, 0x000000, 0x000000) /* and the traces in this colour by brightness; black: from blue to red */ \
+    \
     /* the screensaver (screen_saver.c): on black in every theme, the film's green */ \
     X(saver_bg,          0x000000, 0x000000, 0x000000, 0x000000) /* its ground */ \
     X(saver,             0x00ff40, 0x00ff40, 0x00ff40, 0x00ff40) /* Matrix rain: the trail, fading into the ground */ \
@@ -201,6 +207,11 @@ typedef struct {
     bool    btn_caps;       /* that text in capitals, a unit after a number kept ("FILTER HIGH 2950 Hz") */
     bool    rule;           /* accent line under the top bar and over the active button (Holo) */
     bool    codec;          /* Codec: the S-meter as a SIGNAL bar of segments, the scale under it (smeter.c) */
+    bool    matrix;         /* Matrix: its boxes drawn as a monitor's glass, the SIGNAL bar in blocks, the screensaver's
+                             * rain behind the spectrum (matrix_code.c) */
+    /* A backdrop of the theme's own behind the 3D waterfall's traces (Matrix: its rain); see d3_backdrop in
+     * waterfall_view.c. Called by the thread that draws the 3D picture */
+    void (*backdrop)(uint32_t *out, int dx, int dy, int w, int h, uint32_t ground, int16_t *lo, int16_t *hi);
     bool    vision;         /* VISION: big type for weak eyes, a low top bar, a tall frequency strip, the S-meter on a row of its own */
 #define VISION_FONT_STEPS 3 /* VISION: every font this many sizes up, apps and Settings too (fonts_scale) */
     bool    ops_room;       /* Ops Room (a theme's "ops_room": true): the clock as the activity timer in 7-segment

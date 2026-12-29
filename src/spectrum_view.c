@@ -27,6 +27,7 @@
 #include "screen_light.h"
 #include "gui_styles.h"
 #include "lcd_panel.h"
+#include "matrix_code.h"
 #include "theme.h"
 #include "util.h"
 #include "waterfall_view.h"
@@ -236,7 +237,8 @@ static lv_color_t fill_color(void) {
 /* The fill fading from its colour at the trace to the background at the bottom, the trace drawn
  * over it (after R1CBU's gradient fill, OpenX6100) */
 static bool fill_grad(void) {
-    return params.spectrum_filled.x && (param_i_get(cfg_spectrum_fill_gradient) || theme_shape.deck) &&   /* deck: always */
+    return params.spectrum_filled.x &&
+           (param_i_get(cfg_spectrum_fill_gradient) || theme_shape.deck || theme_shape.matrix) &&   /* those: always */
            !theme_shape.mono;                                                                           /* 1bit: bars */
 }
 
@@ -318,6 +320,25 @@ static void level_columns(lv_draw_ctx_t *ctx, lv_coord_t x0, lv_coord_t top, lv_
     }
 }
 
+/* Matrix: its rain behind the trace (matrix_code.c). One for each way of drawing, each its own thread's; LVGL's is the
+ * main spectrum's or the walkie's bandscope, one of them is on the screen */
+static matrix_rain_t rain_lv, rain_direct;
+
+/* In the LVGL drawing: into the draw buffer, as level_columns writes there; inside the frame, if any */
+static void rain_columns(lv_draw_ctx_t *ctx, lv_obj_t *o) {
+    lv_coord_t         bw = lv_obj_get_style_border_width(o, LV_PART_MAIN);
+    lv_area_t          in = {o->coords.x1 + bw, o->coords.y1 + bw, o->coords.x2 - bw, o->coords.y2 - bw}, clip;
+    matrix_rain_view_t v = {.w = lv_obj_get_width(o), .h = lv_obj_get_height(o), .tx = data_tx,
+                            .out = (uint32_t *)ctx->buf, .x0 = o->coords.x1 - ctx->buf_area->x1,
+                            .y0 = o->coords.y1 - ctx->buf_area->y1, .dx = 1, .dy = lv_area_get_width(ctx->buf_area),
+                            .ground = lv_color_to32(lv_obj_get_style_bg_color(o, LV_PART_MAIN)) & 0xffffff};
+
+    if (!_lv_area_intersect(&clip, ctx->clip_area, ctx->buf_area) || !_lv_area_intersect(&clip, &clip, &in)) return;
+    lv_area_move(&clip, -o->coords.x1, -o->coords.y1);
+    v.clip = clip;
+    matrix_rain_draw(&rain_lv, &v);
+}
+
 /* The trace and its peaks: a line through the points, or a column under each when filled */
 static void trace_draw(lv_draw_ctx_t *ctx, lv_obj_t *o, lv_coord_t shift, const lv_draw_line_dsc_t *body) {
     lv_coord_t         x0 = o->coords.x1 + shift, top = o->coords.y1;
@@ -352,6 +373,7 @@ static void trace_draw(lv_draw_ctx_t *ctx, lv_obj_t *o, lv_coord_t shift, const 
     grad_dsc.bg_grad.stops[0].color = fill;
     grad_dsc.bg_grad.stops[1].color = bg;
 
+    if (theme_shape.matrix && !theme_shape.mono) rain_columns(ctx, o);   /* first: behind it all */
     if (lvl) level_columns(ctx, x0, top, w, h, min, max);   /* first: the peaks and the trace over it */
     for (int i = 0; i < POINTS; i++) {
         lv_coord_t x = x0 + i * w / POINTS;
@@ -700,6 +722,13 @@ static void direct_render(void) {
     int        from, to;
 
     pthread_mutex_lock(&data_mux);
+    if (theme_shape.matrix && !theme_shape.mono) {   /* behind it all; landscape x is the strip's row POINTS - 1 - x */
+        matrix_rain_view_t v = {.w = POINTS, .h = h, .tx = data_tx, .ground = bg & 0xffffff,
+                                .clip = {0, 0, POINTS - 1, h - 1}, .out = strip + (size_t)(POINTS - 1) * h, .dx = -h,
+                                .dy = 1};
+
+        matrix_rain_draw(&rain_direct, &v);
+    }
     if (params.spectrum_peak.x && !data_tx) {
         polyline(peak_db, 0, POINTS, min, max, shift, theme_shape.mono ? line : TC(off).full, false);
     }

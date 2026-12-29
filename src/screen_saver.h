@@ -22,6 +22,12 @@ void screen_saver_show(uint8_t kind);
 
 void screen_saver_hide(void);
 
+/* The rain's characters for the Matrix theme (matrix_code.c): *n of them, each SAVER_CELL_W x SAVER_CELL_H bytes of
+ * coverage, mirrored. NULL when they could not be made */
+#define SAVER_CELL_W 16
+#define SAVER_CELL_H 24
+const uint8_t *screen_saver_glyphs(int *n);
+
 #ifdef __cplusplus
 }
 #endif
