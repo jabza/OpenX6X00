@@ -8,14 +8,17 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Branch, tag or commit
-        required: true
+        description: Branch, tag or commit; combined = the newest official release with every change of changes.txt
+        default: combined
       themes:
         description: Themes, with commas between them
         default: RF.Guru
       script:
         description: host_shots.py's commands, with ";" between them
         default: sleep 4; shot main
+      suites:
+        description: Tests to run on that build (folders of tools/), with spaces between them
+        default: ''
       sets:
         description: Settings (name=value), with commas between them
         default: ''
@@ -37,10 +40,26 @@ jobs:
     timeout-minutes: 60
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      if: inputs.ref != 'combined'
       with:
         ref: ${{ inputs.ref }}
+        path: source
         submodules: recursive
         persist-credentials: false
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      if: inputs.ref == 'combined'
+      with:
+        path: fork
+        persist-credentials: false
+    - name: The official release with this fork's changes, as build.yml makes it
+      if: inputs.ref == 'combined'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        python3 fork/fork.py plan --repo "$GITHUB_REPOSITORY" --source look --plan plan.json
+        python3 fork/fork.py prepare --source source --plan plan.json
+        git -C source submodule update --init --recursive
+        git -C source log --oneline -8 | cat
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
@@ -60,9 +79,26 @@ jobs:
     - name: Build
       run: |
         export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
-        host/build.sh build
+        export HOST_BUILD_DIR="$GITHUB_WORKSPACE/build-host"
+        source/host/build.sh build
         ccache -s | head -5
+    - name: Tests
+      if: inputs.suites != ''
+      env:
+        SUITES: ${{ inputs.suites }}
+      run: |
+        ln -sfn "$GITHUB_WORKSPACE/build-host" source/build-host
+        failed=0
+        for t in $SUITES; do
+          echo "::group::$t"
+          timeout 600 make -C "source/tools/$t" > "$t.log" 2>&1 && r=passed || { r=FAILED; failed=1; }
+          tail -40 "$t.log"
+          echo "::endgroup::"
+          echo "$t: $r. $(tail -1 "$t.log")" | tee -a "$GITHUB_STEP_SUMMARY"
+        done
+        exit $failed
     - name: Take the pictures
+      if: ${{ !cancelled() && inputs.script != '' }}
       env:
         THEMES: ${{ inputs.themes }}
         SCRIPT: ${{ inputs.script }}
@@ -73,7 +109,7 @@ jobs:
         for s in "${sets[@]}"; do args+=(--set "$s"); done
         IFS=, read -ra themes <<< "$THEMES"
         for t in "${themes[@]}"; do
-          python3 tools/screenshots/host_shots.py build-host "$SCRIPT" "screens/$t" --theme "$t" "${args[@]}"
+          python3 source/tools/screenshots/host_shots.py build-host "$SCRIPT" "screens/$t" --theme "$t" "${args[@]}"
         done
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
