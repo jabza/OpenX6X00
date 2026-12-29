@@ -475,10 +475,11 @@ void radio_start() {
     on_xvtr_pwr_change(NULL, NULL);
 
     /* Outside the amateur bands the base held at 0 W, VOX off, KEY Train on (#121): where the radio transmits and the
-     * switch, the TX ranges and a read of the own list (#247). Looked at once now, before PWR, VOX and Train go to the
-     * base below; subscribed before the split bit and the VFO in use (HW_SPLIT, HW_VFO_CUR below), which observers get
-     * in that order: held before the base moves */
+     * switch, the TX ranges and a read of the own list (#247); RX only, anywhere. Looked at once now, before PWR, VOX
+     * and Train go to the base below; subscribed before the split bit and the VFO in use (HW_SPLIT, HW_VFO_CUR below),
+     * which observers get in that order: held before the base moves */
     Subject *band_by[] = {
+        (Subject*)cfg_rx_only,
         (Subject*)cfg_fg_freq, (Subject*)cfg_bg_freq, (Subject*)cfg_band_split, (Subject*)cfg_band_tx_shift,
         (Subject*)cfg_band_current_vfo, (Subject*)cfg_transverter_0_from, (Subject*)cfg_transverter_0_to,
         (Subject*)cfg_transverter_0_shift, (Subject*)cfg_transverter_1_from, (Subject*)cfg_transverter_1_to,
@@ -1453,9 +1454,9 @@ static void tx_refused_say(int32_t freq) {
  * tuner and the SWR scan come through here; what the base keys by itself (its hand-mic PTT, VOX, the KEY jack) is
  * not, it is held at 0 W there instead (band_hold). The CW Trainer's key goes through outside the bands, where the
  * hardware transmits, its PTT is refused without a word: the key that follows it sounds. Not while the X6200's WR12
- * is out of its bypass, or may be (cfg_tx_block, #134): then nothing goes, anywhere. Nor outside South Korea's ranges
- * or the own list (cfg_tx_ranges_narrow, #247): a radio limited to them for its approval puts the base into TX
- * nowhere else, at 0 W neither; the trainer works inside them */
+ * is out of its bypass, or may be, nor with RX only on (cfg_tx_block, #134): then nothing goes, anywhere. Nor outside
+ * South Korea's ranges or the own list (cfg_tx_ranges_narrow, #247): a radio limited to them for its approval puts the
+ * base into TX nowhere else, at 0 W neither; the trainer works inside them */
 static bool tx_refused_at(int32_t freq, tx_by_t by) {
     if (!cfg_tx_refusal(freq)) {
         return false;
@@ -1533,8 +1534,10 @@ bool radio_say_no_tx(const char *what, int32_t freq, bool now) {
         msg_schedule_text_fmt("%s on %s", what, mhz);
     }
     /* Where the hardware transmits it is the bands or the TX ranges (cfg_tx_check, #247): where the switch and the
-     * list are. The WR12 holds it anywhere. Each about 30 characters, what the message box shows whole */
-    if (block) {
+     * list are. RX only and the WR12 hold it anywhere. Each about 30 characters, what the message box shows whole */
+    if (param_i_get(cfg_rx_only)) {
+        msg_schedule_text_fmt("RX only: Settings > TX Cal");
+    } else if (block) {
         msg_schedule_text_fmt("%s: no TX", block);
     } else {
         switch (cfg_tx_check(freq)) {
@@ -2166,13 +2169,18 @@ static void on_band_hold_change(Subject *subj, void *user_data) {
 }
 
 /* The base went into TX by itself while held (the hand mic's PTT, the KEY jack): the screen says why nothing goes out,
- * once while it holds. Not with KEY Train's own hold (train_note says it) nor in the CW Trainer. Radio thread */
+ * once while it holds; with RX only, which may hold it for days, at every press, not more often than every 5 s. Not
+ * with KEY Train's own hold (train_note says it) nor in the CW Trainer. Radio thread */
 static void band_note(void) {
-    int32_t f;
+    static uint64_t said;
+    int32_t         f;
+    bool            again = param_i_get(cfg_rx_only) && get_time() - said > 5000;
 
-    if (!atomic_load(&band_hold) || atomic_load(&train_hold) || cw_trainer_on() || atomic_exchange(&band_said, true)) {
+    if (!atomic_load(&band_hold) || atomic_load(&train_hold) || cw_trainer_on() ||
+        (atomic_exchange(&band_said, true) && !again)) {
         return;
     }
+    said = get_time();
     if (radio_key_refused(&f)) {
         radio_say_no_tx("0 W", f, false);
     } else {

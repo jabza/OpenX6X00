@@ -7,7 +7,8 @@
  *  - as the radio comes (TX ranges Ham bands, TX outside ham bands off): refused, "outside the amateur bands";
  *  - TX outside ham bands on: allowed, as anywhere the hardware transmits;
  *  - an own TX list covering them: still refused with the switch off (the list stays inside the amateur bands), allowed
- *    with it on; an own list not covering them, or South Korea's ranges: refused with the switch on too.
+ *    with it on; an own list not covering them, or South Korea's ranges: refused with the switch on too;
+ *  - RX only on: refused everywhere, the amateur bands too, with its own words.
  *    aerocb_tx_x6100 / aerocb_tx_x6200 <params.sql>
  */
 
@@ -83,8 +84,8 @@ int main(int argc, char **argv) {
     std::vector<int32_t> freqs = app_freqs();
 
     check(freqs.size() > 500, "frequencies of both apps", (long)freqs.size());
-    check(cfg_sm.p_tx_outside_bands.get() == 0 && cfg_sm.p_tx_ranges.get() == TX_RANGES_BANDS, "as the radio comes",
-          0);
+    check(cfg_sm.p_tx_outside_bands.get() == 0 && cfg_sm.p_tx_ranges.get() == TX_RANGES_BANDS &&
+          cfg_sm.p_rx_only.get() == 0, "as the radio comes", 0);
 
     /* The radio as it comes: nowhere, and with main's words */
     all(freqs, HAM_TX_OFF_BAND, "refused with TX outside ham bands off");
@@ -110,6 +111,24 @@ int main(int argc, char **argv) {
     all(freqs, HAM_TX_OFF_RANGE, "own list elsewhere, switch on: refused");
     cfg_sm.p_tx_ranges.set(TX_RANGES_KR);
     all(freqs, HAM_TX_OFF_RANGE, "South Korea, switch on: refused");
+
+    /* RX only: nowhere, whatever else is set, 20 m neither; the web page and Winlink show these words. Off again: as
+     * before */
+    cfg_sm.p_rx_only.set(1);
+    for (int ranges : {TX_RANGES_BANDS, TX_RANGES_KR, TX_RANGES_OWN}) {
+        cfg_sm.p_tx_ranges.set(ranges);
+        for (int32_t hz : {475000, 7100000, 14200000, 27185000, 28500000, 50313000}) {
+            char text[80];
+
+            check(cfg_tx_refusal(hz) && !strcmp(cfg_tx_refusal(hz), "RX only is on (Settings > TX Cal)"),
+                  "RX only: refused, its words", hz);
+            check(cfg_tx_refusal_text(hz, text, sizeof(text)) && strstr(text, "MHz: RX only is on"), "RX only: the line",
+                  hz);
+        }
+    }
+    cfg_sm.p_tx_ranges.set(TX_RANGES_BANDS);
+    cfg_sm.p_rx_only.set(0);
+    check(cfg_tx_refusal(14200000) == nullptr && cfg_tx_block() == nullptr, "RX only off: 20 m transmits", 0);
 
     printf("aerocb_tx (%s): %d checks, %d failed\n",
 #ifdef BOARD_X6200

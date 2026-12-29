@@ -702,6 +702,9 @@ class SettingsManager {
     Parameter<int32_t> p_digi_cap{"digi_cap", 7, [this](int32_t v) {
         return v == 5 || (v == 10 && p_digi_10w_confirmed.get()) ? v : 7;
     }, StorageType::GLOBAL, pending_writes_, {}, &global_params_};
+    // RX only: on, the radio transmits nowhere, whatever the settings below say (cfg_tx_block)
+    Parameter<int32_t> p_rx_only{"rx_only", false, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
     // TX outside the amateur bands (#121): off, only the amateur bands (ham_bands.c) and a transverter's range
     // transmit; on, wherever the hardware does, for operators licensed there (MARS, CAP...). Receive-only stays so
     Parameter<int32_t> p_tx_outside_bands{"tx_outside_bands", false, 0, 1,

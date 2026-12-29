@@ -3011,7 +3011,7 @@ What they do: see [DX Cluster](#dx-cluster).
 |---|---|
 | TX CALIBRATION | IQ offsets, band output gain, codec gain |
 | CESSB | on, level |
-| TX PROTECTION | SWR protection, [Digital power cap](#digital-mode-tx-level), TX ranges (Ham bands, South Korea, Own list), Own list file (Read again), TX outside ham bands (see [Amateur bands only](#amateur-bands-only)) |
+| TX PROTECTION | [RX only](#rx-only), SWR protection, [Digital power cap](#digital-mode-tx-level), TX ranges (Ham bands, South Korea, Own list), Own list file (Read again), TX outside ham bands (see [Amateur bands only](#amateur-bands-only)) |
 | EXTERNAL TUNER | TUNE power, W; TUNE time limit, s (see [TUNE for an external tuner](#tune-for-an-external-tuner)) |
 | S-METER | Preamp, Attenuator (X6200: on supply, on battery), RF gain a step, Measure |
 
@@ -3399,6 +3399,38 @@ Every new contact uses that power in the log and in ADIF `TX_PWR`. The
 radio's output, power limits, ALC and amplifier controls stay as they were.
 Hold the button again to clear it. An empty entry also clears it. Changing
 band or mode or restarting the radio clears it automatically.
+
+### RX only
+
+RX only keeps the radio from transmitting at all, on any band: for listening,
+for lending the radio to someone without a licence, or with no antenna
+connected. Other makes call it TX inhibit. Where: Settings > TX Cal > TX
+PROTECTION > RX only, or System > Display > Transmitter > RX only on the web
+page. Off by default. It is saved at once and stays on through switching off
+until you turn it off.
+
+With RX only on:
+
+- PTT, the digital modes, voice and CW messages, the CW Trainer's key, CAT,
+  TCI, the browser, the tuners and the SWR scan are refused. The screen says
+  "No TX on 14.074 MHz", then "RX only: Settings > TX Cal". A voice message
+  ends at once, with no "ON AIR" and no Auto call.
+- It wins over every other TX setting: TX ranges, TX outside ham bands and
+  transverters.
+- A transmission under way when you turn it on goes to 0 W at once and stops
+  (a tuner's carrier, which is the base's own, a moment later).
+- A red RX tag shows in the frequency strip, left of NR NB DNF (Black Metal,
+  Total Black and Amber Trey: under the other VFO), for as long as it is on.
+- What the base keys by itself (the hand mic's PTT, VOX, the KEY jack) the
+  radio cannot refuse. It holds it as it does
+  [outside the amateur bands](#amateur-bands-only): PWR at 0 W, VOX off, KEY
+  on Train, on the X6200 the base's own band table shut. Inside that table
+  (160 to 6 m) the hand mic's PTT still puts the base into TX at 0 W, where a
+  little RF was measured (see "Left uncovered" there). The screen says "0 W on
+  14.074 MHz", then "RX only: Settings > TX Cal". To be certain, unplug the
+  hand mic and the key.
+
+RX only has not been tried on a radio yet.
 
 ### Amateur bands only
 

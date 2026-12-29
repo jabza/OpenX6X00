@@ -78,6 +78,7 @@ ParamInt         *cfg_spectrum_fill_level = nullptr;
 ParamInt         *cfg_smeter_bar_color = nullptr;
 ParamInt         *cfg_swr_color = nullptr;
 ParamInt         *cfg_swr_protect = nullptr;
+ParamInt         *cfg_rx_only = nullptr;
 ParamInt         *cfg_tx_outside_bands = nullptr;
 ParamInt         *cfg_tx_ranges        = nullptr;
 SubjectInt       *cfg_tx_ranges_read   = nullptr;
@@ -376,6 +377,7 @@ void cfg_api_init(void (*on_db_error)(const char *)) {
     cfg_smeter_bar_color = &cfg_sm.p_smeter_bar_color;
     cfg_swr_color        = &cfg_sm.p_swr_color;
     cfg_swr_protect      = &cfg_sm.p_swr_protect;
+    cfg_rx_only          = &cfg_sm.p_rx_only;
     cfg_tx_outside_bands = &cfg_sm.p_tx_outside_bands;
     cfg_tx_ranges        = &cfg_sm.p_tx_ranges;
     cfg_tx_ranges_read   = &cfg_sm.s_tx_ranges_read;

@@ -5205,6 +5205,16 @@ static void txr_read_cb(lv_event_t *e) {
     txr_note_show();
 }
 
+/* RX only: nothing transmits, whatever the rows under it say. Saved at once: a radio switched off right after keeps it */
+static uint8_t make_rx_only(uint8_t row) {
+    wl_row_label(row, "RX only");
+    lv_obj_add_event_cb(param_switch(row, 4, 3, SMALL_3, cfg_sm.p_rx_only), [](lv_event_t *) { cfg_api_flush_all(); },
+                        LV_EVENT_VALUE_CHANGED, NULL);
+    row++;
+    lv_label_set_text(upd_line(row), "On: PTT, the apps, CW and the tuner never transmit");
+    return row + 1;
+}
+
 /* TX outside the amateur bands (#121): off by default, for operators licensed outside them. The receive-only ranges
  * stay so. The note on a line of its own: beside the switch, VISION's type ran the label into it. The TX ranges
  * before it: South Korea's and the own list win over it (#247) */
@@ -5292,6 +5302,7 @@ static void make_txcal_page() {
     }
 
     row = card_begin("TX PROTECTION");
+    row = make_rx_only(row);
     row = make_swr_protect(row);
     wl_row_label(row, "Digital power cap");
     row_choice(row++, 1, 3, SMALL_3, "5 W\n7 W\n10 W", digital_cap_index(), digital_cap_cb, NULL);

@@ -179,6 +179,7 @@ static const struct {
                                                                  * freq_strip.c follow it */
     {"tx_ranges", &cfg_sm.p_tx_ranges, TX_RANGES_BANDS, TX_RANGES_OWN},  /* TX Cal (#247): the same; Own list reads
                                                                            * its file first (disp_apply) */
+    {"rx_only", &cfg_sm.p_rx_only, 0, 1},              /* TX Cal: live, as TX outside ham bands */
     {"wspr_hop", &cfg_sm.p_wspr_hop, 0, 1},             /* WSPR band hopping (#190), the web Digital modes page: */
     {"wspr_bands", &cfg_sm.p_wspr_bands, 0, WSPR_HOP_MAX},   /* live, dialog_wspr.c reads them at each cycle */
 #ifdef BOARD_X6200
@@ -225,7 +226,7 @@ static bool closeup_shown(const char *name) {
 /* LVGL thread */
 static void disp_apply(void *arg) {
     disp_set_t *d = (disp_set_t *)arg;
-    bool        tx = !strcmp(d->name, "tx_ranges") || !strcmp(d->name, "tx_outside_bands");
+    bool        tx = !strcmp(d->name, "tx_ranges") || !strcmp(d->name, "tx_outside_bands") || !strcmp(d->name, "rx_only");
 
     if (!strcmp(d->name, "tx_ranges") && d->val == TX_RANGES_OWN) {
         cfg_tx_ranges_load();       /* the file as it is now, as Settings does (#247) */

@@ -143,6 +143,7 @@ typedef struct fake_subj {
     X(ParamInt, cfg_qsk_time) \
     X(ParamInt, cfg_rfgain) \
     X(ParamInt, cfg_rit) \
+    X(ParamInt, cfg_rx_only) \
     X(ParamInt, cfg_speaker_off) \
     X(ParamInt, cfg_squelch) \
     X(ParamInt, cfg_swr_protect) \
@@ -237,6 +238,7 @@ void fake_cfg_init(void) {
     s_cfg_vox_on.i            = 1;
     s_cfg_key_train.i         = 0;
     s_cfg_wr12.i              = 0;
+    s_cfg_rx_only.i           = 0;
     s_cfg_tx_outside_bands.i  = 0;
     s_cfg_tx_ranges.i         = TX_RANGES_BANDS;
     s_cfg_key_tone.i          = 700;
@@ -389,6 +391,7 @@ void cfg_tx_block_set(const char *(*block)(void)) {
 }
 
 const char *cfg_tx_block(void) {
+    if (s_cfg_rx_only.i) return "RX only is on (Settings > TX Cal)";
     return tx_block ? tx_block() : NULL;
 }
 

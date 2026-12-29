@@ -143,6 +143,7 @@ lv_obj_t *info_init(lv_obj_t *parent) {
     subject_subscribe_delayed((Subject *)cfg_band_tx_shift, vfo_update, NULL);
     subject_subscribe_delayed((Subject *)cfg_fg_freq, vfo_update, NULL);    /* where it transmits, for the colour */
     subject_subscribe_delayed((Subject *)cfg_bg_freq, vfo_update, NULL);
+    subject_subscribe_delayed((Subject *)cfg_rx_only, vfo_update, NULL);
     subject_subscribe_delayed((Subject *)cfg_tx_outside_bands, vfo_update, NULL);
     subject_subscribe_delayed((Subject *)cfg_tx_ranges, vfo_update, NULL);          /* the TX ranges (#247) */
     subject_subscribe_delayed((Subject *)cfg_tx_ranges_read, vfo_update, NULL);
