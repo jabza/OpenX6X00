@@ -4,3 +4,4 @@ base-notice-skip-version
 band-keys-wrap
 battery-above-clock
 rx-only
+matrix-theme
