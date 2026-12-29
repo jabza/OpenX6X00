@@ -8,8 +8,10 @@ builds there.
 
 ## How it works
 
-- Once a day the workflow [Fork build](.github/workflows/build.yml) looks for a new official release, or a new commit on
-  one of my branches. When there is one it builds (about two hours) and makes a [release](../../releases/latest).
+- Every six hours the workflow [Fork build](.github/workflows/build.yml) looks for a new official release, or a new
+  commit on one of my branches. When there is one it builds (about two hours) and makes a
+  [release](../../releases/latest); when there is none the look ends after some seconds and nothing is built. (GitHub
+  cannot start a fork's workflow when the official project releases, so it has to ask.)
 - Versions are the official one with a number behind it: `0.3.17.2` is a later build on `0.3.17` than `0.3.17.1`. A
   number is used up by a build that fails while publishing, so they can skip. The next official version counts as
   newer than all of those.
@@ -29,11 +31,11 @@ builds there.
 - **Build now:** Actions > Fork build > Run workflow. `test_only` builds without releasing; don't install a test
   build's image, it carries the number of the next real build, which the radio would then not see as newer.
 - **Take a release back:** first take its change out (its line in `changes.txt`, or a fix on its branch), then delete
-  the release. Deleting alone has the next daily build publish the same again under the next number.
+  the release. Deleting alone has the next look publish the same again under the next number.
 - **Pictures of a change:** Actions > Screenshots builds a branch for the PC and saves pictures of its screens in any
   theme. It releases nothing.
 - **Build again with nothing changed:** raise `rebuild` in [settings.json](settings.json).
-- GitHub stops the daily look after 60 days without activity here; the Actions page has a button to start it again.
+- GitHub stops these looks after 60 days without activity here; the Actions page has a button to start it again.
 - **The key:** `make-update-key.sh` made it; its file is in `~/.config/openx6x00-fork` on the computer it ran on. The
   builds need only the secret. A new key (`make-update-key.sh --new`, when the file and the secret are both lost) cuts
   off the radios that have the old one: write the card image to the radio's card once, as for the first install.
