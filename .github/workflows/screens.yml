@@ -1,0 +1,82 @@
+# Pictures of the radio's screens without a radio: builds the GUI for a PC from a branch and takes screenshots of it
+# with the official tools/screenshots/host_shots.py. By hand only; it releases nothing. The pictures are the run's
+# "screens" artifact. See README.md.
+name: Screenshots
+run-name: Screenshots of ${{ inputs.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit
+        required: true
+      themes:
+        description: Themes, with commas between them
+        default: RF.Guru
+      script:
+        description: host_shots.py's commands, with ";" between them
+        default: sleep 4; shot main
+      sets:
+        description: Settings (name=value), with commas between them
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screens-${{ inputs.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        ref: ${{ inputs.ref }}
+        submodules: recursive
+        persist-credentials: false
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          build-host/deps
+          ~/.cache/ccache
+        key: screens-${{ github.run_id }}
+        restore-keys: screens-
+    - name: What the PC build needs (host/docker/Dockerfile) and what the screenshots need
+      run: |
+        sudo apt-get update -q
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
+          build-essential cmake ninja-build pkg-config autoconf automake libtool ccache \
+          sqlite3 libsqlite3-dev libsdl2-dev libdrm-dev libxkbcommon-dev libnm-dev libdbus-glib-1-dev \
+          libpng-dev libjpeg-dev libsndfile1-dev libudev-dev libpulse-dev libasound2-dev libgps-dev libfftw3-dev \
+          bubblewrap pipewire pipewire-pulse wireplumber pulseaudio-utils python3-pil
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+    - name: Build
+      run: |
+        export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+        host/build.sh build
+        ccache -s | head -5
+    - name: Take the pictures
+      env:
+        THEMES: ${{ inputs.themes }}
+        SCRIPT: ${{ inputs.script }}
+        SETS: ${{ inputs.sets }}
+      run: |
+        args=()
+        IFS=, read -ra sets <<< "$SETS"
+        for s in "${sets[@]}"; do args+=(--set "$s"); done
+        IFS=, read -ra themes <<< "$THEMES"
+        for t in "${themes[@]}"; do
+          python3 tools/screenshots/host_shots.py build-host "$SCRIPT" "screens/$t" --theme "$t" "${args[@]}"
+        done
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: screens
+        path: screens
+        if-no-files-found: error
