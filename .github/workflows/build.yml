@@ -124,16 +124,17 @@ jobs:
         retention-days: 14
         if-no-files-found: error
 
-  release:
+  # The key is in this job and in no other. It runs this branch's own fork.py on the build's bundle as data, and none
+  # of the source's code: that is the official project's, and the changes'
+  sign:
     needs: [plan, build]
     if: needs.plan.outputs.needed == 'true' && !inputs.test_only
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      GH_TOKEN: ${{ github.token }}
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
@@ -143,6 +144,50 @@ jobs:
       with:
         name: build
         path: out
+    - name: Sign the update
+      env:
+        PLAN: ${{ needs.plan.outputs.plan }}
+        FORK_UPDATE_KEY: ${{ secrets.FORK_UPDATE_KEY }}
+      run: |
+        [ -n "$FORK_UPDATE_KEY" ] || { echo "::error::no secret FORK_UPDATE_KEY (make-update-key.sh)"; exit 1; }
+        printf '%s' "$PLAN" > plan.json
+        key="$RUNNER_TEMP/update-key.pem"
+        trap 'rm -f "$key"' EXIT
+        (umask 077 && printf '%s\n' "$FORK_UPDATE_KEY" > "$key")
+        unset FORK_UPDATE_KEY
+        mkdir signed
+        python3 fork/fork.py sign --plan plan.json --bundle out/unsigned.tar.gz --key "$key" \
+          --out "signed/OpenX6X00-x6200-v$VERSION-update.tar.gz"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: signed
+        path: signed/
+        retention-days: 14
+        if-no-files-found: error
+
+  # The radio's own updater code, of the source that was built, takes the signed bundle and no other. That code is the
+  # official project's: no secret and no write access here
+  verify:
+    needs: [plan, build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        path: fork
+        persist-credentials: false
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: build
+        path: out
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: signed
+        path: signed
     - name: The source again, the very one that was built
       env:
         PLAN: ${{ needs.plan.outputs.plan }}
@@ -151,19 +196,48 @@ jobs:
         printf '%s' "$PLAN" > plan.json
         python3 fork/fork.py prepare --source source --plan plan.json | tee prepared
         test "$(sed -n 's/^tree=//p' prepared)" = "$BUILT"
-    - name: Sign the update
+    - name: The radio's updater takes it
+      run: |
+        python3 fork/fork.py verify --source source --plan plan.json \
+          --bundle "signed/OpenX6X00-x6200-v$VERSION-update.tar.gz" --unsigned out/unsigned.tar.gz
+
+  # The one job that may write here. It runs none of the source's code either: git, and this branch's fork.py
+  release:
+    needs: [plan, build, sign, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        path: fork
+        persist-credentials: false
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: build
+        path: out
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: signed
+        path: signed
+    - name: The source again, the very one that was built
       env:
-        FORK_UPDATE_KEY: ${{ secrets.FORK_UPDATE_KEY }}
+        PLAN: ${{ needs.plan.outputs.plan }}
+        BUILT: ${{ needs.build.outputs.tree }}
       run: |
-        [ -n "$FORK_UPDATE_KEY" ] || { echo "::error::no secret FORK_UPDATE_KEY (make-update-key.sh)"; exit 1; }
-        key="$RUNNER_TEMP/update-key.pem"
-        trap 'rm -f "$key"' EXIT
-        (umask 077 && printf '%s\n' "$FORK_UPDATE_KEY" > "$key")
-        unset FORK_UPDATE_KEY
-        python3 fork/fork.py sign --source source --plan plan.json --bundle out/unsigned.tar.gz --key "$key" \
-          --out "out/OpenX6X00-x6200-v$VERSION-update.tar.gz"
-        rm out/unsigned.tar.gz
+        printf '%s' "$PLAN" > plan.json
+        python3 fork/fork.py prepare --source source --plan plan.json | tee prepared
+        test "$(sed -n 's/^tree=//p' prepared)" = "$BUILT"
     - name: Release
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        (cd out && sha256sum ./*.zip ./*.tar.gz | sed 's# \./# #' | tee SHA256SUMS)
-        python3 fork/fork.py publish --source source --plan plan.json out/*
+        stem="OpenX6X00-x6200-v$VERSION"
+        mkdir rel
+        mv "out/$stem-sdcard.img.zip" "signed/$stem-update.tar.gz" rel/
+        (cd rel && sha256sum ./*.zip ./*.tar.gz | sed 's# \./# #' | tee SHA256SUMS)
+        python3 fork/fork.py publish --source source --plan plan.json \
+          "rel/$stem-sdcard.img.zip" "rel/$stem-update.tar.gz" rel/SHA256SUMS

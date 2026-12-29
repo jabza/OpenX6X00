@@ -10,21 +10,32 @@ builds there.
 
 - Once a day the workflow [Fork build](.github/workflows/build.yml) looks for a new official release, or a new commit on
   one of my branches. When there is one it builds (about two hours) and makes a [release](../../releases/latest).
-- Versions are the official one with a number behind it: `0.3.17.2` is the second build on `0.3.17`. The next official
-  version counts as newer than all of those.
+- Versions are the official one with a number behind it: `0.3.17.2` is a later build on `0.3.17` than `0.3.17.1`. A
+  number is used up by a build that fails while publishing, so they can skip. The next official version counts as
+  newer than all of those.
 - The radio's own updater (Settings > Info, or the web Update page) looks here instead of at the official project, and
-  takes only updates signed with this fork's key.
+  takes only updates signed with this fork's key (the official updater's own switch aside: a file
+  `/mnt/update/allow-unsigned` on the card turns the check off). The key is in one job of the workflow, which runs
+  none of the official project's code; the signed update is then checked with the radio's updater code in a job
+  that has no key.
 - The source of each build is under its tag. The tag has no history: the official commit it starts from is in its text.
 - A change that no longer fits a new official release stops the build with an error that names the branch. The last
-  release stays as it is.
+  release stays as it is. Rebase the branch onto the official `main` and push it again: merging `main` into it does
+  not help, merge commits are left out.
 
 ## Doing things
 
 - **Add or drop a change:** push a branch made from the official `main`, and add or remove its line in `changes.txt`.
-- **Build now:** Actions > Fork build > Run workflow. `test_only` builds without releasing.
+- **Build now:** Actions > Fork build > Run workflow. `test_only` builds without releasing; don't install a test
+  build's image, it carries the number of the next real build, which the radio would then not see as newer.
+- **Take a release back:** first take its change out (its line in `changes.txt`, or a fix on its branch), then delete
+  the release. Deleting alone has the next daily build publish the same again under the next number.
+- **Pictures of a change:** Actions > Screenshots builds a branch for the PC and saves pictures of its screens in any
+  theme. It releases nothing.
 - **Build again with nothing changed:** raise `rebuild` in [settings.json](settings.json).
 - GitHub stops the daily look after 60 days without activity here; the Actions page has a button to start it again.
-- **The key:** `make-update-key.sh` made it. If its file and the secret are both lost, make a new one and write the
-  card image to the radio's card once, as for the first install.
+- **The key:** `make-update-key.sh` made it; its file is in `~/.config/openx6x00-fork` on the computer it ran on. The
+  builds need only the secret. A new key (`make-update-key.sh --new`, when the file and the secret are both lost) cuts
+  off the radios that have the old one: write the card image to the radio's card once, as for the first install.
 
 This branch holds only the build tools. `main` and the other branches are the official project's and my changes.

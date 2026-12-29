@@ -90,6 +90,7 @@ jobs:
         ln -sfn "$GITHUB_WORKSPACE/build-host" source/build-host
         failed=0
         for t in $SUITES; do
+          case "$t" in *[!a-z0-9_]*) echo "::error::$t: not the name of a folder of tools/"; failed=1; continue ;; esac
           echo "::group::$t"
           timeout 600 make -C "source/tools/$t" > "$t.log" 2>&1 && r=passed || { r=FAILED; failed=1; }
           tail -40 "$t.log"

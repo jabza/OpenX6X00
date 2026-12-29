@@ -4,7 +4,8 @@ the radio's updater pointed at this repository. The workflow .github/workflows/b
 
   plan      what to build: the newest official release, the changes, the next version; whether a build is needed
   prepare   the source tree of a plan, in a folder
-  sign      the update bundle signed, and checked with the radio's own updater code
+  sign      the update bundle signed (the one step that has the key: it runs none of the source's code)
+  verify    the signed bundle checked with the radio's own updater code, and against the plan
   publish   the source as the release's tag, and the release
 
 SPDX-License-Identifier: LGPL-2.1-or-later
@@ -108,7 +109,9 @@ def make_plan(repo, folder):
     recipe = hashlib.sha256(json.dumps([base, [c["commits"] for c in changes], pub, conf["rebuild"]]).encode()).hexdigest()
     last = api(f"repos/{repo}/releases/latest", missing={})
     done = re.search(r"recipe: ([0-9a-f]{64})", last.get("body") or "")
-    refs = api(f"repos/{repo}/git/matching-refs/tags/{tag}.")
+    refs = api(f"repos/{repo}/git/matching-refs/tags/{tag}.?per_page=100")
+    if len(refs) >= 100:
+        sys.exit(f"{len(refs)} builds on {tag}: more than one page of tags, the next number would be wrong")
     used = [int(m.group(1)) for r in refs if (m := re.fullmatch(rf"refs/tags/{re.escape(tag)}\.(\d+)", r["ref"]))]
     return {"repo": repo, "upstream": up, "official": tag, "base": base, "changes": changes, "recipe": recipe,
             "version": f"{tag[1:]}.{max(used, default=0) + 1}", "needed": bool(pub) and (not done or done.group(1) != recipe)}
@@ -138,8 +141,9 @@ def prepare(plan, folder):
                 continue
             files = out("git", "diff", "--name-only", "--diff-filter=U", cwd=folder)
             sys.exit(f"::error::{ch['branch']} does not fit on the official {official} any more, in: "
-                     f"{' '.join(files.split())}. Nothing was released; the last release stays. Bring the branch up to "
-                     f"date, or take it out of changes.txt")
+                     f"{' '.join(files.split())}. Nothing was released; the last release stays. Rebase the branch onto "
+                     f"the official main (merging main into it does not help: merge commits are left out), or take "
+                     f"it out of changes.txt")
     at = lambda p: os.path.join(folder, p)
     replace_once(at(UPDATER), f'"X6100_UPDATE_REPO", "{up}"', f'"X6100_UPDATE_REPO", "{repo}"')
     replace_once(at("webserver/src/x6100_webserver/views/update.html"), f"https://github.com/{up}/releases/latest",
@@ -177,12 +181,22 @@ def updater_accepts(folder, bundle, pub):
             return str(e)
 
 
-def sign(folder, bundle, key, dest, official_pub):
+def manifest_of(tar, plan):
+    """The bundle's manifest, its bytes and what it says; it must be this plan's"""
+    raw = tar.extractfile("manifest.json").read()
+    m = json.loads(raw)
+    if (m.get("product"), m.get("model"), m.get("version")) != ("OpenX6X00", MODEL, plan["version"]):
+        sys.exit(f"the bundle is {m.get('product')} {m.get('model')} {m.get('version')}, not {MODEL} {plan['version']}")
+    return raw, m
+
+
+def sign(plan, bundle, key, dest):
+    """Only this fork's own code runs here, on the bundle as data: this is where the key is"""
     with tarfile.open(bundle) as src:
         names = src.getnames()
         if "manifest.sig" in names:
             sys.exit(f"{bundle}: signed already")
-        manifest = src.extractfile("manifest.json").read()
+        manifest, _ = manifest_of(src, plan)
         with open(PUB, "rb") as f:
             if src.extractfile("files/usr/share/x6100/update.pub").read() != f.read():
                 sys.exit("the bundle does not carry this fork's public key")
@@ -194,14 +208,30 @@ def sign(folder, bundle, key, dest, official_pub):
                     ti = tarfile.TarInfo("manifest.sig")
                     ti.size, ti.mode, ti.mtime = len(sig), 0o644, m.mtime
                     dst.addfile(ti, io.BytesIO(sig))
-    why = updater_accepts(folder, dest, PUB)
+    print(f"{dest}: signed")
+
+
+def verify(plan, folder, signed, unsigned, official_pub):
+    """The signed bundle is this plan's, whole, looks for its updates here, and the radio's updater takes it and no
+    other. The updater's code is the official project's: this runs where there is no key and no write access"""
+    with tarfile.open(signed) as tar:
+        _, m = manifest_of(tar, plan)
+        for e in m["files"]:
+            if hashlib.sha256(tar.extractfile("files" + e["path"]).read()).hexdigest() != e["sha256"]:
+                sys.exit(f"{e['path']} does not match its checksum")
+        with open(PUB, "rb") as f:
+            if tar.extractfile("files/usr/share/x6100/update.pub").read() != f.read():
+                sys.exit("the bundle does not carry this fork's public key")
+        if f'"X6100_UPDATE_REPO", "{plan["repo"]}"' not in tar.extractfile("files/usr/sbin/x6100-update").read().decode():
+            sys.exit("the bundle's updater does not look for updates in this repository")
+    why = updater_accepts(folder, signed, PUB)
     if why:
-        sys.exit(f"the radio would refuse {dest}: {why}")
-    if not updater_accepts(folder, bundle, PUB):
+        sys.exit(f"the radio would refuse {signed}: {why}")
+    if not updater_accepts(folder, unsigned, PUB):
         sys.exit("the updater takes an unsigned bundle: the check above means nothing")
-    if official_pub and not updater_accepts(folder, dest, official_pub):
+    if not updater_accepts(folder, signed, official_pub):
         sys.exit("the updater takes another key's signature: the check above means nothing")
-    print(f"{dest}: signed; the radio's updater takes it")
+    print(f"{signed}: {len(m['files'])} files as the manifest says; the radio's updater takes it, and no other")
 
 
 def notes(plan):
@@ -235,9 +265,9 @@ def publish(plan, folder, files):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("plan", "prepare", "sign", "publish"):
+    for name in ("plan", "prepare", "sign", "verify", "publish"):
         p = sub.add_parser(name)
-        p.add_argument("--source", required=True, help="the folder of the source tree")
+        p.add_argument("--source", required=name != "sign", help="the folder of the source tree")
         p.add_argument("--plan", required=name != "plan", help="the plan's file")
         if name == "plan":
             p.add_argument("--repo", required=True)
@@ -245,6 +275,9 @@ def main():
             p.add_argument("--bundle", required=True)
             p.add_argument("--key", required=True)
             p.add_argument("--out", required=True)
+        if name == "verify":
+            p.add_argument("--bundle", required=True, help="the signed one")
+            p.add_argument("--unsigned", required=True)
         if name == "publish":
             p.add_argument("files", nargs="+")
     a = ap.parse_args()
@@ -263,10 +296,12 @@ def main():
         br, ref = tree_ref(a.source)
         print(f"tree={tree}\nbuildroot={br}\nbuildroot_ref={ref}")
     elif a.cmd == "sign":
+        sign(plan, a.bundle, a.key, a.out)
+    elif a.cmd == "verify":
         with tempfile.NamedTemporaryFile(suffix=".pub") as f:
             f.write(run("git", "show", f"{plan['base']}:{PUB_IN_TREE}", cwd=a.source).stdout)
             f.flush()
-            sign(a.source, a.bundle, a.key, a.out, f.name)
+            verify(plan, a.source, a.bundle, a.unsigned, f.name)
     else:
         publish(plan, a.source, a.files)
 
