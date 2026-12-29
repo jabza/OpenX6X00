@@ -680,6 +680,9 @@ class SettingsManager {
     // SWR protection: the most SWR a transmission keeps, in tenths (10 = off)
     Parameter<int32_t> p_swr_protect{"swr_protect", 20, 10, 50,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // RX only: on, the radio transmits nowhere, whatever the settings below say (cfg_tx_block)
+    Parameter<int32_t> p_rx_only{"rx_only", false, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
     // TX outside the amateur bands (#121): off, only the amateur bands (ham_bands.c) and a transverter's range
     // transmit; on, wherever the hardware does, for operators licensed there (MARS, CAP...). Receive-only stays so
     Parameter<int32_t> p_tx_outside_bands{"tx_outside_bands", false, 0, 1,

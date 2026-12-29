@@ -47,6 +47,10 @@ void cfg_tx_block_set(const char *(*block)(void)) {
 }
 
 const char *cfg_tx_block(void) {
+    if (cfg_sm.p_rx_only.get()) {
+        return "RX only is on (Settings > TX Cal)";
+    }
+
     const char *(*block)(void) = tx_block.load();
 
     return block ? block() : nullptr;

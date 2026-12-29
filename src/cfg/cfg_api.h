@@ -108,6 +108,7 @@ extern ParamInt         *cfg_spectrum_fill_level; // p_spectrum_fill_level
 extern ParamInt         *cfg_smeter_bar_color;   // p_smeter_bar_color
 extern ParamInt         *cfg_swr_color;          // p_swr_color
 extern ParamInt         *cfg_swr_protect;        // p_swr_protect
+extern ParamInt         *cfg_rx_only;            // p_rx_only
 extern ParamInt         *cfg_tx_outside_bands;   // p_tx_outside_bands
 extern ParamInt         *cfg_tx_ranges;          // p_tx_ranges (tx_ranges_t, #247)
 extern SubjectInt       *cfg_tx_ranges_read;     // s_tx_ranges_read: a read of the own list (cfg_tx_ranges_changed)

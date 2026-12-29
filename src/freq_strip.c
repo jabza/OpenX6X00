@@ -69,6 +69,7 @@ static char      app[16];
 static lv_obj_t *strip, *band_label, *freq_label, *mode_label, *qth_dot, *qth_label, *tx_label;
 static lv_obj_t *nr_label, *nb_label, *dnf_label, *rit_label, *xit_label;
 static lv_obj_t *wr12_label;        /* WR12 while the X6200's WR12 is in use, kept over a new strip */
+static lv_obj_t *rx_label;          /* RX while Settings > TX Cal > RX only is on */
 static lv_obj_t *call_label;        /* the callsign, in front of the locator (main_call.h) */
 static bool      wr12_shown;
 static lv_obj_t *freq_small, *other_label, *vfo_badge;   /* deck: the 10 Hz digits, the other VFO, A or B */
@@ -154,7 +155,7 @@ static void step_change_cb(Subject *subj, void *user_data) {
     lv_obj_invalidate(freq_label);
 }
 
-/* NR NB DNF lit when on, dim when off; RIT XIT only when set. Lit as PRE / ATT in the info box */
+/* NR NB DNF lit when on, dim when off; RIT XIT only when set, RX with RX only on. Lit as PRE / ATT in the info box */
 static void ind_set(lv_obj_t *l, bool on) {
     lv_obj_set_style_text_color(l, on ? TC(focus_text) : TC(text_mute), 0);
     lv_obj_set_style_bg_color(l, TC(focus), 0);
@@ -167,10 +168,14 @@ static void ind_update_cb(Subject *subj, void *user_data) {
     ind_set(dnf_label, param_i_get(cfg_dnf));
     ind_set(rit_label, true);
     ind_set(xit_label, true);
-    if (param_i_get(cfg_rit)) lv_obj_clear_flag(rit_label, LV_OBJ_FLAG_HIDDEN);
+    /* Not in the deck themes: there RIT and XIT have no place in this row (out of its layout, freq_strip_init), and
+     * shown they stood on the RX tag */
+    if (param_i_get(cfg_rit) && !theme_shape.deck) lv_obj_clear_flag(rit_label, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(rit_label, LV_OBJ_FLAG_HIDDEN);
-    if (param_i_get(cfg_xit)) lv_obj_clear_flag(xit_label, LV_OBJ_FLAG_HIDDEN);
+    if (param_i_get(cfg_xit) && !theme_shape.deck) lv_obj_clear_flag(xit_label, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(xit_label, LV_OBJ_FLAG_HIDDEN);
+    if (param_i_get(cfg_rx_only)) lv_obj_clear_flag(rx_label, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(rx_label, LV_OBJ_FLAG_HIDDEN);
     call_fit();
     vision_fit();
 }
@@ -697,6 +702,10 @@ lv_obj_t *freq_strip_init(lv_obj_t *parent) {
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(top, 3, 0);
+    rx_label = ind_create(top, "RX");       /* before the others, filled as WR12, in the error colour */
+    lv_obj_set_style_text_color(rx_label, TC(bg), 0);
+    lv_obj_set_style_bg_color(rx_label, TC(err), 0);
+    lv_obj_set_style_bg_opa(rx_label, LV_OPA_COVER, 0);
     wr12_label = ind_create(top, "WR12");
     lv_obj_set_style_text_color(wr12_label, TC(bg), 0);     /* as the deck's A/B badge */
     lv_obj_set_style_bg_color(wr12_label, TC(info), 0);
@@ -707,6 +716,7 @@ lv_obj_t *freq_strip_init(lv_obj_t *parent) {
     dnf_label = ind_create(top, "DNF");
     rit_label = ind_create(top, "RIT");
     xit_label = ind_create(top, "XIT");
+    subject_subscribe_delayed((Subject *)cfg_rx_only, ind_update_cb, NULL);
     subject_subscribe_delayed((Subject *)cfg_nr, ind_update_cb, NULL);
     subject_subscribe_delayed((Subject *)cfg_nb, ind_update_cb, NULL);
     subject_subscribe_delayed((Subject *)cfg_dnf, ind_update_cb, NULL);
@@ -776,6 +786,7 @@ lv_obj_t *freq_strip_init(lv_obj_t *parent) {
     subject_subscribe_delayed((Subject *)cfg_bg_freq, update_cb, NULL);
     subject_subscribe_delayed((Subject *)cfg_band_split, update_cb, NULL);
     subject_subscribe_delayed((Subject *)cfg_band_tx_shift, update_cb, NULL);   /* deck: after the other VFO */
+    subject_subscribe_delayed((Subject *)cfg_rx_only, update_cb, NULL);             /* its colour in split */
     subject_subscribe_delayed((Subject *)cfg_tx_outside_bands, update_cb, NULL);    /* its colour (#121) */
     subject_subscribe_delayed((Subject *)cfg_tx_ranges, update_cb, NULL);           /* and the TX ranges' (#247) */
     subject_subscribe_delayed((Subject *)cfg_tx_ranges_read, update_cb, NULL);

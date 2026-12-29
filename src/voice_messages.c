@@ -314,6 +314,10 @@ static void *worker_cb(void *arg) {
         if (job_tx) {
             on_air = true;
             radio_set_modem(true);
+            if (!radio_get_modem()) {   /* refused (RX only, no TX there): not on the air, nothing played or repeated */
+                on_air = false;
+                break;
+            }
             /* Stop during the lead-in: play_file drops the audio at once */
             if (!stop_req) usleep(LEAD_IN_US);
             ok = play_file();

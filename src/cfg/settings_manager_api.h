@@ -66,9 +66,9 @@ tx_ranges_own_t cfg_tx_ranges_load(void);
 /* What follows the TX ranges looks again after a read of the own list (s_tx_ranges_read: the hold at 0 W, the
  * status bar's colour). GUI thread */
 void        cfg_tx_ranges_changed(void);
-/* What keeps the radio from transmitting on any frequency for now, its words or NULL: the X6200's WR12 out of its
- * bypass or asked out of it (wr12_tx_block, #134). Set once at the start (radio.c); the function is called on any
- * thread. The get: its words now, NULL nothing */
+/* What keeps the radio from transmitting on any frequency for now, its words or NULL: Settings > TX Cal > RX only, then
+ * the function set here, the X6200's WR12 out of its bypass or asked out of it (wr12_tx_block, #134). Set once at the
+ * start (radio.c); the function is called on any thread. The get: its words now, NULL nothing */
 void        cfg_tx_block_set(const char *(*block)(void));
 const char *cfg_tx_block(void);
 /* freq as a refusal names it, "27.185 MHz", with the Hz when there are any, "7.3005 MHz": 500 Hz past 40 m read
