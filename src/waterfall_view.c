@@ -701,6 +701,12 @@ static inline void d3_dirty(int32_t x, int32_t lo, int32_t hi) {
     if (hi > d3_dirty_hi[x]) d3_dirty_hi[x] = hi;
 }
 
+/* A theme's own backdrop (theme_shape.backdrop, d3_redraw() brings it here): drawn over the background and behind the
+ * traces, into the picture whose first pixel is out, the pixel to the right dx on and the one below dy, on the ground
+ * 0xRRGGBB. The rows it wrote in a column it adds to lo and hi, as d3_dirty(): the background's again at the next */
+typedef void (*d3_backdrop_t)(uint32_t *out, int dx, int dy, int w, int h, uint32_t ground, int16_t *lo, int16_t *hi);
+static d3_backdrop_t d3_backdrop;
+
 
 /* The background (the panel, the grid, the walls): the same picture until the scene changes, drawn again then
  * (its antialiased lines, at every picture, were most of the work) */
@@ -741,21 +747,37 @@ static const uint32_t *d3_palette(uint32_t *accent) {
     static const uint32_t strength[] = {0x001048, 0x0030c0, 0x0090ff, 0x00e0c0, 0x40f040, 0xd8f000, 0xffa000, 0xff3000};
     /* Blue: one hue, brighter with the level */
     static const uint32_t blue[] = {0x000a28, 0x0028a0, 0x1070ff, 0x60b0ff, 0xd8f0ff};
-    int32_t c = param_i_get(cfg_wf_3d_colors);
+    /* A theme's own Strength (the role d3_ramp, not black): that colour by brightness, dark at the floor to nearly
+     * white for the strongest; the newest trace the role d3_trace */
+    uint32_t own = TC(d3_ramp).full & 0xffffff;
+    int32_t  c = param_i_get(cfg_wf_3d_colors), made = c | (int32_t)(own << 2);
 
     if (c == D3_WATERFALL) {
         *accent = 0xffffff;
         return wf_palette;
     }
-    if (c != d3_ramp_of) {
+    if (made != d3_ramp_of) {
         if (c == D3_BLUE) {
             theme_ramp_palette(blue, sizeof(blue) / sizeof(blue[0]), 0, d3_ramp);
+        } else if (own) {
+            static const uint8_t part[6] = {40, 100, 175, 255, 128, 230};   /* of it, then of the way to white */
+            uint32_t             s[6];
+
+            for (int i = 0; i < 6; i++) {
+                s[i] = 0;
+                for (int sh = 0; sh <= 16; sh += 8) {
+                    uint32_t v = own >> sh & 0xff;
+
+                    s[i] |= (i < 4 ? v * part[i] / 255 : v + (255 - v) * part[i] / 255) << sh;
+                }
+            }
+            theme_ramp_palette(s, 6, 0, d3_ramp);
         } else {
             theme_ramp_palette(strength, sizeof(strength) / sizeof(strength[0]), 0, d3_ramp);
         }
-        d3_ramp_of = c;
+        d3_ramp_of = made;
     }
-    *accent = c == D3_BLUE ? 0xe8f6ff : 0xff4020;
+    *accent = c == D3_BLUE ? 0xe8f6ff : TC(d3_trace).full & 0xffffff;
     return d3_ramp;
 }
 
@@ -893,8 +915,9 @@ static inline float d3_x(const d3_scene_t *sc, float fx, float s) {
 /* The reference frequencies of the scale on the floor, the floor's edges and lines across it, the
  * back wall and the side walls with the level scale at quarters */
 static void d3_grid(const d3_target_t *o, const d3_scene_t *sc, const int32_t *ref_x, int n_refs) {
-    uint32_t grid = o->mono ? theme_shape.ink : D3_GRID;
-    uint32_t wall = o->mono ? theme_shape.ink : D3_WALL;
+    /* the roles d3_grid and d3_wall: D3_GRID and D3_WALL unless a theme has its own */
+    uint32_t grid = o->mono ? theme_shape.ink : TC(d3_grid).full & 0xffffff;
+    uint32_t wall = o->mono ? theme_shape.ink : TC(d3_wall).full & 0xffffff;
     float    s0, f0, s1, f1;
 
     d3_place(sc, 0, &s0, &f0);
@@ -1319,6 +1342,12 @@ static void d3_draw(uint32_t *buf, bool portrait, d3_pic_t *pic, const int32_t *
     sc.span = LV_MAX(1, LV_MIN(param_i_get(cfg_wf_3d_depth) * D3_STEP, h - 1));
 
     d3_background(&o, &sc, bg, tilt, ref_x, n_refs);
+    d3_backdrop_t backdrop = __atomic_load_n(&d3_backdrop, __ATOMIC_ACQUIRE);
+
+    if (backdrop && !o.mono) {
+        backdrop(o.portrait ? o.buf + (size_t)(WIDTH - 1) * o.stride : o.buf, o.portrait ? -o.stride : 1,
+                 o.portrait ? 1 : WIDTH, WIDTH, h, bg & 0xffffff, d3_dirty_lo, d3_dirty_hi);
+    }
     for (int32_t x = 0; x < WIDTH; x++) {
         horizon[x] = h;
         front[x] = NAN;
@@ -1737,6 +1766,7 @@ static void d3_redraw(void) {
     uint32_t glide = d3_glide_ms();
     uint32_t every = LV_MAX(glide, D3_MIN_MS);   /* with the glide, its rate for every picture: rows and tuning too */
 
+    __atomic_store_n(&d3_backdrop, theme_shape.backdrop, __ATOMIC_RELEASE);
     if (!shown(obj) || walkie_on() || !backlight_seen()) {
         d3_wait();
         d3_drawn_buf = NULL;        /* the plane may have been drawn over: the whole background again */

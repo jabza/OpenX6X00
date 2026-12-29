@@ -38,8 +38,8 @@
 LV_FONT_DECLARE(matrix_20);
 
 #define FRAME_MS 66         /* 15 frames a second */
-#define CELL_W   16         /* 50 columns of 20 rows on 800 x 480 */
-#define CELL_H   24
+#define CELL_W   SAVER_CELL_W   /* 16 x 24: 50 columns of 20 rows on 800 x 480 */
+#define CELL_H   SAVER_CELL_H
 #define DISP_MAX LV_MAX(BOARD_DISP_W, BOARD_DISP_H)    /* the walkie screen is portrait */
 #define MAX_COLS (DISP_MAX / CELL_W)
 #define MAX_ROWS (DISP_MAX / CELL_H)
@@ -137,6 +137,11 @@ static bool atlas_make(void) {
         }
     }
     return true;
+}
+
+const uint8_t *screen_saver_glyphs(int *n) {
+    *n = GLYPHS;
+    return atlas_make() ? atlas : NULL;
 }
 
 static void column_reset(column_t *c, uint32_t now, bool first) {

@@ -5,6 +5,7 @@
  */
 
 #include "theme.h"
+#include "matrix_code.h"
 #include "board.h"
 
 #include "cJSON.h"
@@ -23,10 +24,10 @@
 #endif
 
 enum { B_RFGURU, B_LEGACY, B_OUTDOOR, B_CLASSIC, B_OUTDOOR_NEG, B_VISION, B_BLACK_METAL, B_TOTAL_BLACK, B_ONEBIT,
-       B_COUNT };
+       B_MATRIX, B_COUNT };
 
 static const char *const builtin_names[B_COUNT] = {"RF.Guru", "Legacy", "Outdoor", "Classic", "Outdoor-Negative",
-                                                   "VISION", "Black Metal", "Total Black", "1bit"};
+                                                   "VISION", "Black Metal", "Total Black", "1bit", "Matrix"};
 
 /* 1bit: black on one white, as a monochrome LCD. These roles are the paper (screen, boxes, the text
  * on what is inverted), every other one the ink: what is on or selected is an ink box, and the mono
@@ -176,6 +177,8 @@ static void theme_set(const theme_set_t *s, size_t n) {
     for (size_t i = 0; i < n; i++) colors[s[i].c] = s[i].v;
 }
 
+#include "theme_matrix.inc"
+
 /* Outdoor-Negative: Outdoor with every colour and the waterfall through negative() */
 static void use_builtin(int b) {
     bool theme_amber_use(int b); if (theme_amber_use(b)) return;   /* Amber Trey: theme_amber.inc */
@@ -191,6 +194,8 @@ static void use_builtin(int b) {
         colors[TC_saver_bg]        = builtin_colors[B_OUTDOOR][TC_saver_bg];
         colors[TC_saver]           = builtin_colors[B_OUTDOOR][TC_saver];
         colors[TC_saver_head]      = builtin_colors[B_OUTDOOR][TC_saver_head];
+        /* nor the 3D waterfall's own colours: as in every theme that does not set them */
+        for (int i = TC_d3_grid; i <= TC_d3_ramp; i++) colors[i] = builtin_colors[B_OUTDOOR][i];
         for (int i = 0; i < theme_shape.waterfall_n; i++) theme_shape.waterfall[i] = negative(theme_shape.waterfall[i]);
     }
     if (b == B_VISION) {
@@ -211,6 +216,7 @@ static void use_builtin(int b) {
                                       .waterfall = {0x000000, 0x000418, 0x00145e, 0x0a5ad2, 0x28c8f0, 0xc8f05a},
                                       .waterfall_n = 6};
     }
+    if (b == B_MATRIX) theme_matrix_use();      /* theme_matrix.inc */
     if (b == B_ONEBIT) {
         /* paper a little warm, as a reflective LCD: it reads as a display, not as paper-white glare,
          * and a stray pure white shows up as a third colour in the two-colour check */
@@ -345,6 +351,8 @@ static bool load_file(const char *name) {
     get_int(root, "btn_text_size", &theme_shape.btn_text_size);
     get_bool(root, "btn_caps", &theme_shape.btn_caps);
     get_bool(root, "ops_room", &theme_shape.ops_room);
+    get_bool(root, "matrix", &theme_shape.matrix);
+    if (!theme_shape.matrix) theme_shape.backdrop = NULL;
     v = theme_shape.waterfall_steps;
     get_int(root, "waterfall_steps", &v);
     theme_shape.waterfall_steps = v;
@@ -439,22 +447,24 @@ static struct {
 static int cached;
 
 const lv_img_dsc_t *theme_image(theme_image_t img, lv_coord_t w, lv_coord_t h) {
-    int sw, sh;
+    int  sw, sh;
+    bool code = img < TI_COUNT && !images[img].path[0] && theme_shape.matrix;     /* drawn: matrix_code.c */
 
-    if (img >= TI_COUNT || !images[img].path[0] || w <= 0 || h <= 0) return NULL;
+    if (img >= TI_COUNT || (!images[img].path[0] && !code) || w <= 0 || h <= 0) return NULL;
     for (int i = 0; i < cached; i++) {
         if (cache[i].img == img && cache[i].w == w && cache[i].h == h) return &cache[i].dsc;
     }
     if (cached == (int)(sizeof(cache) / sizeof(cache[0]))) return NULL;
 
-    uint8_t *src = load_png(images[img].path, &sw, &sh);
-    uint8_t *dst = src ? malloc((size_t)w * h * 4) : NULL;
-    if (!dst) {
+    uint8_t *src = code ? NULL : load_png(images[img].path, &sw, &sh);
+    uint8_t *dst = src || code ? malloc((size_t)w * h * 4) : NULL;
+    if (!dst || (code && !matrix_surface(img, w, h, dst))) {
         free(src);
+        free(dst);
         return NULL;
     }
     const int16_t *s = images[img].slice;
-    for (int y = 0; y < h; y++) {
+    for (int y = 0; y < h && src; y++) {
         float fy = slice_map(y, h, sh, s[1], s[3]);
         for (int x = 0; x < w; x++) {
             bilinear(src, sw, sh, slice_map(x, w, sw, s[0], s[2]), fy, &dst[(y * w + x) * 4]);
