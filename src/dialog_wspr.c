@@ -1154,7 +1154,7 @@ static void band_cb(lv_event_t *e) {
         msg_update_text_fmt("WSPR: wait for the end of the beacon");
         return;
     }
-    if (cfg_digital_load(lv_event_get_code(e) == EVENT_BAND_UP ? 1 : -1, CFG_DIG_TYPE_WSPR)) {
+    if (cfg_digital_step(lv_event_get_code(e) == EVENT_BAND_UP ? 1 : -1, CFG_DIG_TYPE_WSPR)) {
         msg_update_text_fmt("%s%s", cfg_digital_label_get(), param_i_get(cfg_wspr_hop) ? ", until the next hop" : "");
         restart_cycle();     /* this cycle was on the old band */
         tx_ok_update();

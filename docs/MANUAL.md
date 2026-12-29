@@ -1116,7 +1116,10 @@ Anyone with the card can read it.
 
 The BAND keys (and the hand mic's long UP/DOWN, a keyboard's CapsLock+Up and
 Down, the Walkie Talkie's Band buttons, the browser panel) step through the
-active bands of the band list, from the frequency up or down.
+active bands of the band list, from the frequency up or down, and go round:
+up from the last band comes the first, down from the first the last. In FT8,
+JS8 and WSPR they go round the app's own list the same way, as they do in
+PSK, Olivia and JTTY.
 
 Under **Settings > General > Station**, **Band keys follow current mode**
 and **Main dial follows mode** are separate options. Both start off.

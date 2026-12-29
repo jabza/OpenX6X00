@@ -2740,11 +2740,12 @@ static void js8_usb_dig(void)
 }
 
 /* Steps through the JS8Call or the GhostNet frequency presets (dir 0: the
- * current one). Past either end of the list nothing changes and it returns
- * false. */
+ * current one), round at either end of the list. With no other preset to go
+ * to nothing changes and it returns false. */
 static bool load_band(int8_t dir)
 {
-    bool found = cfg_digital_load(dir, params.js8_ghostnet.x ? CFG_DIG_TYPE_JS8_GHOSTNET : CFG_DIG_TYPE_JS8);
+    cfg_digital_type_t type = params.js8_ghostnet.x ? CFG_DIG_TYPE_JS8_GHOSTNET : CFG_DIG_TYPE_JS8;
+    bool found = dir ? cfg_digital_step(dir, type) : cfg_digital_load(0, type);
     js8_usb_dig(); /* found or not */
     if (found) msg_update_text_fmt("%s", cfg_digital_label_get());
     return found;

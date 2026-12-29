@@ -137,7 +137,8 @@ def compile_tests(d, board):
                  "src/cfg/lo_offset.c", "src/cfg/apps_list.c", "src/cfg/kbd_devices.c", "src/boot_cw.c", "src/cw_decoder/morse_code.c",
                  "src/qo100.c",
                  "src/cfg/db.cpp", "src/cfg/storage_policy.cpp", "src/cfg/pending_writes.cpp",
-                 "src/cfg/subject.cpp", "src/cfg/parameter_api.cpp", "src/cfg/settings_manager.cpp", "src/cfg/settings_manager_api.cpp"]:
+                 "src/cfg/subject.cpp", "src/cfg/parameter_api.cpp", "src/cfg/settings_manager.cpp", "src/cfg/settings_manager_api.cpp",
+                 "src/cfg/digital_modes.cpp"]:
         obj = d / (Path(path).stem + ".o")
         compiler = [*cc, "-std=gnu11"] if str(path).endswith(".c") else [*cxx, "-std=c++20"]
         run(*compiler, *common, *cflags, "-c", path, "-o", obj)
@@ -214,7 +215,7 @@ def main():
             prepare(d)
             compile_tests(d, board)
             check_legacy(d)
-            for case in ("walk", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
+            for case in ("walk", "round", "apps", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
                          "outside", "occupied", "dial", "dial_regions", "controls", "rows", "dial_plans",
                          "save", "reload", "restore"):
                 run(d / "keys", case, d / "test.db")

@@ -1205,7 +1205,7 @@ static void map_open(bool heard) {
 
 static bool load_band(int8_t dir) {
     lv_finder_set_width(finder, proto()->width_hz);
-    if (!cfg_digital_load(dir, proto()->presets)) return false;
+    if (!(dir ? cfg_digital_step(dir, proto()->presets) : cfg_digital_load(0, proto()->presets))) return false;
     msg_update_text_fmt("%s", cfg_digital_label_get());
     return true;
 }

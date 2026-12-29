@@ -2,6 +2,7 @@
 // Production settings, SQLite, band plan and button handlers. No radio, LVGL or network.
 #include "src/cfg/settings_manager.h"
 #include "src/cfg/parameter_api.h"
+#include "src/cfg/digital_modes.h"
 #include "src/band_plan.h"
 #include "src/qo100.h"
 #include "src/scheduler.h"
@@ -109,13 +110,17 @@ static void walk() {
             std::apply(expect, steps[i]);
             assert(s.p_mode_zoom.get() == 4 && s.p_mode_freq_step.get() == 100 && s.p_mic_updown.get());
         }
-        panel(true);
+        panel(true); // round, from the last stop to the first and back
+        std::apply(expect, steps.front());
+        panel(false);
         std::apply(expect, steps.back());
         for (int i = int(steps.size()) - 2; i >= 0; --i) {
             panel(false);
             std::apply(expect, steps[i]);
         }
         band_step(false);
+        std::apply(expect, steps.back());
+        band_step(true);
         std::apply(expect, steps.front());
     }
     for (auto m : {radio_mode_usb_dig, radio_mode_lsb_dig, radio_mode_am, radio_mode_nfm}) {
@@ -129,6 +134,88 @@ static void walk() {
     band_step(true);
     expect(4, 7090000, radio_mode_lsb);
     assert(state_resend.load());
+}
+
+// The stock keys, mode following off: a lap of every band the radio tunes, each once, both ways
+static void round_trip() {
+    auto &s = cfg_sm;
+    sql("INSERT INTO bands VALUES (112,'FM broadcast',87500000,108000000,1), (113,'Airband',118000000,137000000,1)");
+    std::vector<int> lap = {1, 2, 13, 3, 4, 5, 6, 7, 8, 9, 10, 201, 202, 203, 204, 11, 12};
+#ifdef BOARD_X6200
+    lap.insert(lap.end(), {112, 113}); // 4 m, 2 m and 70 cm are for a transverter or the WR12
+#endif
+    for (bool browser : {false, true}) {
+        auto key = [&](bool up) { browser ? panel(up) : band_step(up); };
+        s.p_band_id.set(1);
+        for (size_t i = 1; i <= 2 * lap.size(); ++i) {
+            key(true);
+            assert(s.current_band_id() == lap[i % lap.size()]);
+        }
+        for (size_t i = 2 * lap.size(); i-- > 0;) {
+            key(false);
+            assert(s.current_band_id() == lap[i % lap.size()]);
+        }
+    }
+    // Off a band it cannot use the radio looks down, then up (band_usable_check): neither way round
+    s.p_band_id.set(lap.back());
+    int32_t hz = s.cp_fg_freq.get();
+    cfg_band_load_next(true);
+    assert(s.current_band_id() == lap.back() && s.cp_fg_freq.get() == hz);
+    s.p_band_id.set(lap.front());
+    hz = s.cp_fg_freq.get();
+    cfg_band_load_next(false);
+    assert(s.current_band_id() == lap.front() && s.cp_fg_freq.get() == hz);
+
+    // A group of two: either key is the other one. Of one: the dial stays, and nothing is wrong with the group
+    sql("INSERT INTO band_params VALUES (4,'band_group','Pair'),(9,'band_group','Pair')");
+    s.p_band_key_group.set("Pair");
+    s.p_band_id.set(4);
+    for (bool up : {true, true, false, false, true}) {
+        const int other = s.current_band_id() == 4 ? 9 : 4;
+        band_step(up);
+        assert(s.current_band_id() == other);
+    }
+    sql("DELETE FROM band_params WHERE bands_id=4 AND name='band_group'");
+    s.p_band_id.set(9);
+    s.cp_fg_freq.set(21234000);
+    for (bool up : {true, false}) {
+        band_step(up);
+        assert(s.current_band_id() == 9 && s.cp_fg_freq.get() == 21234000);
+    }
+    assert(group_notices == 0);
+}
+
+// The band keys in FT8, JS8 and WSPR: round the app's own list
+static void apps() {
+    auto &s = cfg_sm;
+    const auto type = CFG_DIG_TYPE_FT8;
+    cfg_digital_preset_t list[32];
+    const int n = cfg_digital_list(type, list, 32);
+    assert(n > 2);
+    auto at = [&](int i) {
+        return s.cp_fg_freq.get() == list[i].freq && !strcmp(cfg_digital_label_get(), list[i].label) &&
+               cfg_digital_freq_get() == list[i].freq && s.cp_cur_mode.get() == radio_mode_usb_dig;
+    };
+    assert(cfg_digital_load_at(list[0].freq, type) && at(0));
+    for (int i = 1; i <= 2 * n; ++i) assert(cfg_digital_step(1, type) && at(i % n));
+    for (int i = 2 * n; i-- > 0;) assert(cfg_digital_step(-1, type) && at(i % n));
+
+    // A custom frequency past either end
+    s.cp_fg_freq.set(list[n - 1].freq + 5000);
+    assert(cfg_digital_step(1, type) && at(0));
+    s.cp_fg_freq.set(list[0].freq - 5000);
+    assert(cfg_digital_step(-1, type) && at(n - 1));
+    // The plain load still stops there
+    assert(!cfg_digital_load(1, type) && at(n - 1));
+
+    // One preset: nowhere to go from it, back to it from elsewhere. None: the dial stays
+    sql("DELETE FROM digital_modes WHERE type=" + std::to_string(type) + " AND freq!=" + std::to_string(list[1].freq));
+    assert(cfg_digital_load(0, type) && at(1));
+    assert(!cfg_digital_step(1, type) && at(1) && !cfg_digital_step(-1, type) && at(1));
+    s.cp_fg_freq.set(list[2].freq);
+    assert(cfg_digital_step(1, type) && at(1));
+    sql("DELETE FROM digital_modes WHERE type=" + std::to_string(type));
+    assert(!cfg_digital_step(1, type) && !cfg_digital_step(-1, type) && at(1));
 }
 
 static void groups() {
@@ -519,8 +606,13 @@ static void plans() {
                 int32_t before = s.cp_fg_freq.get();
                 panel(true);
                 int32_t now = s.cp_fg_freq.get();
-                if (now == before) break;
-                assert(now > before && band_plan_type(now) == (cw ? BP_CW : BP_ALL));
+                assert(now != before && band_plan_type(now) == (cw ? BP_CW : BP_ALL));
+                if (now < before) { // round, and back over the same end
+                    assert(i > 0);
+                    panel(false);
+                    assert(s.cp_fg_freq.get() == before);
+                    break;
+                }
                 assert(s.cp_cur_mode.get() == (cw ? radio_mode_cw : s.default_mode(now)));
                 assert(cfg_band_of(now) == s.current_band_id());
                 assert(i < 31);
@@ -573,8 +665,8 @@ static void us_phone() {
     }
     reload_plan(BP_PLAN_US_TECH);
     start(11, 28360000, radio_mode_usb);
-    panel(false);
-    expect(11, 28360000, radio_mode_usb);
+    panel(false); // a Technician's lowest phone stop: round to the highest
+    expect(12, 50150000, radio_mode_usb);
     reload_plan(BP_PLAN_US_GENERAL);
     assert(band_plan_builtin_type(7090000) == BP_DIG);
     reload_plan(BP_PLAN_US_GENERAL, true);
@@ -985,6 +1077,8 @@ int main(int argc, char **argv) {
     if (which == "save") sql("INSERT OR REPLACE INTO params VALUES ('dial_lock',1)");
     s.init_load(nullptr);
     if (which == "walk") walk();
+    else if (which == "round") round_trip();
+    else if (which == "apps") apps();
     else if (which == "groups") groups();
     else if (which == "picker") picker_test();
     else if (which == "vfo") vfo();

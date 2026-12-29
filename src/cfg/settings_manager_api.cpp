@@ -286,13 +286,18 @@ bool SettingsManager::band_step(bool up, int (*plan_type)(int32_t)) {
         return band.rc == SUCCESS && band.value.type == BAND_ACTIVE && band.value.id == id;
     };
 
-    // One pass in dial order, with the original active, direction and hardware
-    // tests. An empty selection or the end of the list leaves the dial alone.
+    // In dial order, with the original active, direction and hardware tests.
+    // A key goes round: a second pass from the other end takes the bands the
+    // first had behind it. Hardware recovery stops at the end of the list, as
+    // band_usable_check then looks the other way. An empty selection leaves
+    // the dial alone.
     const auto all = BandsTable::all_bands();
     const int32_t margin = memory ? dial_margin(*this, cw) : 0;
     bool group_available = group.empty();
-    for (size_t k = 0; k < all.size(); ++k) {
-        const auto &b = all[up ? k : all.size() - 1 - k];
+    const size_t n = all.size();
+    for (size_t k = 0; k < (plan_type ? 2 * n : n); ++k) {
+        const bool round = k >= n;
+        const auto &b = all[up ? k % n : n - 1 - k % n];
         const auto lo = static_cast<int32_t>(b.start_freq), hi = static_cast<int32_t>(b.stop_freq);
         if (b.type != BAND_ACTIVE || band_use(lo, hi) == BAND_USE_NONE) continue;
 
@@ -303,7 +308,7 @@ bool SettingsManager::band_step(bool up, int (*plan_type)(int32_t)) {
         // A group with only the current band is valid. An obsolete name
         // should be reported without silently widening the selection.
         group_available = true;
-        if (b.id == band_id_ || (up ? lo < here : hi > here)) continue;
+        if (b.id == band_id_ || (up ? lo < here : hi > here) != round) continue;
         if (!memory) {
             p_band_id.set(b.id);
             return true;

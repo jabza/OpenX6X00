@@ -1237,7 +1237,8 @@ class SettingsManager {
     // The largest TX shift, Hz (p_band_tx_shift)
     static constexpr int32_t TX_SHIFT_MAX = 10'000'000;
 
-    // Explicit BAND step. The hardware recovery path passes no plan and ignores both filters.
+    // Explicit BAND step, round at the ends of the list. The hardware recovery path passes no plan, ignores both
+    // filters and stops at the ends.
     bool band_step(bool up, int (*plan_type)(int32_t));
     bool dial_step(int32_t here, int32_t proposed, int32_t step, bool allow_jump, cfg_dial_span_fn span);
     static std::string band_key_group_validate(const std::string &s);

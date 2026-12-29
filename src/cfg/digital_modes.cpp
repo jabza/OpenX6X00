@@ -70,6 +70,15 @@ extern "C" bool cfg_digital_load_at(int32_t freq, cfg_digital_type_t type) {
     return apply(DigitalModesTable::find_closest(type, freq));
 }
 
+extern "C" bool cfg_digital_step(int8_t dir, cfg_digital_type_t type) {
+    if (cfg_digital_load(dir, type)) {
+        return true;
+    }
+    auto end = DigitalModesTable::find_closest(type, dir > 0 ? 0 : INT32_MAX);
+
+    return end.rc == SUCCESS && end.value.freq != cfg_sm.cp_fg_freq.get() && apply(end);
+}
+
 extern "C" const char *cfg_digital_label_get(void) {
     return last_label.c_str();
 }
