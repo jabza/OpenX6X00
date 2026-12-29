@@ -134,6 +134,13 @@ def prepare(plan, folder):
     git("checkout", "-q", "--force", "--detach", plan["base"])
     for ch in plan["changes"]:
         for c in ch["commits"]:
+            # A branch pushed anew since the plan (an amended commit) no longer leads to the planned one: GitHub
+            # still gives it by its name, so the jobs after the build get the very source that was built
+            if git("cat-file", "-e", f"{c}^{{commit}}", check=False).returncode:
+                git("fetch", "-q", f"https://github.com/{repo}.git", c, check=False)
+                if git("cat-file", "-e", f"{c}^{{commit}}", check=False).returncode:
+                    sys.exit(f"::error::{ch['branch']} was pushed anew while this build ran and the commit it was "
+                             f"planned with ({c[:8]}) is gone. Nothing was released: start the build again")
             if git("cherry-pick", c, check=False).returncode == 0:
                 continue
             if not git("status", "--porcelain", "--untracked-files=no").stdout.strip():
