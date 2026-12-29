@@ -1,0 +1,169 @@
+# This fork's X6200 builds: once a day a look for a new official release (or a changed branch in changes.txt), and
+# when there is one, a build and a release the radio's own updater finds. See README.md.
+name: Fork build
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      test_only:
+        description: Build even if nothing is new, and release nothing
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: fork-build
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# The actions are pinned to the commits the official workflow uses
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+      version: ${{ steps.plan.outputs.version }}
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        path: fork
+        persist-credentials: false
+    - id: plan
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        python3 fork/fork.py plan --repo "$GITHUB_REPOSITORY" --source source --plan plan.json
+        {
+          echo "needed=$(jq -r .needed plan.json)"
+          echo "version=$(jq -r .version plan.json)"
+          echo "plan=$(jq -c . plan.json)"
+        } >> "$GITHUB_OUTPUT"
+        { echo '```json'; cat plan.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # No secret and no write access here: this job runs the sources of many projects
+  build:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true' || inputs.test_only
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    outputs:
+      tree: ${{ steps.source.outputs.tree }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        path: fork
+        persist-credentials: false
+    - name: Free disk space
+      uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871 # main
+      with:
+        tool-cache: false
+        android: true
+        dotnet: true
+        haskell: true
+        large-packages: false
+        docker-images: true
+        swap-storage: true
+    - name: The source
+      id: source
+      env:
+        PLAN: ${{ needs.plan.outputs.plan }}
+      run: |
+        printf '%s' "$PLAN" > plan.json
+        python3 fork/fork.py prepare --source x6100_gui --plan plan.json | tee -a "$GITHUB_OUTPUT"
+        git -C x6100_gui submodule update --init --recursive
+    - name: The buildroot tree
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        submodules: true
+        repository: Guru-RF/${{ steps.source.outputs.buildroot }}
+        ref: ${{ steps.source.outputs.buildroot_ref }}
+        path: buildroot_tree
+        persist-credentials: false
+    - name: Restore ccache
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.buildroot-ccache
+        key: x6200-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: x6200-ccache-
+    - name: Build
+      run: |
+        MODEL=x6200 GUI_DIR=$GITHUB_WORKSPACE/x6100_gui BR_DIR=$GITHUB_WORKSPACE/buildroot_tree \
+          bash x6100_gui/buildroot/local-build.sh
+    - name: Save ccache
+      if: always()
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.buildroot-ccache
+        key: x6200-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+    - name: Name the files
+      run: |
+        mkdir out
+        stem="OpenX6X00-x6200-v$VERSION"
+        mv "buildroot_tree/build/images/OpenX6X00-x6200-local-sdcard.img" "out/$stem-sdcard.img"
+        (cd out && zip -q "$stem-sdcard.img.zip" "$stem-sdcard.img" && rm "$stem-sdcard.img")
+        mv "buildroot_tree/build/images/OpenX6X00-x6200-v$VERSION-update.tar.gz" "out/unsigned.tar.gz"
+        ls -la out
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: build
+        path: out/
+        retention-days: 14
+        if-no-files-found: error
+
+  release:
+    needs: [plan, build]
+    if: needs.plan.outputs.needed == 'true' && !inputs.test_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        path: fork
+        persist-credentials: false
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: build
+        path: out
+    - name: The source again, the very one that was built
+      env:
+        PLAN: ${{ needs.plan.outputs.plan }}
+        BUILT: ${{ needs.build.outputs.tree }}
+      run: |
+        printf '%s' "$PLAN" > plan.json
+        python3 fork/fork.py prepare --source source --plan plan.json | tee prepared
+        test "$(sed -n 's/^tree=//p' prepared)" = "$BUILT"
+    - name: Sign the update
+      env:
+        FORK_UPDATE_KEY: ${{ secrets.FORK_UPDATE_KEY }}
+      run: |
+        [ -n "$FORK_UPDATE_KEY" ] || { echo "::error::no secret FORK_UPDATE_KEY (make-update-key.sh)"; exit 1; }
+        key="$RUNNER_TEMP/update-key.pem"
+        trap 'rm -f "$key"' EXIT
+        (umask 077 && printf '%s\n' "$FORK_UPDATE_KEY" > "$key")
+        unset FORK_UPDATE_KEY
+        python3 fork/fork.py sign --source source --plan plan.json --bundle out/unsigned.tar.gz --key "$key" \
+          --out "out/OpenX6X00-x6200-v$VERSION-update.tar.gz"
+        rm out/unsigned.tar.gz
+    - name: Release
+      run: |
+        (cd out && sha256sum ./*.zip ./*.tar.gz | sed 's# \./# #' | tee SHA256SUMS)
+        python3 fork/fork.py publish --source source --plan plan.json out/*
