@@ -2464,6 +2464,7 @@ shift row after a band change, the labels in another language.
 | WR12 RECEIVER | the X6200 only: WR12 on HOST (see [WR12 receiver](#wr12-receiver-x6200)) |
 | TCI SERVER | on/off, Port / Status (the port, "connected" while a client is), Connected from (the address of each client connected), Clients (Operate or Listen only), Ask before TX (on by default) and Allowed with Forget all (see [TCI server](#tci-server)) |
 | WFVIEW SERVER | [wfview](#wfview-server) switch, user name and password. Off by default |
+| MCP SERVER | MCP server, the switch (off by default), Connections: how many are kept, and "connected" while one is used, Cloudflare tunnel, the switch, and Tunnel status: its name on the internet, or what it waits for (see [MCP](#mcp)). Connections and the tunnel's key are made on the web page, Remote > MCP |
 | HAMLIB NET RIGCTL | Dial and mode enables [Hamlib NET rigctl](#hamlib-net-rigctl) on TCP port 4533. Off by default |
 | SVXLINK REPEATER | Repeater (Off, the default, Transmit, Receive or Simplex), Status, Reflector, Node callsign, Talkgroup, Password, TX time limit, CW ID and CTCSS tone: the radio as a node on an SvxLink reflector (see [SvxLink repeater](#svxlink-repeater)) |
 | TEXT LOG | Keyboard modes (on by default), Size limit (1-100 MB, 10 MB by default): what PSK, Olivia, Contestia, JTTY and RTTY receive and send, on the card (see [Text log of the keyboard modes](#text-log-of-the-keyboard-modes)) |
@@ -12878,7 +12879,8 @@ some Morse and tell me what they say". Or tune to something yourself and ask
 "what is this?". It cannot transmit.
 
 It is off until you connect something, on the web configurator under
-**Remote > MCP**.
+**Remote > MCP**. The radio has the switches too, for MCP and for the tunnel
+below, in **Settings > General > MCP SERVER**, with the state of both.
 
 ### MCP at home
 
@@ -12945,9 +12947,9 @@ theme shows neither.
 **Hold the VOL knob** while MCP is lit to turn it off. Whatever is listening
 stops, the radio goes back to where you had it, and MCP stays off, also after a
 restart. While it is dim or not there, holding VOL does what it did before (see
-[Hold VOL to mark](#waterfall)). Turn it on again with **MCP on** on the
-**Remote > MCP** page, or with a button: Settings > Keys can give one **MCP
-on/off**. The connections are kept meanwhile.
+[Hold VOL to mark](#waterfall)). Turn it on again in **Settings > General >
+MCP SERVER**, with **MCP on** on the **Remote > MCP** page, or with a button:
+Settings > Keys can give one **MCP on/off**. The connections are kept meanwhile.
 
 ### Which VFO it uses
 

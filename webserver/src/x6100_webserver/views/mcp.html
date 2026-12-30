@@ -109,7 +109,7 @@ const render = function(s) {
   $("#lead").text(t.address ? "The radio shows a code on its screen; type it here." : "The radio shows a code on its screen; type it here. To use it away from home, set up the tunnel below first.");
   $("#connect").prop("disabled", busy || s.clients.length >= s.max);
   $("#count").text(s.clients.length ? s.clients.length + " of " + s.max : "None yet");
-  $("#enabled").prop("disabled", busy || !s.clients.length).prop("checked", s.enabled);
+  $("#enabled").prop("disabled", busy).prop("checked", s.enabled);
   $("#clients").empty().append(s.clients.map(function(c) {
     return $('<div class="dp-row">').append(
       $('<div class="dp-lbl">').append($("<b>").text(c.name), $("<span>").text("Connected " + new Date(c.created * 1000).toLocaleDateString() + (c.seen ? ", last used " + ago(c.seen) : ", not used since the radio started"))),

@@ -35,6 +35,11 @@ void mcp_socket_off(void);
 bool mcp_socket_on(void);           /* clients are let in */
 void mcp_socket_switch(void);
 
+/* Settings > General > MCP SERVER: on also before anything is connected, which lets nobody in without a key; and how
+ * many connections are kept, on or off. LVGL thread */
+void mcp_socket_set(bool on);
+int  mcp_socket_kept(void);
+
 #ifdef __cplusplus
 }
 #endif
