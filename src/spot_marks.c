@@ -30,8 +30,7 @@
 #define SPOT_LIMIT 24
 #define POOL     (SPOT_LIMIT + MARKER_LIMIT + CHANNELS_MAX)
 #define GAP      6      /* between labels of a row */
-#define LINE_W   4      /* the line from a call to its frequency */
-#define CH_LINE_W 1     /* and a memory channel's */
+#define LINE_W   1      /* the line from a call, a marker or a channel to its frequency; a birdie's tick */
 #define SPOT_COLOR theme_hex(TC_spot)
 /* line height 17: fits ROW_H; VISION: the size of the other themes, its bigger one ran the two rows into each other */
 #define SPOT_FONT  (*(theme_shape.vision ? font_down(&sony_22, VISION_FONT_STEPS) : &sony_22))
@@ -253,9 +252,7 @@ static void redraw(void) {
             if (s) shown_hz[shown_n++] = hz;
             lv_coord_t bottom = row == ROWS ? tag_y0 : tag_y0 + row * ROW_H + 2;
             if (covered) bottom = col.y1;
-            lv_coord_t line_w = i >= own && i < local ? CH_LINE_W : LINE_W;
-            lv_obj_set_pos(m->line, x - line_w / 2, line_y0);
-            lv_obj_set_width(m->line, line_w);
+            lv_obj_set_pos(m->line, x - LINE_W / 2, line_y0);
             lv_obj_set_height(m->line, LV_MAX(bottom - line_y0, 1));
             lv_obj_set_style_bg_color(m->line, lv_color_hex(color), 0);
             lv_obj_clear_flag(m->line, LV_OBJ_FLAG_HIDDEN);
