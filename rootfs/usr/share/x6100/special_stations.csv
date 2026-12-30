@@ -107,7 +107,7 @@ military;XSL Japanese slot machine;;USB;;;Data of the Japanese Navy; when idle i
 +4291;0000-2400;;J;XSL Japanese slot machine;-TY;;;1;;
 marker;The Buzzer (UVB-76);The Buzzer*;USB;;;A buzz day and night for decades; now and then a voice reads a coded order in Russian.
 marker;The Pip;The Pip*;USB;;;Short pips all day long, from Rostov; sometimes a Russian voice breaks in with a code.
-marker;The Squeaky Wheel;The Squeaky Wheel*;USB;;;Named after its old squeak, now a low pip; holds the channel for Russian coded orders.
+marker;The Squeaky Wheel;The Squeaky Wheel*;USB;;-4108 -5361;Named after its old squeak, now a low pip; holds the channel for Russian coded orders.
 marker;Russian letter beacons;Channel Marker *;CW;;=5153.7 =7038.7 =7508.7 =10871.7 =13527.7 =16331.7 =20047.7;One Morse letter for ever: D Sevastopol, P Kaliningrad, S Severomorsk, C Moscow.
 marker;T Marker;;USB;;;Endless dashes, like the letter T, hold this channel for coded orders in Russian.
 +4325;0000-2400;;RUS;T Marker;R;;;1;;

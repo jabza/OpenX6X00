@@ -317,6 +317,75 @@ static void test_local_shipped(void) {
     around_of("", &n);
 }
 
+/* A station's strength is that of its transmitter heard, not of the first one of its name on the frequency */
+static void test_local_uk(void) {
+    static const struct {
+        const char *qth;
+        int32_t    mw[2], fm[4];        /* the loudest on medium wave, in any order; big ones that must be there */
+    } known[] = {
+        {"IO93", {909, 1089}, {89300, 93700, 98900, 101100}},   {"IO83", {909, 1089}, {89300, 93700, 101100, 105400}},
+        {"IO93lx", {909, 1089}, {89300, 91500, 93700, 101100}}, {"IO91wm", {909, 1089}, {89100, 93500, 98800, 100900}},
+        {"IO94", {0}, {88500, 92900, 98100, 100300}},           {"IO82", {693}, {88900, 91100, 98500, 104300}},
+    };
+    static bc_local_t rows[600];
+    int               n, rows_n;
+
+    for (size_t k = 0; k < sizeof(known) / sizeof(known[0]); k++) {
+        const local_station_t *a = around_of(known[k].qth, &n);
+
+        rows_n = bc_local_rows(a, n, BC_MW, clock_now, false, rows, 600);
+        for (int i = 0; i < 2 && known[k].mw[i]; i++)
+            CHECK(rows_n > 2 && (rows[0].hz == known[k].mw[i] * 1000 || rows[1].hz == known[k].mw[i] * 1000),
+                  "%s: %d kHz is not at the top", known[k].qth, known[k].mw[i]);
+        rows_n = bc_local_rows(a, n, BC_FM, clock_now, false, rows, 600);
+        for (int i = 0; i < 4; i++) {
+            bool there = false;
+
+            for (int r = 0; r < rows_n; r++) there |= rows[r].hz == known[k].fm[i] * 1000;
+            CHECK(there, "%s: %d kHz is missing", known[k].qth, known[k].fm[i]);
+        }
+    }
+    around_of("", &n);
+}
+
+/* On the air by the season: the P column, a start without an end, the first Saturday of the month */
+static void test_seasons(void) {
+    static const struct {
+        int  mon, day;
+        char on[8];         /* each line of the list below */
+    } days[] = {
+        {12, 31, "0100110"}, {1, 7, "0100110"}, {1, 2, "0100111"},  /* 2 January 2027 is a Saturday, 7 a Thursday */
+        {7, 3, "1000111"},   {2, 20, "0100110"}, {8, 15, "1000110"},
+    };
+
+    CHECK(own_list("5000;0000-2400;;J;Summer;J;;;5;;\n"
+                   "5001;0000-2400;;J;Winter;J;;;4;;\n"
+                   "5002;0000-2400;;J;Not On;J;;;8;;\n"
+                   "5003;0000-2400;;J;To Come;J;;;1;0110;3110\n"
+                   "5004;0000-2400;;J;Since November;J;;;1;0111;\n"
+                   "5005;0000-2400;;J;Since June;J;;;1;0106;\n"
+                   "5006;0000-2400;1.Sa;FIN;First Saturday;FI;;;1;;\n"), "the list of the seasons");
+    for (size_t k = 0; k < sizeof(days) / sizeof(days[0]); k++) {
+        int       year = days[k].mon == 12 ? 2026 : 2027;
+        time_t    t = minute(year, days[k].mon, days[k].day, 12, 0) * (time_t)60;
+        struct tm utc;
+
+        gmtime_r(&t, &utc);
+        for (size_t i = 0; i < broadcast_db_count(); i++)
+            CHECK(broadcast_db_on_air(i, &utc) == (days[k].on[i] == '1'), "%d-%02d-%02d: %s", year, days[k].mon, days[k].day,
+                  broadcast_db_entry(i)->station);
+    }
+    /* Past midnight the first Saturday is still the one of the evening before */
+    CHECK(own_list("5000;2200-0200;1.Sa;FIN;Night;FI;;;1;;\n"), "one over midnight");
+    for (int day = 1; day <= 31; day++) {
+        time_t    t = minute(2027, 1, day, 1, 0) * (time_t)60;
+        struct tm utc;
+
+        gmtime_r(&t, &utc);
+        CHECK(broadcast_db_on_air(0, &utc) == (day == 3), "01:00 on 2027-01-%02d", day);
+    }
+}
+
 static void test_own(void) {
     struct tm utc;
 
@@ -941,6 +1010,8 @@ int main(int argc, char **argv) {
     test_parts();
     test_local();
     test_local_shipped();
+    test_local_uk();
+    test_seasons();
     test_own();
     test_flat();
     test_shipped();
