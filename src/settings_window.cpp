@@ -49,6 +49,7 @@ extern "C" {
     #include "screen_idle.h"
     #include "screen_light.h"
     #include "screen_main.h"
+    #include "sdr_ui.h"
     #include "radio.h"
     #include "tune_tx.h"
     #include "gui_events.h"
@@ -3899,6 +3900,16 @@ static void guide_cb(lv_event_t *e) {
     lv_async_call(guide_open, NULL);
 }
 
+/* What is heard, this radio or a web SDR: the list is over the main screen (sdr_ui.c), so Settings closes first */
+static void receiver_open(void *arg) {
+    dialog_destruct();
+    sdr_ui_choose();
+}
+
+static void receiver_cb(lv_event_t *e) {
+    lv_async_call(receiver_open, NULL);
+}
+
 // The two built-ins are identified by position. The other entries are
 // user text, so they must not go through the translation hook.
 static void band_key_group_cb(lv_event_t *e) {
@@ -4281,6 +4292,12 @@ static void make_general_page() {
     /* The Walkie Talkie portrait screen: on at once (walkie.c follows the setting), Settings closes */
     row = make_param_switch(row, "Walkie Talkie", cfg_sm.p_walkie);
     card_end(row);
+
+    row = card_begin("WEB SDR");
+    wl_row_label(row, "Receiver");
+    wl_button(row, "Choose", receiver_cb);
+    lv_label_set_text(wl_note(row), "This radio, or a web\nSDR over the network");
+    card_end(row + 1);
 
     row = card_begin("TRANSVERTERS");
     row = make_transverters(row);

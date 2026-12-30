@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * The receiver button, list and remote dial on the main screen.
+ * The receiver list and remote dial over the main screen.
  */
 #include "sdr_ui.h"
 #include "sdr.h"
@@ -10,6 +10,7 @@
 #include "screen_main.h"
 #include "text_popup.h"
 #include "util.h"
+#include "walkie.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,7 +129,7 @@ static void add_cb(lv_event_t *e) {
 }
 
 static void list_cb(lv_event_t *e) {
-    if (textarea_window_is_open() || (!panel && !main_screen_has_keys())) return;
+    if (textarea_window_is_open()) return;
     confirm = NULL;
     page("Receiver");
     button(panel, 486, 14, 150, "Add SDR", add_cb, 0);
@@ -286,11 +287,17 @@ bool sdr_ui_key(uint32_t key) {
     return true;
 }
 
+/* The receiver list, from Settings > General > WEB SDR, its window closed: there is no button for it on the main screen,
+ * where it covered a corner of the waterfall */
+void sdr_ui_choose(void) {
+    if (walkie_on()) msg_update_text_fmt("Not on the Walkie Talkie screen");
+    else list_cb(NULL);
+}
+
 void sdr_ui_init(lv_obj_t *screen) {
     parent = screen;
     panel = dial = NULL;
     if (timer) lv_timer_del(timer);
     timer = NULL;
-    button(parent, BOARD_DISP_W - 112, BOARD_DISP_H - BUTTONS_H - 66, 104, "RX / SDR", list_cb, 0);
     if (sdr_selected()) show_dial();
 }

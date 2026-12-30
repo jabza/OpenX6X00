@@ -1124,9 +1124,11 @@ low while the base is reset, as Xiegu's own X6100 updater does. More in
 
 ### Web SDRs
 
-Tap **RX / SDR** above the bottom buttons on the right. **Radio** is first
-and is selected every time the radio starts. Connect to WiFi or Ethernet
-to listen to a web receiver. Two UberSDRs are already in the list.
+Press **Choose** under Settings > General > WEB SDR: Settings closes and the
+list of receivers opens. **Radio** is first and is selected every time the
+radio starts. Connect to WiFi or Ethernet to listen to a web receiver. Two
+UberSDRs are already in the list. (There is no **RX / SDR** button on the
+main screen: it covered a corner of the waterfall.)
 
 | Name | Receiver URL |
 |---|---|
@@ -2409,6 +2411,7 @@ shift row after a band change, the labels in another language.
 | DATE / TIME | date, time, time zone, 12-hour clock (the clock at the top right as `1:05:30 PM`, off as `13:05:30`, the default; VISION shows `1:05 PM`, Ops Room's digits the hours 1 to 12 without AM or PM; Field Ops' clock and its QSO times and Walkie Talkie's clock follow it, `1:05 PM`; the logs, FT8 and the other digital modes stay on UTC; #54) |
 | NETWORK GPS | GPS from network and NMEA TCP port (50000 by default). Takes the phone's position for this session. See [GPS / Clock](#gps--clock). |
 | CONTROLS | Freq acceleration, Accel. onset, Charger (Off, On, Shadow), Per band S-meter cal, TX shift of the band the radio is on (see [TX shift](#tx-shift)), Walkie Talkie (see [Walkie Talkie mode](#walkie-talkie-mode)) |
+| WEB SDR | Receiver: Choose opens the list, this radio or a web SDR to listen to (see [web SDRs](#web-sdrs)) |
 | TRANSVERTERS | two transverters: from, to, shift in MHz; a shift of 0 is off, the default on both radios (see [Amateur bands only](#amateur-bands-only) and [WR12 receiver](#wr12-receiver-x6200)); TX power limit, W: Off, or 0.1 W up to the radio's top (see [Transverter TX power limit](#transverter-tx-power-limit)) |
 | QO-100 | Satellite frequencies (off by default), RX IF of 10489.500 and TX IF of 2400.000, MHz: the satellite's frequencies on the screen and in the log, the radio on the converters' IF (see [QO-100](#qo-100)) |
 | WR12 RECEIVER | the X6200 only: WR12 on HOST (see [WR12 receiver](#wr12-receiver-x6200)) |
