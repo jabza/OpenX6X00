@@ -1,11 +1,11 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  Host test of src/local_stations.c, which is included for its insides: the names in the US on the list the image
- *  ships, with locators of 4 and 6 characters; the edges of the tolerance, two channels side by side, one station from
- *  several transmitters, lines that are broken or out of order, on a list of its own; no locator, no file, a locator
- *  that changes while the list is read. The UK's (Classic FM on 101.1 MHz in IO93) is skipped, and says so, as long as
- *  the shipped list has no UK part. scheduler_put() is a queue the test empties, as the GUI's loop does.
+ *  Host test of src/local_stations.c, which is included for its insides: the names in the US and the UK on the list the
+ *  image ships, with locators of 4 and 6 characters; the edges of the tolerance, two channels side by side, one station
+ *  from several transmitters, an aerial that favours a side, lines that are broken or out of order, on a list of its
+ *  own; no locator, no file, a locator that changes while the list is read. scheduler_put() is a queue the test empties,
+ *  as the GUI's loop does.
  *
  *  `local_stations_test bench [locator ...]`: how long a list takes to read, and a lookup.
  */
@@ -96,12 +96,21 @@ static void own_list(const char *lines) {
 
 /* ---- the shipped list ---- */
 
+typedef struct {
+    const char  *qth;
+    int32_t     khz;
+    const char  *station;
+} real_t;
+
+static void want_real(const real_t *r, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (!i || strcmp(r[i].qth, r[i - 1].qth)) at(SHIPPED, r[i].qth);
+        want(r[i].qth, r[i].khz * 1000, r[i].station);
+    }
+}
+
 static void test_us(void) {
-    static const struct {
-        const char  *qth;
-        int32_t     khz;
-        const char  *station;
-    } us[] = {
+    static const real_t us[] = {
         /* Boston and the square around it */
         {"FN42", 90900, "WBUR Boston"}, {"FN42", 89700, "WGBH Boston"}, {"FN42", 100700, "WZLX Boston"},
         {"FN42", 107900, "WXKS Medford"}, {"FN42", 1030, "WBZ Boston"}, {"FN42", 680, "WRKO Boston"},
@@ -112,13 +121,10 @@ static void test_us(void) {
         {"DM04", 1070, "KNX Los Angeles"}, {"EN61eu", 93100, "WXRT Chicago"}, {"EN61", 720, "WGN Chicago"},
         {"CN87", 94900, "KUOW Seattle"}, {"BL11", 88100, "KHPR Honolulu"}, {"FK68", 580, "WKAQ San Juan"},
         /* Windsor, Ontario: the US side of the border counts, no country is set. In London no US station is heard */
-        {"EN82mh", 760, "WJR Detroit"}, {"EN82mh", 101100, "WRIF Detroit"}, {"IO91", 90900, ""}, {"IO91", 1030, ""},
+        {"EN82mh", 760, "WJR Detroit"}, {"EN82mh", 101100, "WRIF Detroit"}, {"IO91", 1030, ""}, {"IO91wm", 1030, ""},
     };
 
-    for (size_t i = 0; i < sizeof(us) / sizeof(us[0]); i++) {
-        if (!i || strcmp(us[i].qth, us[i - 1].qth)) at(SHIPPED, us[i].qth);
-        want(us[i].qth, us[i].khz * 1000, us[i].station);
-    }
+    want_real(us, sizeof(us) / sizeof(us[0]));
 
     /* The station of the most of a square is not that of each place in it: Worcester has its own on 90.5 */
     at(SHIPPED, "FN42fg");
@@ -134,20 +140,44 @@ static void test_us(void) {
     CHECK(local_stations_find(660000, &s) && !s.strong, "New York's 660 is weak in Boston's square");
 }
 
-/* The UK's own part, once Ofcom's list is in the shipped one (make_list.py --uk) */
 static void test_uk(void) {
-    FILE *f = fopen(SHIPPED, "r");
-    char line[256];
-    bool uk = false;
+    static const real_t uk[] = {
+        /* The square from Sheffield and Leeds to Hull: Holme Moss serves the most of it */
+        {"IO93", 101100, "Classic FM"}, {"IO93", 98900, "BBC Radio 1"}, {"IO93", 89300, "BBC Radio 2"},
+        {"IO93", 91500, "BBC Radio 3"}, {"IO93", 93700, "BBC Radio 4"}, {"IO93", 92400, "BBC Radio Leeds"},
+        {"IO93", 104100, "BBC Radio Sheffield"}, {"IO93", 95900, "BBC Radio Humberside"},
+        {"IO93", 103700, "BBC Radio York"}, {"IO93", 104700, "Greatest Hits Radio"}, {"IO93", 105100, "Capital"},
+        {"IO93", 106200, "Heart"}, {"IO93", 909, "BBC Radio 5 live"}, {"IO93", 1089, "talkSPORT"},
+        /* York, at its north edge */
+        {"IO93lx", 101100, "Classic FM"}, {"IO93lx", 98900, "BBC Radio 1"}, {"IO93lx", 89300, "BBC Radio 2"},
+        {"IO93lx", 91500, "BBC Radio 3"}, {"IO93lx", 93700, "BBC Radio 4"}, {"IO93lx", 103700, "BBC Radio York"},
+        {"IO93lx", 104300, "BBC Radio York"}, {"IO93lx", 88300, "University Radio York"},
+        {"IO93lx", 94800, "Jorvik Radio"}, {"IO93lx", 102800, "YO1 Radio"}, {"IO93lx", 104700, "Greatest Hits Radio"},
+        {"IO93lx", 105100, "Capital"}, {"IO93lx", 106200, "Heart"}, {"IO93lx", 96900, "Hits Radio"},
+        {"IO93lx", 95000, "BBC Radio Tees"}, {"IO93lx", 909, "BBC Radio 5 live"}, {"IO93lx", 1089, "talkSPORT"},
+        /* Holme Moss sends these two to the west and the south, not there */
+        {"IO93lx", 95100, ""}, {"IO93lx", 104100, ""},
+        {"IO93kx", 101100, "Classic FM"}, {"IO93kx", 103700, "BBC Radio York"}, {"IO93kx", 104300, "BBC Radio York"},
+        /* London, Edinburgh, Cardiff, Belfast, Norfolk, the Great Glen, Gibraltar */
+        {"IO91", 89100, "BBC Radio 2"}, {"IO91", 95800, "Capital"}, {"IO91", 558, "Panjab Radio"},
+        {"IO82", 100700, "Classic FM"}, {"IO82wl", 100700, "Heart"},     /* the manual's example */
+        {"IO91wm", 94900, "BBC Radio London"}, {"IO91wm", 97300, "LBC"}, {"IO91wm", 104900, "Radio X"},
+        {"JO01", 100900, "Classic FM"}, {"JO01", 98800, "BBC Radio 1"}, {"IO85", 97300, "Forth 1"},
+        {"IO85", 94300, "BBC Radio Scotland"}, {"IO85", 810, "BBC Radio Scotland"}, {"IO81", 96800, "BBC Radio Cymru"},
+        {"IO81", 105400, "Heart"}, {"IO81", 882, "BBC Radio Wales"}, {"IO74", 97400, "Cool FM"},
+        {"IO74", 94500, "BBC Radio Ulster"}, {"IO74", 105800, "U105"}, {"JO02", 101500, "Classic FM"},
+        {"JO02", 95100, "BBC Radio Norfolk"}, {"IO77", 102300, "Nevis Radio"}, {"IM76", 91300, "GBC Radio Gibraltar"},
+        /* One licence, two stations: the list names both, the transmitter's RDS name says which */
+        {"IO91rf", 104600, "BBC Radio Surrey"}, {"IO90wu", 95300, "BBC Radio Sussex"}, {"IO65ia", 93100, "BBC Radio Foyle"},
+    };
 
-    while (f && fgets(line, sizeof(line), f) && line[0] == '#') uk |= !strncmp(line, "# UK:", 5);
-    if (f) fclose(f);
-    if (!uk) {
-        puts("SKIPPED: Classic FM on 101.100 in IO93: the shipped list has no UK part yet (make_list.py --uk TxParams.xlsx)");
-        return;
-    }
-    at(SHIPPED, "IO93");
-    want("IO93", 101100000, "Classic FM");
+    want_real(uk, sizeof(uk) / sizeof(uk[0]));
+
+    /* Before the short-wave list or behind it */
+    local_station_t s;
+    at(SHIPPED, "IO93lx");
+    CHECK(local_stations_find(909000, &s) && s.strong, "Moorside Edge's 909 is strong in York");
+    CHECK(local_stations_find(1053000, &s) && !s.strong, "Droitwich's 1053 is weak in York");
 }
 
 /* ---- lists of the test's own, around IO93 (its middle 53.5 N 1.0 W), names made up ---- */
@@ -170,6 +200,10 @@ static void test_own(void) {
              "103000;53.5;-1;0.01;20;Small And Far\n"
              "103000;56.5;-1;100;300;Too Far\n"
              "95000;53.5;-1;1;50;Out Of Order\n"
+             "104000;53.5;-1;100;100;To The North;AAAJTZZZTJAA\n"     /* south of it the weaker one is heard */
+             "104000;53.5;-1;1;100;All Round\n"
+             "105000;53.5;-1;1;50;Letters Missing;ZZZ\n"              /* then as if it favoured no side */
+             "105500;53.5;-1;1;50;Other Letters;zzzzzzzzzzzz\r\n"
              "909;53.5;-1;50;;Medium\n"
              "1000;49.0;-1;10;;Weak\n");
     at(OWN, "IO93");
@@ -192,6 +226,8 @@ static void test_own(void) {
     want("IO93", 907000, "Medium");
     want("IO93", 911001, "");
     want("IO93", 906999, "");
+    want("IO93", 105000000, "Letters Missing");
+    want("IO93", 105500000, "Other Letters");
     want("IO93", 1000000, "");
     want("IO93", 0, "");
     want("IO93", 1000000000, "");
@@ -204,6 +240,25 @@ static void test_own(void) {
     want("IO93ac", 102000000, "Spread");
     at(OWN, "IO93av");
     want("IO93av", 102000000, "Corner North West");
+    at(OWN, "IO93mr");                          /* 24 km north and 26 km south of the two on 104 MHz */
+    want("IO93mr", 104000000, "To The North");
+    at(OWN, "IO93mg");
+    want("IO93mg", 104000000, "All Round");
+}
+
+/* A directed aerial's loss: on its bearings, between two of them, and over north */
+static void test_aerial(void) {
+    tx_t t = {.khz = 98100, .power = 20, .height = 40, .directed = true, .loss = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22}};
+    static const struct { float bearing, db; } want[] = {
+        {0, 0}, {30, 2}, {45, 3}, {90, 6}, {179.99f, 12}, {180, 12}, {180.01f, 12}, {270, 18}, {330, 22}, {345, 11}, {359.99f, 0},
+    };
+
+    for (size_t i = 0; i < sizeof(want) / sizeof(want[0]); i++) {
+        float   a = want[i].bearing * (float)M_PI / 180.0f, db = aerial_loss(&t, 50 * sinf(a), 50 * cosf(a));
+        CHECK(fabsf(db - want[i].db) < 0.02f, "%g degrees: %.2f dB, not %g", want[i].bearing, db, want[i].db);
+    }
+    CHECK(aerial_loss(&t, 0, 0) < 0.01f, "at the mast itself");
+    CHECK(fabsf(fm_field(&t, 40) - 6 - field_at(&t, 40, 0)) < 0.01f, "40 km east: 6 dB less");
 }
 
 static void test_place(void) {
@@ -301,12 +356,15 @@ int main(int argc, char **argv) {
         if (argc == 2) {
             bench("FN42");
             bench("FN20");
-            bench("FN42li");
+            bench("IO91");
+            bench("IO93");
+            bench("IO93lx");
         }
         for (int i = 2; i < argc; i++) bench(argv[i]);
         return 0;
     }
     test_fields();
+    test_aerial();
     test_us();
     test_uk();
     test_own();

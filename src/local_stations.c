@@ -3,7 +3,7 @@
  *
  *  FM and AM broadcast stations by the locator (local_stations.h).
  *
- *  The file has every transmitter, some 26000 lines: read from its start to its end in a thread of its own, a tenth
+ *  The file has every transmitter, some 28000 lines: read from its start to its end in a thread of its own, a tenth
  *  of a second or more on the radio, and only those that can be heard from the locator's square are kept. The thread
  *  works on a place of its own and hands it over with scheduler_put(): the place in use is the LVGL thread's alone.
  */
@@ -37,12 +37,15 @@
 #define FM_HEIGHT_MIN_M 20.0f
 #define SIDE            10      /* a square of 4 characters is looked at in 10 x 10 points, 13 x 11 km apart */
 #define NEAR_MAX        256     /* transmitters a lookup compares: some 60 on the fullest channel */
+#define BEARINGS        12      /* the aerial's loss is known each 30 degrees */
 
 typedef struct {
     int32_t khz;
     float   x, y;               /* km east and north of the middle of the place */
     float   power;              /* dB over 1 kW */
     float   height;             /* FM: dB over 1 m */
+    bool    directed;           /* the aerial favours some sides: */
+    uint8_t loss[BEARINGS];     /* dB off the power, from north on, by east */
     char    name[sizeof(((local_station_t *)0)->name)];
 } tx_t;
 
@@ -85,20 +88,31 @@ static bool is_fm(int32_t khz) {
     return khz >= 30000;
 }
 
+/* What a directed aerial takes off towards a point so far east and north of it, between the two bearings beside it. With
+ * the full power on every side 18 % of the names at 90 UK towns were those of transmitters that send the other way */
+static float aerial_loss(const tx_t *t, float east, float north) {
+    float   at = atan2f(east, north) / (float)M_PI * (BEARINGS / 2) + BEARINGS;     /* over 0 */
+    int     i = at;
+    float   part = at - i;
+
+    return t->loss[i % BEARINGS] * (1.0f - part) + t->loss[(i + 1) % BEARINGS] * part;
+}
+
 static float field_at(const tx_t *t, float x, float y) {
     float km = fmaxf(hypotf(t->x - x, t->y - y), 1.0f);
+    float db = is_fm(t->khz) ? fm_field(t, km) : am_field(t, km);
 
-    return is_fm(t->khz) ? fm_field(t, km) : am_field(t, km);
+    return t->directed ? db - aerial_loss(t, x - t->x, y - t->y) : db;
 }
 
 static float field_min(int32_t khz) {
     return is_fm(khz) ? FM_MIN : AM_MIN;
 }
 
-/* "kHz;latitude;longitude;kW;height in m;name", the height may be empty. False: another line, or too far to be heard
- * anywhere in the place */
+/* "kHz;latitude;longitude;kW;height in m;name", the height may be empty, and with a directed aerial ";" and a letter for
+ * each of its BEARINGS, 2 dB from one to the next. False: another line, or too far to be heard anywhere in the place */
 static bool parse_line(char *line, const place_t *p, tx_t *t) {
-    char    *col[6];
+    char    *col[6], *aerial;
     float   lat, lon, kw, m, x, y;
 
     line[strcspn(line, "\r\n")] = 0;
@@ -116,6 +130,8 @@ static bool parse_line(char *line, const place_t *p, tx_t *t) {
     lon = strtof(col[2], NULL);
     kw = strtof(col[3], NULL);
     m = col[4][0] ? strtof(col[4], NULL) : FM_HEIGHT_M;
+    aerial = strchr(col[5], ';');
+    if (aerial) *aerial++ = 0;
     if (t->khz <= 0 || t->khz > 1000000 || !(kw > 0.0f) || !col[5][0]) return false;
 
     t->x = remainderf(lon - (float)p->lon, 360.0f) * KM_PER_DEG * cosf((lat + (float)p->lat) * (float)M_PI / 360.0f);
@@ -124,10 +140,15 @@ static bool parse_line(char *line, const place_t *p, tx_t *t) {
     t->height = 20.0f * log10f(fmaxf(m, FM_HEIGHT_MIN_M));
     snprintf(t->name, sizeof(t->name), "%s", col[5]);
 
-    /* At the point of the place nearest to it */
+    /* At the point of the place nearest to it, and in a square whatever its aerial does there: it may favour the rest */
+    t->directed = false;
     x = fmaxf(-p->half_x, fminf(t->x, p->half_x));
     y = fmaxf(-p->half_y, fminf(t->y, p->half_y));
-    return field_at(t, x, y) >= field_min(t->khz);
+    if (field_at(t, x, y) < field_min(t->khz)) return false;
+    if (!aerial || strlen(aerial) != BEARINGS || strspn(aerial, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != BEARINGS) return true;
+    t->directed = true;
+    for (int i = 0; i < BEARINGS; i++) t->loss[i] = 2 * (aerial[i] - 'A');
+    return p->points > 1 || field_at(t, x, y) >= field_min(t->khz);
 }
 
 static int by_khz(const void *a, const void *b) {
@@ -138,7 +159,7 @@ static int by_khz(const void *a, const void *b) {
 
 static void place_read(place_t *p) {
     FILE    *f = fopen(LOCAL_STATIONS_FILE, "r");
-    char    line[128];
+    char    line[256];
     tx_t    t;
     bool    sorted = true;
 
