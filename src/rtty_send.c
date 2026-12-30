@@ -126,6 +126,11 @@ static buttons_page_t page_5 = {{&btn_p5, &btn_dig_pwr, &btn_ext_tune, &btn_clea
 static buttons_page_t page_6 = {{&btn_p6, &btn_dial}};
 buttons_page_t        rtty_page_log = {{&btn_p7, &btn_dx, &btn_rst, &btn_rcvd, &btn_log}};
 
+bool rtty_send_page(const buttons_page_t *page) {
+    return page && (page == &buttons_page_rtty || page == &rtty_page_send || page == &page_3 || page == &page_4 ||
+                    page == &page_5 || page == &page_6 || page == &rtty_page_log);
+}
+
 /* A BTN_TEXT_FN without a subject never repaints by itself; one not on the page shown has nothing to repaint */
 static void refresh(button_data_t *b) {
     if (b->disp_btn) buttons_refresh(b);

@@ -17,3 +17,6 @@ extern dialog_t *dialog_first_start;
 
 /* At the start, once the screen and the radio are up: the guide a little later when it is due */
 void first_start_init(void);
+
+/* The radio is about to go off: the guide, if up, closes without counting as left, and comes up at the next start */
+void first_start_going_off(void);

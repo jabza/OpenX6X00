@@ -249,9 +249,13 @@ static int          lock_reset_left;
 static void close_apps(void);
 
 /* The radio about to go off or the GUI to restart: the open app closed first, as GEN does, so that it gives back what it
- * changed (frequency and mode, JS8's filter, the CW Trainer's Train), then Winlink's USB-D. In receive only: it retunes */
+ * changed (frequency and mode, JS8's filter, the CW Trainer's Train), then Winlink's USB-D. In receive only, as it
+ * retunes, or in the SWR scan, whose carrier its window stops first */
 static void apps_leave(void) {
-    if (radio_get_state() == RADIO_RX) {
+    radio_state_t s = radio_get_state();
+
+    if (s == RADIO_RX || s == RADIO_SWRSCAN) {
+        first_start_going_off();
         close_apps();
         winlink_mode_back();
     }
@@ -779,8 +783,16 @@ void main_screen_close_app(void) {
     else buttons_load_page_group(buttons_group_gen);
 }
 
-void main_screen_open_dialog(dialog_t *d) {
+/* The same before a window opens: RTTY's buttons go with it, or that window brought them back as it closed, RTTY off */
+static void close_apps_for_window(void) {
     close_apps();
+    if (rtty_send_page(buttons_get_cur_page())) {
+        buttons_load_page_group(buttons_group_gen);
+    }
+}
+
+void main_screen_open_dialog(dialog_t *d) {
+    close_apps_for_window();
     dialog_construct(d, obj);
 }
 
@@ -798,7 +810,7 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
         msg_schedule_long_text_fmt("RADE needs headphones, TCI or the browser");
         return;
     }
-    close_apps();
+    close_apps_for_window();
     last_app = app_action;      /* before the cap goes on: main_screen_digital_app reads the two together */
 
     /* Remember each digital app across visits. app_mem_load follows the current-dial setting. */
@@ -958,7 +970,10 @@ void main_screen_action(press_action_t action) {
         case ACTION_SWL_SAVE:       swl_save_channel(); break;
 
         case ACTION_APP_QTH:        /* over an open app, that app closed first; open already, its text stays */
-            if (!dialog_type_is_run(dialog_qth)) main_screen_open_dialog(dialog_qth);
+            if (dialog_type_is_run(dialog_qth)) break;
+            if (dialog_is_run()) close_apps_for_window();
+            rtty_send_close();      /* RTTY has no window and goes on under it; its text box is in the way (text_popup.c) */
+            dialog_construct(dialog_qth, obj);
             break;
 
         /* Not keys: the callsign is in Settings, Snake has its own hidden press */
@@ -992,7 +1007,7 @@ static void msg_dialog_open(dialog_t *dialog) {
         }
         return;
     }
-    close_apps();
+    close_apps_for_window();
     panel_hide();
     dialog_construct(dialog, obj);
 }
