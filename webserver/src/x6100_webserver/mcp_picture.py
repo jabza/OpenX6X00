@@ -2,8 +2,20 @@
 the letters Hell paints. PNGs with a palette, made with nothing but zlib: the radio's Python has no library for them."""
 
 import base64
+import binascii
 import struct
-import zlib
+
+try:
+    from zlib import compress
+except ImportError:             # card images built before python3-zlib was selected: the library the GUI has its PNGs by
+    import ctypes
+
+    def compress(data, level):
+        z, size = ctypes.CDLL("libz.so.1"), ctypes.c_ulong(len(data) + len(data) // 1000 + 64)
+        out = ctypes.create_string_buffer(size.value)
+        if z.compress2(out, ctypes.byref(size), data, ctypes.c_ulong(len(data)), level):
+            raise OSError("libz: compress2 failed")
+        return out.raw[:size.value]
 
 LEVELS = 57                     # of a cell, a dB each; mcp_signal.h's
 NOISE = 8                       # the level of the band's own noise
@@ -55,10 +67,10 @@ def nice(span, most):
 
 def png(canvas, width, height, colours=None):
     def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", binascii.crc32(kind + data))
     rows = b"".join(b"\0" + canvas[y * width:(y + 1) * width] for y in range(height))
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)) + \
-        chunk(b"PLTE", colours or palette()) + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b"")
+        chunk(b"PLTE", colours or palette()) + chunk(b"IDAT", compress(rows, 6)) + chunk(b"IEND", b"")
 
 
 def waterfall(rows, low_khz, high_khz, seconds):
