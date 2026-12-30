@@ -968,7 +968,8 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
             break;
         }
     }
-    freq_strip_set_app(app_name(app_action));
+    if (app_action == ACTION_APP_BROADCASTS) freq_strip_set_app_alone(app_name(app_action));
+    else freq_strip_set_app(app_name(app_action));
 }
 
 void main_screen_start_app(press_action_t app_action) {

@@ -72,6 +72,7 @@ int freq_strip_step_char(const char *text, int32_t step, bool *big) {
 
 static char      app[16];
 static const char *app_band;
+static bool      app_alone;      /* no band after the app's name (freq_strip_set_app_alone) */
 static lv_obj_t *strip, *band_label, *freq_label, *mode_label, *qth_dot, *qth_label, *tx_label;
 static lv_obj_t *nr_label, *nb_label, *dnf_label, *rit_label, *xit_label;
 static lv_obj_t *wr12_label;        /* WR12 while the X6200's WR12 is in use, kept over a new strip */
@@ -620,12 +621,17 @@ static void update_cb(Subject *subj, void *user_data) {
     const char *band = app_band ? app_band : channel ? channel : note[0] && f == note_freq ? note :
                        bc[0] && !app[0] ? bc : band_name();
 
+    if (app[0] && app_alone) band = "";
+
     /* The open app in front of the band, so it's clear where the keys go */
     lv_label_set_recolor(band_label, !channel || app[0]);
     if (theme_shape.deck && !channel && !app_band) {    /* no amateur band here: the app, QO-100, a station's tag, FM, AIR
                                                          * or MW */
         lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(app[0] || sat_shown ? TC_accent : TC_text_dim),
                               app[0] ? app : sat_shown ? QO100_NAME : dial_part_name(f));
+    } else if (app[0] && app_alone) {
+        if (theme_shape.vision) lv_obj_set_style_text_font(band_label, &sony_24, 0);
+        lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(TC_accent), app);
     } else if (app[0] && theme_shape.vision) {   /* big type: on two lines, or it ran into the frequency */
         lv_obj_set_style_text_font(band_label, &sony_24, 0);
         lv_label_set_text_fmt(band_label, "#%06x %s#\n%s", theme_hex(TC_accent), app, band);
@@ -994,7 +1000,14 @@ void freq_strip_set_app_band(const char *name) {
 }
 
 void freq_strip_set_app(const char *name) {
+    app_alone = false;
     snprintf(app, sizeof(app), "%s", name ? i18n_tr(name) : "");
+    if (strip) update_cb(NULL, NULL);
+}
+
+void freq_strip_set_app_alone(const char *name) {
+    freq_strip_set_app(name);
+    app_alone = true;
     if (strip) update_cb(NULL, NULL);
 }
 
