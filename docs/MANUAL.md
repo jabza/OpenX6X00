@@ -7015,7 +7015,8 @@ starts off and has no effect on the name beside the main frequency.
   name"); held, it sets the app.
 - Drag picks the channel up and the button becomes Drop: the MFK carries the
   channel up and down, Drop saves the new order.
-- Hand mic: V/M opens the window (not over another window or app); UP and DOWN (the H-22's arrow keys) tune the channel
+- Hand mic: V/M opens the window (not over another window; over RTTY it does, and RTTY puts the radio back as it closes);
+  UP and DOWN (the H-22's arrow keys) tune the channel
   before or after the last one tuned and show its name for a moment, without
   opening the window. With an app holding the frequency or the mode they do
   not tune either; LOCK lets them through.
@@ -9295,7 +9296,9 @@ web mailbox.
   line. Without one, the MFK chooses the field and a press (or Edit) opens the
   on-screen keys: a field takes the whole line typed, the text a line at a
   time. Send puts the message in the Outbox; Cancel twice drops it. The app
-  closed with GEN or by another app keeps it: New brings it back. Pat
+  closed with GEN or by another app keeps it: New brings it back, and so it
+  does a message whose Send was refused after the close ("Winlink: the
+  message was not sent"). Pat
   writes mail in Latin-1, as Winlink carries it: accents and umlauts go out
   and show as they are, and what is beyond Latin-1 is written out (typographic
   quotes and dashes as plain ones, the euro sign as EUR, Ł as L), where Pat

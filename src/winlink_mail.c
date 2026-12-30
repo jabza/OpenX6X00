@@ -174,8 +174,12 @@ static int      saved_sel, saved_top;   /* the message list's, while sel and top
 static bool     sel_is_gw;
 
 /* A message being written, kept while Pat's question takes the screen; New brings it back */
-static char *draft[4];
-static int   draft_field;
+static char *draft[2][4];           /* the last one, and the one before it (a reply closed over a kept message) */
+static int   draft_field[2];
+static bool  draft_asked;           /* draft[0] was interrupted by the question on the screen */
+static char *sent[4];               /* the message on its way to the outbox when the app closed */
+static unsigned sent_gen;
+static char *given[2];              /* To and Subject as the reply filled them in */
 static bool  send_busy;             /* the message written is on its way to the outbox: no draft of it */
 
 /* Compose */
@@ -306,11 +310,17 @@ static void send_all(int fd, const char *s) {
     }
 }
 
+static void send_done(int rc, cJSON *out);
+static void sent_after_close(int rc, unsigned g);
+
 static void job_done_cb(void *arg) {
     job_res_t *r   = arg;
     cJSON     *out = NULL;
 
     if (r->gen != gen || !body) {
+        if (r->cb == send_done) {
+            sent_after_close(r->rc, r->gen);
+        }
         free(r->out);
         return;
     }
@@ -1075,6 +1085,10 @@ static void build_compose(const char *to, const char *subject) {
     make_field(FIELDS - 1, 4, 4 + 2 * (h + 4), w, APP_FRAME_BODY_H - 2 * (h + 4) - 10);
     lv_textarea_set_text(fields[0], to ? to : "");
     lv_textarea_set_text(fields[2], subject ? subject : "");
+    for (int i = 0; i < 2; i++) {
+        free(given[i]);
+        given[i] = strdup(lv_textarea_get_text(fields[i * 2]));
+    }
     field_i       = to && to[0] ? FIELDS - 1 : 0;
     discard_armed = false;
     show_fields();
@@ -2065,31 +2079,64 @@ static void refresh_cb(button_data_t *b) {
 
 static void draft_free(void) {
     for (int i = 0; i < FIELDS; i++) {
-        free(draft[i]);
-        draft[i] = NULL;
+        free(draft[0][i]);
+        draft[0][i] = draft[1][i];
+        draft[1][i] = NULL;
     }
+    draft_field[0] = draft_field[1];
+    draft_asked    = false;
+}
+
+static void draft_push(void) {
+    for (int i = 0; i < FIELDS; i++) {
+        free(draft[1][i]);
+        draft[1][i] = draft[0][i];
+        draft[0][i] = NULL;
+    }
+    draft_field[1] = draft_field[0];
+    draft_asked    = false;
 }
 
 /* The message being written, kept */
 static void draft_keep(void) {
-    draft_free();
+    draft_push();
     for (int i = 0; i < FIELDS; i++) {
-        draft[i] = strdup(fields[i] ? lv_textarea_get_text(fields[i]) : "");
+        draft[0][i] = strdup(fields[i] ? lv_textarea_get_text(fields[i]) : "");
     }
-    draft_field = field_i;
+    draft_field[0] = field_i;
+}
+
+/* The answer of a Send whose window closed meanwhile */
+static void sent_after_close(int rc, unsigned g) {
+    if (!sent[0] || g != sent_gen) {
+        return;
+    }
+    if (rc != 0) {
+        draft_push();
+    }
+    for (int i = 0; i < FIELDS; i++) {
+        if (rc != 0) {
+            draft[0][i] = sent[i];
+        } else {
+            free(sent[i]);
+        }
+        sent[i] = NULL;
+    }
+    draft_field[0] = rc != 0 ? 0 : draft_field[0];
+    msg_schedule_text_fmt(rc == 0 ? "Winlink: the message is in the outbox" : "Winlink: the message was not sent");
 }
 
 /* ... and back on the screen: false when none is kept */
 static bool draft_restore(void) {
-    if (!draft[0]) {
+    if (!draft[0][0]) {
         return false;
     }
     view = V_COMPOSE;
     build_compose(NULL, NULL);
     for (int i = 0; i < FIELDS; i++) {
-        lv_textarea_set_text(fields[i], draft[i] ? draft[i] : "");
+        lv_textarea_set_text(fields[i], draft[0][i] ? draft[0][i] : "");
     }
-    field_i = draft_field;
+    field_i = draft_field[0];
     draft_free();
     set_view(V_COMPOSE);
     show_fields();
@@ -2247,7 +2294,7 @@ static bool osk_cancel(void) {
 static void draft_on_close(void) {
     bool text = false;
 
-    if (view != V_COMPOSE || !fields[0] || send_busy) {
+    if (view != V_COMPOSE || !fields[0]) {
         return;
     }
     if (osk_open_now && !prompt_password_open) {
@@ -2260,8 +2307,18 @@ static void draft_on_close(void) {
             lv_textarea_add_text(fields[field_i], val);
         }
     }
+    if (send_busy) {
+        for (int i = 0; i < FIELDS; i++) {
+            free(sent[i]);
+            sent[i] = strdup(lv_textarea_get_text(fields[i]));
+        }
+        sent_gen = gen;
+        return;
+    }
     for (int i = 0; i < FIELDS; i++) {
-        text = text || lv_textarea_get_text(fields[i])[0];
+        const char *was = i == 0 ? given[0] : i == 2 ? given[1] : NULL;
+
+        text = text || strcmp(lv_textarea_get_text(fields[i]), was ? was : "");
     }
     if (text) {
         draft_keep();
@@ -2637,7 +2694,7 @@ static void prompt_answer(const char *value) {
         free(s);
     }
     prompt_clear();
-    if (view == V_SESSION && draft_restore()) {    /* back to the message Pat's question interrupted */
+    if (view == V_SESSION && draft_asked && draft_restore()) {    /* back to the message Pat's question interrupted */
         return;
     }
     load_page();
@@ -2758,6 +2815,7 @@ static void prompt_show(const cJSON *p) {
     msg_schedule_text_fmt("Winlink: Pat asks, see APP > Mail");
     if (view == V_COMPOSE) {
         draft_keep();       /* back after the answer, or with New */
+        draft_asked = true;
     }
     if (view != V_SESSION) {
         set_view(V_SESSION);
@@ -2802,7 +2860,7 @@ static void session_line_cb(void *arg) {
     } else if ((o = cJSON_GetObjectItemCaseSensitive(ev, "prompt_abort"))) {
         if (cJSON_IsString(o) && !strcmp(o->valuestring, prompt_id)) {
             prompt_clear();   /* answered in the web mailbox, or Pat gave up asking */
-            if (!(view == V_SESSION && draft_restore())) {
+            if (!(view == V_SESSION && draft_asked && draft_restore())) {
                 load_page();
             }
         }
@@ -2849,6 +2907,7 @@ static void session_end_cb(void *arg) {
     }
     sess_pid = 0;
     prompt_clear();
+    draft_asked = false;
     if (!sess_result[0]) {
         snprintf(sess_result, sizeof(sess_result), "%s", _("Ended"));
     }
@@ -3389,6 +3448,7 @@ static void construct_cb(lv_obj_t *parent) {
     gen++;
     job_busy       = false;
     send_busy      = false;
+    draft_asked    = false;
     refresh_wanted = false;
     osk_open_now   = false;
     note[0]        = 0;
