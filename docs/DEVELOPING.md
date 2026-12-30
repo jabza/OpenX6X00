@@ -97,7 +97,8 @@ tools/                   screenshots/ (drive.py, grab.py, pull.py), update/ (the
                          tests), itu_region/ (the band plan's Auto region, a host test),
                          data_partition/ (S00adata on fake cards, a host test), channels/ (the
                          web Memories page, a host test), battery/ (the low-battery power-off and
-                         the battery %, a host test), icons/, logo/ and fonts/
+                         the battery %, a host test), local_stations/ (makes the list of FM and
+                         AM stations, and its host tests), icons/, logo/ and fonts/
 assets/                  the logo's fonts and marks
 docs/                    MANUAL.md, THEMES.md, MENUS.md, UPSTREAM_README.md, audit/,
                          screenshots/ (taken by script on an X6200)
@@ -121,7 +122,7 @@ docs/                    MANUAL.md, THEMES.md, MENUS.md, UPSTREAM_README.md, aud
   [ITU region's](../tools/itu_region/itu_region_test.c), the [DX cluster bands'](../tools/cluster/cluster_bands_test.c),
   the [DATA partition's](../tools/data_partition/Makefile), the [channel list's and the web Memories page's](../tools/channels/Makefile), the
   [web Backup page's WiFi restore](../tools/wifi_restore/Makefile) and [memory slots](../tools/backup_restore/Makefile), the
-  [battery readings'](../tools/battery/bat_watch_test.c), the [power display](../tools/power_display/Makefile)
+  [battery readings'](../tools/battery/bat_watch_test.c), the [local FM and AM stations'](../tools/local_stations/Makefile), the [power display](../tools/power_display/Makefile)
   (`make -C tools/power_display test` after the PC build), [QO-100's](../tools/radio_wr12/qo100_test.c)
   (`make -C tools/radio_wr12 qo100`), [FM's on the X6100](../tools/radio_wr12/fm_test.c)
   (`make -C tools/radio_wr12 fm`, the settings' part `make -C tools/cursor_tune`, the base's registers
