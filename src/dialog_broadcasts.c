@@ -1317,13 +1317,30 @@ static void freq_changed(Subject *subj, void *user_data) {
 
 /* The rows again, the one chosen where it is on the screen though some before it are gone: a finger may have scrolled
  * the list away from it, too */
-static void refresh(void) {
+static void refresh(mark_t to) {
     int y = lv_obj_get_scroll_y(list), was = sel;
 
-    fill(mark_of(sel));
+    fill(to);
     if (sel < 0 || was < 0) return;
     y = LV_CLAMP(0, y + (sel - was) * row_h, LV_MAX(0, rows_n - in_sight()) * row_h);
     lv_obj_scroll_to_y(list, y, LV_ANIM_OFF);
+}
+
+static mark_t lent;     /* the row chosen before the lists were read again for another reader: it goes by them */
+
+bool dialog_broadcasts_lists_open(void) {
+    if (dialog.run && list) lent = mark_of(sel);
+    return special_ready();
+}
+
+void dialog_broadcasts_lists_done(void) {
+    if (dialog.run && list) {
+        refresh(lent);
+        return;
+    }
+    bc_world_close();
+    sp_close();
+    world_open = false;
 }
 
 /* A station starts or stops with the minute; the locator changes on the road, and its stations take a moment to read */
@@ -1332,10 +1349,10 @@ static void tick_cb(lv_timer_t *t) {
     if (level == LOCAL) {
         const char *qth = station_qth();
 
-        if (strncmp(around, qth, sizeof(around) - 1) || time(NULL) / 60 != filled) refresh();
+        if (strncmp(around, qth, sizeof(around) - 1) || time(NULL) / 60 != filled) refresh(mark_of(sel));
         else local_stations_set_place(qth, NULL);
     } else if (!rows_gone() && (time(NULL) / 60 != filled || !rows_n)) {
-        refresh();
+        refresh(mark_of(sel));
     }
 }
 

@@ -687,29 +687,39 @@ static void add_word(char *out, size_t size, const char *s) {
     snprintf(out + n, size - n, "%s%s", n ? ", " : "", s);
 }
 
+static void add_languages(const broadcast_match_t *m, char *out, size_t size) {
+    char codes[50], *p = codes, *code;
+
+    snprintf(codes, sizeof(codes), "%s", m->language);
+    while ((code = strsep(&p, ","))) {
+        const char *s = code_text(languages, COUNT(languages), code);
+
+        add_word(out, size, s ? _(s) : code);
+    }
+}
+
+static void add_target(const broadcast_match_t *m, char *out, size_t size) {
+    const area_t *a = area_of(m->target);
+
+    add_word(out, size, a ? _(a->text) : bc_country_name(m->target));
+}
+
 void bc_time_languages(const bc_time_t *t, char *out, size_t size) {
     out[0] = 0;
-    for (int i = 0; i < t->n; i++) {
-        char  codes[50], *p = codes, *code;
-
-        if (!shows(t, i)) continue;
-        snprintf(codes, sizeof(codes), "%s", line_of(t, i)->language);
-        while ((code = strsep(&p, ","))) {
-            const char *s = code_text(languages, COUNT(languages), code);
-
-            add_word(out, size, s ? _(s) : code);
-        }
-    }
+    for (int i = 0; i < t->n; i++)
+        if (shows(t, i)) add_languages(line_of(t, i), out, size);
 }
 
 void bc_time_target(const bc_time_t *t, char *out, size_t size) {
     out[0] = 0;
-    for (int i = 0; i < t->n; i++) {
-        const char *code = line_of(t, i)->target;
-        const area_t *a = area_of(code);
+    for (int i = 0; i < t->n; i++)
+        if (shows(t, i)) add_target(line_of(t, i), out, size);
+}
 
-        if (shows(t, i)) add_word(out, size, a ? _(a->text) : bc_country_name(code));
-    }
+void bc_line_texts(const broadcast_match_t *m, char *languages, size_t lsize, char *target, size_t tsize) {
+    languages[0] = target[0] = 0;
+    add_languages(m, languages, lsize);
+    add_target(m, target, tsize);
 }
 
 /* EiBi's code of the country a line is sent from when it is another than the station's, "/OMA-a"; false: none */
@@ -728,6 +738,12 @@ void bc_time_from(const bc_time_t *t, char *out, size_t size) {
     out[0] = 0;
     for (int i = 0; i < t->n; i++)
         if (shows(t, i) && sent_from(line_of(t, i), itu, sizeof(itu))) add_word(out, size, bc_country_name(itu));
+}
+
+const char *bc_line_country(const broadcast_match_t *m) {
+    char itu[8];
+
+    return bc_country_name(sent_from(m, itu, sizeof(itu)) ? itu : m->itu);
 }
 
 int bc_time_flag(const bc_time_t *t) {
@@ -820,7 +836,7 @@ static bool is_utility(const broadcast_match_t *m, int32_t khz) {
     return strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == 3 && s[3] == ' ' && strncmp(s, "PBS", 3);
 }
 
-bc_mode_t bc_time_mode(const bc_time_t *t) {
+bc_mode_t bc_line_mode(const broadcast_match_t *m) {
     /* A keyed carrier among the time signals, and voices on one side with a tone the list has among them too */
     static const struct {
         const char *name;
@@ -829,18 +845,18 @@ bc_mode_t bc_time_mode(const bc_time_t *t) {
         {"RWM", BC_MODE_CW},          {"OK0EPB", BC_MODE_CW},         {"The Pip", BC_MODE_USB},
         {"Stalingrad", BC_MODE_USB},  {"Star-Star", BC_MODE_USB},
     };
-    const broadcast_match_t *m = line_of(t, 0);
 
-    for (int i = 0; i < t->n; i++)
-        if (shows(t, i)) {
-            m = line_of(t, i);
-            break;
-        }
     for (int i = 0; i < COUNT(odd); i++)
         if (strstr(m->station, odd[i].name)) return odd[i].mode;
     if (!strcmp(m->language, "-CW")) return BC_MODE_CW;
     if (!strcmp(m->language, "-TS")) return BC_MODE_AM;
     if (strstr(m->days, "LSB")) return BC_MODE_LSB;
     if (strstr(m->days, "USB") || !strcmp(m->language, "-HF") || !strcmp(m->language, "-TY")) return BC_MODE_USB;
-    return is_utility(m, t->hz / 1000) ? BC_MODE_USB : BC_MODE_AM;
+    return is_utility(m, (int32_t)lrint(m->freq_khz * 1000.0) / 1000) ? BC_MODE_USB : BC_MODE_AM;
+}
+
+bc_mode_t bc_time_mode(const bc_time_t *t) {
+    for (int i = 0; i < t->n; i++)
+        if (shows(t, i)) return bc_line_mode(line_of(t, i));
+    return bc_line_mode(line_of(t, 0));
 }

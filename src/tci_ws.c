@@ -523,6 +523,11 @@ int ws_handshake(const char *req, size_t len, char *resp, size_t resp_max, ws_pe
     }
     /* A Funnel name is a *.ts.net name, and passes the check above: only this header tells the
      * internet's requests from the tailnet's */
+    /* Through Cloudflare, which sets this on every request it hands on: a tunnel on the radio that was led to this
+     * port. It comes from 127.0.0.1, as a program on the radio itself, which TCI lets transmit without asking */
+    size_t cl;
+    if (header(line, "Cf-Ray", &cl))
+        return -1;
     if (peer) {
         size_t fl;
         peer->funnel = header(line, "Tailscale-Funnel-Request", &fl) != NULL;

@@ -106,6 +106,9 @@
 #include "dialog_js8.h"
 #include "freq_strip.h"
 #include "main_call.h"
+#include "mcp_ear.h"
+#include "mcp_icon.h"
+#include "mcp_socket.h"
 #include "lcd_panel.h"
 #include "freq_scale.h"
 #include "spot_marks.h"
@@ -260,6 +263,7 @@ static void apps_leave(void) {
 
     if (s == RADIO_RX || s == RADIO_SWRSCAN) {
         first_start_going_off();
+        mcp_ear_yield();
         close_apps();
         winlink_mode_back();
     }
@@ -550,6 +554,9 @@ void mem_load(uint16_t id) {
 }
 
 void mem_save(uint16_t id) {
+    if (id == MEM_BACKUP_ID) {
+        mcp_ear_yield();    /* an app that puts the radio back is opening: the operator's frequency first */
+    }
     cfg_memory_save(id);
     if (id <= MEM_HKEY_MAX_ID) {
         msg_update_text_fmt("Saved in memory %i", id);
@@ -1015,6 +1022,7 @@ void main_screen_action(press_action_t action) {
         case ACTION_SWL_PANEL:      swl_gene(); break;
         case ACTION_SWL_SAVE:       swl_save_channel(); break;
         case ACTION_CHANNEL_SAVE:   channel_save(); break;
+        case ACTION_MCP:            mcp_socket_switch(); break;
 
         case ACTION_APP_QTH:        /* over an open app, that app closed first; open already, its text stays */
             if (dialog_type_is_run(dialog_qth)) break;
@@ -2364,6 +2372,7 @@ static void mfk_held(void) {
 static knob_press_watch_t marker_watch;
 
 static bool marker_available(void) {
+    if (mcp_icon_lit()) return main_screen_has_keys();   /* held, it turns the MCP server off instead */
     return param_i_get(cfg_marker_hold) && main_screen_has_keys() && radio_get_state() == RADIO_RX &&
            !cw_field_visible() && rtty_get_state() == RTTY_OFF;
 }
@@ -2379,7 +2388,8 @@ static void marker_poll(uint32_t now, bool allow_hold) {
             else vol_toggle();
             break;
         case KNOB_PRESS_HELD:
-            settings_window_marker(obj);
+            if (mcp_icon_lit()) mcp_socket_off();
+            else settings_window_marker(obj);
             break;
         default: break;
     }

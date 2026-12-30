@@ -31,6 +31,9 @@ bool dxcc_lookup(const char *call, const char **name, const char **prefix);
  * and north positive. False when the call is unknown, as above. */
 bool dxcc_pos(const char *call, double *lat, double *lon);
 
+/* The continent of the country of `call`: EU, NA, SA, AF, AS, OC, AN. NULL when unknown, as above. */
+const char *dxcc_continent(const char *call);
+
 /* The DXCC entity of `call`, as its primary prefix ("K", "DL"), NULL when
  * unknown (as dxcc_lookup()). cty.dat's WAE-only entities count as the DXCC
  * entity they are part of: IT9 (Sicily) is "I", GM/s (Shetland) "GM", TA1

@@ -247,6 +247,14 @@ class Proxy:
         except BadRequest as e:
             answer(conn, 400, "Bad request", str(e))
             return
+        try:
+            peer, own = conn.getpeername()[0], conn.getsockname()[0]
+        except OSError:
+            return   # gone already
+        if any(req.get(name.lower()) is not None for name in sites.TUNNEL_HEADERS) and \
+                (sites.is_loopback(peer) or peer == own):
+            answer(conn, 403, "Not on the internet", "A tunnel on the radio leads to its MCP server alone")
+            return
         why = refusal(req, self.host_ok)
         if why:
             answer(conn, *why)
