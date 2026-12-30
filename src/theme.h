@@ -209,6 +209,9 @@ typedef struct {
     bool    codec;          /* Codec: the S-meter as a SIGNAL bar of segments, the scale under it (smeter.c) */
     bool    matrix;         /* Matrix: its boxes drawn as a monitor's glass, the SIGNAL bar in blocks, the screensaver's
                              * rain behind the spectrum (matrix_code.c) */
+    uint8_t spectrum_shade; /* the passband on the spectrum in the VFO line's colour, as on the waterfall, this strong of
+                             * 255 at Filter shade Full; 0: in the background's, at half. Not for Shaded part Outside,
+                             * which would colour most of the spectrum */
     /* A backdrop of the theme's own behind the 3D waterfall's traces (Matrix: its rain); see d3_backdrop in
      * waterfall_view.c. Called by the thread that draws the 3D picture */
     void (*backdrop)(uint32_t *out, int dx, int dy, int w, int h, uint32_t ground, int16_t *lo, int16_t *hi);

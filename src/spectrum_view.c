@@ -480,11 +480,13 @@ void spectrum_draw_cb(lv_event_t *e) {
     int32_t fc = theme_filter_color(param_i_get(cfg_filter_color));
 
     lv_draw_rect_dsc_init(&band);
-    band.bg_color = fc >= 0 ? lv_color_hex(fc) : theme_shape.deck ? TC(vfo_bg) : bg_color;   /* deck: shaded on the black */
     /* Filter shade (#167): Edges, a quarter, a half, three quarters or all of the 50% of before */
     int32_t q = LV_CLAMP(0, param_i_get(cfg_filter_shade), 4);
+    bool    out = q > 0 && param_i_get(cfg_filter_shade_where) == FILTER_SHADE_OUTSIDE;
+    bool    lit = fc < 0 && !out && theme_shape.spectrum_shade;   /* the theme's own, the waterfall's */
 
-    band.bg_opa = (lv_opa_t)(LV_OPA_50 * q / 4);
+    band.bg_color = fc >= 0 ? lv_color_hex(fc) : lit ? TC(vfo_line) : theme_shape.deck ? TC(vfo_bg) : bg_color;   /* deck: shaded on the black */
+    band.bg_opa = (lv_opa_t)((lit ? theme_shape.spectrum_shade : LV_OPA_50) * q / 4);
     lv_coord_t pass_x1 = vfo_x + (int32_t)((float)(w * pass_lo) / span + 1.0f);
     lv_coord_t pass_x2 = vfo_x + (int32_t)((float)(w * pass_hi) / span + 1.0f);
 
@@ -497,7 +499,7 @@ void spectrum_draw_cb(lv_event_t *e) {
         edge.color = band.bg_color;
         vline(ctx, &edge, pass_x1, top, h);
         vline(ctx, &edge, pass_x2, top, h);
-    } else if (param_i_get(cfg_filter_shade_where) == FILTER_SHADE_OUTSIDE) {
+    } else if (out) {
         /* Outside (#250): the same shade left and right of the passband, inside the frame (the walkie's bandscope
          * has a border, which it would tint), the passband clear */
         lv_coord_t          bw = lv_obj_get_style_border_width(o, LV_PART_MAIN);

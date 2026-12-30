@@ -38,19 +38,19 @@ static const theme_set_t matrix_colors[] = {
     {TC_action, 0xffc832},      {TC_accent, 0x4dff7d},       {TC_accent_soft, 0xffc832},    {TC_title_text, 0x001a06},
     /* state */
     {TC_ok, 0x3dff6e},          {TC_ok_bg, 0x063016},        {TC_ok_bar, 0x00c83a},         {TC_warn, 0xffc832},
-    {TC_warn_bg, 0x2c2204},     {TC_err, 0xff5a48},          {TC_err_strong, 0xff3322},     {TC_err_bg, 0x3a0a06},
-    {TC_tx, 0xff5a48},          {TC_tx_bg, 0xc02c1e},        {TC_tx_box, 0x3a0a06},         {TC_info, 0x5ae0c8},
+    {TC_warn_bg, 0x2c2204},     {TC_err, 0xff3e2c},          {TC_err_strong, 0xff3322},     {TC_err_bg, 0x3a0a06},
+    {TC_tx, 0xff3e2c},          {TC_tx_bg, 0xc02c1e},        {TC_tx_box, 0x3a0a06},         {TC_info, 0x5ae0c8},
     {TC_digi, 0xc8f05a},        {TC_alert, 0xffa040},        {TC_alert_text, 0xffd9a0},     {TC_alert_bg, 0x4a2a06},
     {TC_new, 0x7dffb0},
     /* the main screen */
     {TC_icon_off, 0x1f6338},    {TC_mode_dig, 0xc8f05a},     {TC_mode_text, 0x001a06},      {TC_mode_bg, 0x00c83a},
     {TC_mode_border, 0x4dff7d}, {TC_pill_off_text, 0x4cab6a}, {TC_pill_border, 0x0f5226},   {TC_meter_weak, 0x17552e},
-    {TC_meter_bar, 0x00e040},   {TC_meter_over, 0xffc832},   {TC_meter_low, 0x3dff6e},      {TC_meter_high, 0xff5a48},
-    {TC_bar_high, 0xff5a48},    {TC_bar_mid, 0xffc832},      {TC_alc, 0x5ae0c8},            {TC_vfo_line, 0xff5a48},
+    {TC_meter_bar, 0x00e040},   {TC_meter_over, 0xffc832},   {TC_meter_low, 0x3dff6e},      {TC_meter_high, 0xff3e2c},
+    {TC_bar_high, 0xff3e2c},    {TC_bar_mid, 0xffc832},      {TC_alc, 0x5ae0c8},            {TC_vfo_line, 0xff3e2c},
     {TC_d3_grid, 0x0d4a20},     {TC_d3_wall, 0x0b3218},      {TC_d3_trace, 0xc8ffc8},       {TC_d3_ramp, 0x10e048},
     {TC_spot, 0xe4ffea},        {TC_tune_good, 0xe4ffea},    {TC_bp_cw, 0x12806e},          {TC_bp_dig, 0x66740c},
     {TC_bp_ssb, 0x0f7a32},      {TC_bp_bcn, 0x9a2a1e},       {TC_bp_out, 0x2a4a34},         {TC_bp_text, 0xe4ffea},
-    {TC_finder_band, 0xff5a48}, {TC_finder_cursor, 0x4dff7d},
+    {TC_finder_band, 0xff3e2c}, {TC_finder_cursor, 0x4dff7d},
     /* categories */
     {TC_pill_hp, 0x2c2204},     {TC_pill_cat, 0x04302a},     {TC_pill_cat_text, 0x7af0dc},  {TC_pill_kbd, 0x063016},
     {TC_pill_kbd_text, 0x7dff9e}, {TC_age_mid, 0xffc832},    {TC_age_old, 0xa87a20},        {TC_row_alert, 0x4a2a06},
@@ -66,11 +66,13 @@ static void theme_matrix_use(void) {
     theme_shape = (theme_shape_t){.border = 1, .box_gradient = true, .btn_gradient = true, .focus_solid = true,
                                   .font = FONT_CODEC, .pill_border = 1, .mode_box = true, .btn_gap = 1,
                                   .btn_text_size = 24, .codec = true, .matrix = true, .backdrop = matrix_backdrop,
-                                  /* As RF.Guru's reads: the noise on one quiet colour (a dark teal, never black: on
+                                  /* Its background is black: the shade of it over the spectrum did not show */
+                                  .spectrum_shade = 77,
+                                  /* As RF.Guru's reads: the noise on one quiet colour (a dark blue teal, never black: on
                                    * black to green its peaks were a speckle that hid weak signals), a signal a hue
                                    * apart, green from 10 dB over the noise, lime at 20, yellow and amber for the
                                    * strong ones, white only for the very strongest. A stop each 3.2 dB (17 of 255) */
-                                  .waterfall = {0x000000, 0x001a22, 0x003442, 0x004c4c, 0x006c44, 0x00a038, 0x28d03c, 0x78ec40,
+                                  .waterfall = {0x000000, 0x00121e, 0x002236, 0x003a4e, 0x005c4a, 0x009c3a, 0x28d03c, 0x78ec40,
                                                 0xc0f83c, 0xf0f840, 0xffe450, 0xffc832, 0xffd880, 0xffecc0, 0xfffaf0, 0xffffff},
                                   .waterfall_n = 16};
 }
