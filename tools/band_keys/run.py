@@ -222,7 +222,7 @@ def main():
             check_legacy(d)
             for case in ("walk", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
                          "outside", "occupied", "dial", "dial_regions", "controls", "rows", "dial_plans",
-                         "kept", "save", "reload", "restore"):
+                         "kept", "edges", "save", "reload", "restore"):
                 run(d / "keys", case, d / "test.db")
                 stamp("PASS " + board + " " + case)
 

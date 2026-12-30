@@ -1088,6 +1088,22 @@ static void kept() {
     s.p_indep_vfo.set(0);
 }
 
+// SSB's low edge above CW's width: the same after a visit to CW
+static void edges() {
+    auto &s = cfg_sm;
+    start(7, 14250000, radio_mode_usb);
+    s.cp_cur_filter_high.set(2900);
+    s.cp_cur_filter_low.set(300);
+    s.cp_cur_mode.set(radio_mode_cw);
+    s.cp_cur_filter_bw.set(250);
+    s.cp_cur_mode.set(radio_mode_usb);
+    assert(s.cp_cur_filter_low.get() == 300 && s.cp_cur_filter_high.get() == 2900);
+    s.cp_cur_mode.set(radio_mode_cw);
+    assert(s.cp_cur_filter_bw.get() == 250);
+    s.cp_cur_mode.set(radio_mode_usb);
+    s.cp_cur_filter_low.set(100);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 3);
     std::string which(argv[1]);
@@ -1122,6 +1138,7 @@ int main(int argc, char **argv) {
     else if (which == "rows") dial_rows();
     else if (which == "dial_plans") dial_plans();
     else if (which == "kept") kept();
+    else if (which == "edges") edges();
     else if (which == "save") {
         assert(!s.p_dial_follow_mode.get());
         s.p_dial_follow_mode.set(1);
