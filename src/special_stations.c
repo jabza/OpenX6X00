@@ -58,7 +58,7 @@ static struct {
     broadcast_match_t *own;         /* the entries of the file's own lines */
     sp_row_t          *rows;
     int               stations_n, lines_n, lines_cap, own_n, rows_n, rows_cap;
-    unsigned          loads;        /* broadcast_db_loads() it is of */
+    unsigned          loads;        /* broadcast_db_revision() it is of */
     int32_t           now;          /* the minute .next is of */
     int32_t           day0;         /* the day dates[] starts with: yesterday */
     int32_t           season_end;   /* the first day of the next season */
@@ -88,7 +88,7 @@ void sp_close(void) {
 }
 
 bool sp_stale(void) {
-    return !s.stations_n || s.loads != broadcast_db_loads();
+    return !s.stations_n || s.loads != broadcast_db_revision();
 }
 
 static char *read_file(void) {
@@ -262,7 +262,7 @@ bool sp_open(void) {
         s.stations[s.lines[i].station].lines++;
     }
     s.now   = -1;
-    s.loads = broadcast_db_loads();
+    s.loads = broadcast_db_revision();
     return true;
 none:
     sp_close();

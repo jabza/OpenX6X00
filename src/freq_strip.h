@@ -31,6 +31,8 @@ void      freq_strip_set_label(const char *text, int32_t freq_hz);
 void      freq_strip_set_offset(int32_t offset_hz);
 /* Name of the open app, shown before the band (NULL: none) */
 void      freq_strip_set_app(const char *name);
+/* The same with no band after the name: Broadcasts, whose rows say where the radio is, on any band */
+void      freq_strip_set_app_alone(const char *name);
 /* Static band name for an app sweeping off the dial. NULL restores the dial label. */
 void      freq_strip_set_app_band(const char *name);
 /* An app window opens (true) or closes: the deck's frequency moves up, out from under it */
