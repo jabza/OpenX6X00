@@ -1160,11 +1160,11 @@ occupied bandwidth and local operating limits before transmitting.
 
 ### Local stations
 
-From v0.3.18 the frequency strip names the FM and medium wave stations around
-you: "BC Classic FM", in the US the call and the city, "BC WBUR Boston". Where
-it knows none it shows the part of the dial: FM, AIR (118-137 MHz), MW or LW.
-Settings > Display > MAIN SCREEN > Broadcast names turns the names on and off,
-as those of the short-wave stations.
+The frequency strip names the FM and medium wave stations around you: "BC
+Classic FM", in the US the call and the city, "BC WBUR Boston". Where it knows
+none it shows the part of the dial: FM, AIR (118-137 MHz) or MW (medium wave,
+525-1705 kHz). Settings > Display > MAIN SCREEN > Broadcast names turns the
+names on and off, as those of the short-wave stations.
 
 - The locator decides, there is no country to set: the GPS's while it has a
   fix, else the QTH locator of Settings > General > STATION. Without a
@@ -1178,8 +1178,8 @@ as those of the short-wave stations.
   the station that is the strongest in most of it, not always the one where
   you are. Six characters (IO93gt) or the GPS give your own place, and better
   names.
-- It takes stations within 50 kHz on FM and within 2 kHz on medium and long
-  wave. There a station of the broadcast list (EiBi) that is on the air at
+- It takes stations within 50 kHz on FM and within 2 kHz on medium wave. On
+  medium wave a station of the broadcast list (EiBi) that is on the air at
   that hour comes before a local one that arrives weakly. By night, when
   medium wave carries far, you can hear another station than the one named.
 - The stations come with the firmware, in a list made for the United Kingdom
@@ -2354,9 +2354,9 @@ Per band S-meter cal: see [S-meter](#s-meter). TCI SERVER: see
 - Broadcast names (from v0.127): tuned to a broadcast station on the air,
   the frequency strip shows "BC <station name>" in a light blue box instead
   of the band name. The names come from the broadcast list (see the
-  [Info tab](#info-tab)), and on FM and medium and long wave also from the
-  list of [local stations](#local-stations). The Amber Trey theme has no
-  frequency strip and shows none.
+  [Info tab](#info-tab)), and on FM and medium wave also from the list of
+  [local stations](#local-stations). The Amber Trey theme has no frequency
+  strip and shows none.
 - Callsign (off by default, from v0.3.13; issue #292): your callsign
   (Settings > General > STATION, a CB call too) small on the main screen,
   in the theme's dim text colour: a reminder of the call you use, portable

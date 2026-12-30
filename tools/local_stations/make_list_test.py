@@ -115,11 +115,11 @@ VHF = [["Example radio transmitters, made up"], [],
        [44000, "No Place", "", "Nowhere", 1, 99.9, "Y", "?", "", "", 1, "", 1, "", ""],
        [44000, "Alpha FM", "", "High Moss", 1, 101.1, "Y", "SE 095 040", "", "", 1, "", 1, 524, 230]]
 MF = [["Station", "Freq kHz", "National Grid Ref", "EMRP (W)"], ["Medium One", 909, "TQ332697", 150000],
-      ["Long Four", 198, "SO 929 657", "500,000"], []]
+      ["Medium Two", 1215, "SO 929 657", "500,000"], ["Too Low", 198, "SO 929 657", "500,000"], []]
 DAB = [["Ensemble", "EID", "Station", "Freq", "NGR", "In-Use ERP Total"], ["Example 1", "CE15", "X", 225.648, "SE095040", 10]]
 UK = [
-    "198;52.29;-2.11;500;;Long Four",
     "909;51.41;-0.09;150;;Medium One",
+    "1215;52.29;-2.11;500;;Medium Two",
     "96400;53.4;-1.5;0.5;30;Beta & Son - Cymru",
     "97400;54.61;-6.01;2;;Gamma Radio",
     "101100;53.53;-1.86;250;654;Alpha FM",
@@ -171,6 +171,7 @@ class MakeList(unittest.TestCase):
         self.assertIn("Contains public sector information licensed under the Open Government Licence v3.0", comments)
         for text in ('frequency = "Frequency (MHz)"', 'power = "In-Use ERP Total (kW)"', 'power = "EMRP (W)"',
                      "sheet MF: NOT found: site, latitude, longitude", "sheet DAB: left out, DAB", "1 not in use",
+                     "1 without a station or an FM or AM frequency",
                      'as "?" (No Place)', "1 further records", "sheet Notes: left out"):
             self.assertIn(text, said)
 

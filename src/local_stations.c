@@ -71,7 +71,7 @@ static float fm_field(const tx_t *t, float km) {
     return t->power + fminf(106.9f - far, 74.8f + t->height - 2.0f * far - 0.13f * km);
 }
 
-/* The ground wave of a medium or long wave station, mostly by day: 300 mV/m at 1 km from 1 kW, less what the ground
+/* The ground wave of a medium wave station, by day: 300 mV/m at 1 km from 1 kW, less what the ground
  * takes (Norton's approximation, ground of 5 mS/m, as much of England and of the US) and the earth's curve */
 static float am_field(const tx_t *t, float km) {
     float mhz = t->khz / 1000.0f;

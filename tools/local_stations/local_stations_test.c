@@ -171,8 +171,7 @@ static void test_own(void) {
              "103000;56.5;-1;100;300;Too Far\n"
              "95000;53.5;-1;1;50;Out Of Order\n"
              "909;53.5;-1;50;;Medium\n"
-             "1000;49.0;-1;10;;Weak\n"
-             "198;52.3;-2.1;500;;Long\n");
+             "1000;49.0;-1;10;;Weak\n");
     at(OWN, "IO93");
     want("IO93", 101100000, "Alpha FM");
     want("IO93", 101050000, "Alpha FM");        /* 50 kHz below it, and one more */
@@ -193,7 +192,6 @@ static void test_own(void) {
     want("IO93", 907000, "Medium");
     want("IO93", 911001, "");
     want("IO93", 906999, "");
-    want("IO93", 198000, "Long");
     want("IO93", 1000000, "");
     want("IO93", 0, "");
     want("IO93", 1000000000, "");
