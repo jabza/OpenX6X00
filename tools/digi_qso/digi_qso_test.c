@@ -61,6 +61,7 @@ static const char *active_app;
 #define olivia_tx_get_center() 1450
 #define jtty_tx_get_freq() 900
 #define REFS_PATH "build/refs.tsv"
+#define ensure_state() ((void)0)    /* the activation as each case sets it */
 #include "build/day.inc"
 #include "build/digi_qso.inc"
 

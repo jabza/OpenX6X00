@@ -408,6 +408,16 @@ static void state_load(void) {
         st.home_sel = 0;
 }
 
+/* A Panel submission can arrive before Field Ops has been opened after a restart. */
+static void ensure_state(void) {
+    if (!st_loaded) {
+        state_load();
+        st_loaded = true;
+        if (st.active && st.log[0])
+            log_load();
+    }
+}
+
 /* Helpers */
 
 static const char *my_call(void) {
@@ -3332,6 +3342,7 @@ bool dialog_field_day_log(const qso_log_record_t *r) {
     /* The FT8 window sends its FT8, FT4 and FT2 QSOs over UDP itself */
     bool        udp = r->mode != MODE_FT8 && r->mode != MODE_FT4 && r->mode != MODE_FT2;
 
+    ensure_state();     /* the radio restarted in the middle of an activation, Field Ops not opened since */
     /* An activation going on: the QSO counts for it and goes in its log, as the voice QSOs
      * logged here do; otherwise in the day's log. Not both: the web page lists every log */
     if (st.active)
@@ -3575,6 +3586,7 @@ static bool set_ref(const char *in) {
 }
 
 void dialog_field_choose(const char *ref) {
+    ensure_state();
     char prog = st.prog;
 
     if (st.active) {
@@ -4335,12 +4347,7 @@ static void timer_cb(lv_timer_t *t) {
 static void construct_cb(lv_obj_t *parent) {
     lv_coord_t h = BOARD_DISP_H - BUTTONS_H;
 
-    if (!st_loaded) {
-        state_load();
-        st_loaded = true;
-        if (st.active && st.log[0])
-            log_load();
-    }
+    ensure_state();
     dialog.obj = dialog_init(parent);
     /* The whole screen above the buttons */
     lv_obj_set_pos(dialog.obj, 0, 0);
