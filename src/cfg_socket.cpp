@@ -43,6 +43,7 @@
  *    {"cmd":"rx_get"}, {"cmd":"rx_set",...}, {"cmd":"rx_spectrum"}, {"cmd":"rx_broadcasts",...}, {"cmd":"rx_spots",...},
  *    {"cmd":"rx_ft8",...}                             the web server's MCP server for Claude, receive only: mcp_radio.h
  *                                                        has the fields. rx_set answers as rx_get, with what is now
+ *    {"cmd":"rx_info_...",...}                        the same server's questions about what the radio knows: mcp_info.h
  *    {"cmd":"mcp_pair"}                               -> {"t":"mcp_pair","wait":s}: a pair code on the radio's screen
  *                                                        (0), or none for s seconds yet
  *    {"cmd":"mcp_pair","code":"123456","who":ip}      -> {"t":"ok"} or {"t":"err",...}: the code typed on the page
@@ -76,6 +77,7 @@ extern "C" {
     #include "countries.h"
     #include "digi_freqs.h"
     #include "gps.h"
+    #include "mcp_info.h"
     #include "mcp_radio.h"
     #include "i18n.h"
     #include "meteo.h"
@@ -912,6 +914,8 @@ static const char *mcp_request(const char *cmd, cJSON *req, std::string &reply) 
 
     if (!strcmp(cmd, "rx_spectrum"))
         j.reply = mcp_radio_spectrum(&j.error);
+    else if (!strncmp(cmd, "rx_info_", 8))
+        j.reply = mcp_info_answer(cmd, req, &j.error);
     else if (!scheduler_call(mcp_request_cb, &j))
         return "Busy, try again";
     char *text = j.reply ? cJSON_PrintUnformatted(j.reply) : nullptr;

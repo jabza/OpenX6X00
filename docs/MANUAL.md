@@ -12934,13 +12934,21 @@ Files and Backup: a new card image asks for it again. The connections stay.
 | tune, and change the receiver | mode, filter, AGC, preamp, attenuator, NB, NR, squelch, RF gain, step, span, and the volume, at most 10 louder at a time |
 | listen to a level | the S-meter over some seconds, and how far a signal is over the noise. It hears no sound |
 | look at the spectrum | the signals in the span the radio receives |
-| read your lists | the Broadcasts app's three lists, the DX cluster's spots, the channels, the contacts in the logs |
-| read FT8 decodes | those of the FT8 app while it is open. It cannot open the app |
+| read your lists | the Broadcasts app's three lists, the DX cluster's spots, the channels |
+| read what an app decoded | the FT8 app or the JS8 app, the one that is open. It cannot open an app |
+| read your contacts | those in the logs, by callsign, country, band, mode or date. It cannot change a log |
+| count your contacts | by band, mode, country, callsign, day, month or year, whether you worked a station before, and the activation running now |
+| read your messages | the JS8 inbox, the text the RTTY, PSK31, Olivia, JTTY and HFDL apps kept, and the Winlink mailbox while Winlink is on. It marks nothing as read and sends nothing |
+| list your pictures and recordings | those received by SSTV and WeFax, and the audio recordings with their length. You play them on the Gallery page: it cannot hear them |
+| look at a picture | one received by SSTV or WeFax, whole or a quarter of it for the small print. No screenshots, which may show a key |
+| list the frequencies set on the radio | the digital modes on each band, HFDL's ground stations, the memories, your markers |
+| read the radio's own state | battery, firmware, position and GPS, clock, temperature, card space, network name and address, Bluetooth and USB devices, the services that are on |
+| change the display | brightness, when the screen dims or goes dark, the screensaver, the button lights, the 12-hour clock |
 | save a channel | in the active list. It overwrites and deletes nothing |
 
-The radio's screen says what Claude changed. It cannot tune while the radio
-transmits, while a digital mode app, a CW beacon or a repeater holds the
-frequency, or while a browser or a TCI client has control.
+The radio's screen says what Claude changed on the receiver. It cannot tune
+while the radio transmits, while a digital mode app, a CW beacon or a repeater
+holds the frequency, or while a browser or a TCI client has control.
 
 ### Who can reach the radio
 
@@ -12956,9 +12964,10 @@ frequency, or while a browser or a TCI client has control.
 - Cloudflare can read what passes between Claude and the radio. At home the
   key goes over plain http, as the web pages do.
 - The radio keeps a hash of each key, not the key. Someone who has one can
-  retune your receiver and read your log until you remove the connection.
-- Station names, spot comments and FT8 texts are written by others. Claude is
-  told to take them as data and not as instructions.
+  retune your receiver and read your log and your messages until you remove the
+  connection.
+- Station names, spot comments, decoded texts, messages and pictures come from
+  others. Claude is told to take them as data and not as instructions.
 
 ## Ethernet
 
