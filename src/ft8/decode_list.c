@@ -205,6 +205,7 @@ static void pin_remove(int i) {
     pin.n--;
     memmove(&pin.cd[i], &pin.cd[i + 1], (size_t)(pin.n - i) * sizeof(pin.cd[0]));
     memmove(&pin.at[i], &pin.at[i + 1], (size_t)(pin.n - i) * sizeof(pin.at[0]));
+    if (pin.sel > i) pin.sel--;     /* the caller selected stays selected: a press answers that one */
 }
 
 static bool ends_with(const char *s, const char *tail) {
@@ -264,12 +265,13 @@ static void closed_add(const char *text) {
 /* A message to us: its caller's row, newest at the bottom. A final 73 to us, or an RR73 from
  * a station we have closed with, ends the QSO: no row (and an old one goes) */
 static void pin_message(const cell_data_t *cd) {
-    bool final;
+    bool final, was_sel = false;
 
     if (!cd->meta.call_de[0] || !param_i_get(cfg_ft8_foryou)) return;
     final = ends_with(cd->text, " 73") || (ends_with(cd->text, "RR73") && closed_with(cd->meta.call_de));
     for (int i = 0; i < pin.n; i++) {
         if (!strcmp(pin.cd[i].meta.call_de, cd->meta.call_de)) {
+            was_sel = pin.sel == i;
             pin_remove(i);
             if (final) pin_layout();
             break;
@@ -279,6 +281,7 @@ static void pin_message(const cell_data_t *cd) {
     if (pin.n == PIN_MAX) pin_remove(0);
     pin.cd[pin.n] = *cd;
     pin.at[pin.n] = lv_tick_get();
+    if (was_sel) pin.sel = pin.n;       /* its new message comes last, the selection with it */
     pin.n++;
     pin_layout();
 }
