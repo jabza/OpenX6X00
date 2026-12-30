@@ -831,6 +831,14 @@ msgstr "应用"
 msgid "MFK: choose - press: open - APP or ESC: close"
 msgstr "MFK:选择 - 按下:打开 - APP 或 ESC:关闭"
 
+#: src/apps_menu.c src/screen_main.c
+msgid "Broadcasts"
+msgstr "广播电台"
+
+#: src/apps_menu.c
+msgid "Local, worldwide"
+msgstr "本地与全球"
+
 #: src/audio.c
 msgid "X6100 GUI Play"
 msgstr ""
@@ -934,6 +942,554 @@ msgstr "%s: 找到 %d 个, 共知 %d 个, 已保存."
 #: src/broadcast_db.c
 msgid "AAAAAAACeEEEieIIDNnOOOO?OoUoUYTsaaaaaaaceeeeiiiidnooooo?ouuuuy?y"
 msgstr ""
+
+#: src/broadcasts.c
+msgid "Alaska"
+msgstr "阿拉斯加"
+
+#: src/broadcasts.c
+msgid "Ascension Island"
+msgstr "阿森松岛"
+
+#: src/broadcasts.c
+msgid "Antarctica"
+msgstr "南极洲"
+
+#: src/broadcasts.c
+msgid "Azores"
+msgstr "亚速尔群岛"
+
+#: src/broadcasts.c
+msgid "Ceuta"
+msgstr "休达"
+
+#: src/broadcasts.c
+msgid "Clandestine"
+msgstr "地下电台"
+
+#: src/broadcasts.c
+msgid "Canary Islands"
+msgstr "加那利群岛"
+
+#: src/broadcasts.c
+msgid "Diego Garcia"
+msgstr "迪戈加西亚"
+
+#: src/broadcasts.c
+msgid "Galapagos Islands"
+msgstr "加拉帕戈斯群岛"
+
+#: src/broadcasts.c
+msgid "Hawaii"
+msgstr "夏威夷"
+
+#: src/broadcasts.c
+msgid "International waters"
+msgstr "公海"
+
+#: src/broadcasts.c
+msgid "Kaliningrad"
+msgstr "加里宁格勒"
+
+#: src/broadcasts.c
+msgid "Madeira"
+msgstr "马德拉"
+
+#: src/broadcasts.c
+msgid "Melilla"
+msgstr "梅利利亚"
+
+#: src/broadcasts.c
+msgid "Easter Island"
+msgstr "复活节岛"
+
+#: src/broadcasts.c
+msgid "United Nations"
+msgstr "联合国"
+
+#: src/broadcasts.c
+msgid "Not identified"
+msgstr "未识别"
+
+#: src/broadcasts.c
+msgid "Arabic"
+msgstr "阿拉伯语"
+
+#: src/broadcasts.c
+msgid "Pashto and Dari"
+msgstr "普什图语和达里语"
+
+#: src/broadcasts.c
+msgid "Amharic"
+msgstr "阿姆哈拉语"
+
+#: src/broadcasts.c
+msgid "Albanian"
+msgstr "阿尔巴尼亚语"
+
+#: src/broadcasts.c
+msgid "Amoy"
+msgstr "厦门话"
+
+#: src/broadcasts.c
+msgid "Tibetan"
+msgstr "藏语"
+
+#: src/broadcasts.c
+msgid "Armenian"
+msgstr "亚美尼亚语"
+
+#: src/broadcasts.c
+msgid "Azeri"
+msgstr "阿塞拜疆语"
+
+#: src/broadcasts.c
+msgid "Bengali"
+msgstr "孟加拉语"
+
+#: src/broadcasts.c
+msgid "Bambara"
+msgstr "班巴拉语"
+
+#: src/broadcasts.c
+msgid "Burmese"
+msgstr "缅甸语"
+
+#: src/broadcasts.c
+msgid "Bislama"
+msgstr "比斯拉马语"
+
+#: src/broadcasts.c
+msgid "Bulgarian"
+msgstr "保加利亚语"
+
+#: src/broadcasts.c
+msgid "Belarusian"
+msgstr "白俄罗斯语"
+
+#: src/broadcasts.c
+msgid "Chinese"
+msgstr "汉语"
+
+#: src/broadcasts.c
+msgid "Cantonese"
+msgstr "粤语"
+
+#: src/broadcasts.c
+msgid "Creole"
+msgstr "克里奥尔语"
+
+#: src/broadcasts.c
+msgid "Czech"
+msgstr "捷克语"
+
+#: src/broadcasts.c
+msgid "German"
+msgstr "德语"
+
+#: src/broadcasts.c
+msgid "Dari"
+msgstr "达里语"
+
+#: src/broadcasts.c
+msgid "English"
+msgstr "英语"
+
+#: src/broadcasts.c
+msgid "Esperanto"
+msgstr "世界语"
+
+#: src/broadcasts.c
+msgid "French"
+msgstr "法语"
+
+#: src/broadcasts.c
+msgid "Farsi"
+msgstr "波斯语"
+
+#: src/broadcasts.c
+msgid "Fulani"
+msgstr "富拉语"
+
+#: src/broadcasts.c
+msgid "Greek"
+msgstr "希腊语"
+
+#: src/broadcasts.c
+msgid "Hausa"
+msgstr "豪萨语"
+
+#: src/broadcasts.c
+msgid "Hebrew"
+msgstr "希伯来语"
+
+#: src/broadcasts.c
+msgid "Hindi"
+msgstr "印地语"
+
+#: src/broadcasts.c
+msgid "Hakka"
+msgstr "客家话"
+
+#: src/broadcasts.c
+msgid "Croatian"
+msgstr "克罗地亚语"
+
+#: src/broadcasts.c
+msgid "Hungarian"
+msgstr "匈牙利语"
+
+#: src/broadcasts.c
+msgid "Indonesian"
+msgstr "印度尼西亚语"
+
+#: src/broadcasts.c
+msgid "Icelandic"
+msgstr "冰岛语"
+
+#: src/broadcasts.c
+msgid "Japanese"
+msgstr "日语"
+
+#: src/broadcasts.c
+msgid "Korean"
+msgstr "朝鲜语"
+
+#: src/broadcasts.c
+msgid "Kyrgyz"
+msgstr "吉尔吉斯语"
+
+#: src/broadcasts.c
+msgid "Khmer"
+msgstr "高棉语"
+
+#: src/broadcasts.c
+msgid "Kurdish"
+msgstr "库尔德语"
+
+#: src/broadcasts.c
+msgid "Kazakh"
+msgstr "哈萨克语"
+
+#: src/broadcasts.c
+msgid "Latin"
+msgstr "拉丁语"
+
+#: src/broadcasts.c
+msgid "Lao"
+msgstr "老挝语"
+
+#: src/broadcasts.c
+msgid "Mandarin"
+msgstr "普通话"
+
+#: src/broadcasts.c
+msgid "Malay"
+msgstr "马来语"
+
+#: src/broadcasts.c
+msgid "Mongolian"
+msgstr "蒙古语"
+
+#: src/broadcasts.c
+msgid "Nepali"
+msgstr "尼泊尔语"
+
+#: src/broadcasts.c
+msgid "Dutch"
+msgstr "荷兰语"
+
+#: src/broadcasts.c
+msgid "Oromo"
+msgstr "奥罗莫语"
+
+#: src/broadcasts.c
+msgid "Punjabi"
+msgstr "旁遮普语"
+
+#: src/broadcasts.c
+msgid "Pashto"
+msgstr "普什图语"
+
+#: src/broadcasts.c
+msgid "Quechua"
+msgstr "克丘亚语"
+
+#: src/broadcasts.c
+msgid "Russian"
+msgstr "俄语"
+
+#: src/broadcasts.c
+msgid "Romanian"
+msgstr "罗马尼亚语"
+
+#: src/broadcasts.c
+msgid "Ladino"
+msgstr "拉迪诺语"
+
+#: src/broadcasts.c
+msgid "Sinhala"
+msgstr "僧伽罗语"
+
+#: src/broadcasts.c
+msgid "Slovak"
+msgstr "斯洛伐克语"
+
+#: src/broadcasts.c
+msgid "Somali"
+msgstr "索马里语"
+
+#: src/broadcasts.c
+msgid "Serbian"
+msgstr "塞尔维亚语"
+
+#: src/broadcasts.c
+msgid "Sudanese Arabic"
+msgstr "苏丹阿拉伯语"
+
+#: src/broadcasts.c
+msgid "Slovenian"
+msgstr "斯洛文尼亚语"
+
+#: src/broadcasts.c
+msgid "Swahili"
+msgstr "斯瓦希里语"
+
+#: src/broadcasts.c
+msgid "Thai"
+msgstr "泰语"
+
+#: src/broadcasts.c
+msgid "Tagalog"
+msgstr "他加禄语"
+
+#: src/broadcasts.c
+msgid "Tamil"
+msgstr "泰米尔语"
+
+#: src/broadcasts.c
+msgid "Tigrinya"
+msgstr "提格利尼亚语"
+
+#: src/broadcasts.c
+msgid "Tajik"
+msgstr "塔吉克语"
+
+#: src/broadcasts.c
+msgid "Tok Pisin"
+msgstr "托克皮辛语"
+
+#: src/broadcasts.c
+msgid "Turkish"
+msgstr "土耳其语"
+
+#: src/broadcasts.c
+msgid "Uighur"
+msgstr "维吾尔语"
+
+#: src/broadcasts.c
+msgid "Ukrainian"
+msgstr "乌克兰语"
+
+#: src/broadcasts.c
+msgid "Urdu"
+msgstr "乌尔都语"
+
+#: src/broadcasts.c
+msgid "Uzbek"
+msgstr "乌兹别克语"
+
+#: src/broadcasts.c
+msgid "Vietnamese"
+msgstr "越南语"
+
+#: src/broadcasts.c
+msgid "Morse"
+msgstr "莫尔斯码"
+
+#: src/broadcasts.c
+msgid "music"
+msgstr "音乐"
+
+#: src/broadcasts.c
+msgid "time signal"
+msgstr "时间信号"
+
+#: src/broadcasts.c
+msgid "Asia"
+msgstr "亚洲"
+
+#: src/broadcasts.c
+msgid "Central Africa"
+msgstr "中非"
+
+#: src/broadcasts.c
+msgid "Central America"
+msgstr "中美洲"
+
+#: src/broadcasts.c
+msgid "Central Asia"
+msgstr "中亚"
+
+#: src/broadcasts.c
+msgid "Central Europe"
+msgstr "中欧"
+
+#: src/broadcasts.c
+msgid "Central North America"
+msgstr "北美中部"
+
+#: src/broadcasts.c
+msgid "Caucasus"
+msgstr "高加索"
+
+#: src/broadcasts.c
+msgid "former USSR"
+msgstr "前苏联地区"
+
+#: src/broadcasts.c
+msgid "East Africa"
+msgstr "东非"
+
+#: src/broadcasts.c
+msgid "Eastern Europe"
+msgstr "东欧"
+
+#: src/broadcasts.c
+msgid "Eastern North America"
+msgstr "北美东部"
+
+#: src/broadcasts.c
+msgid "Eastern Oceania"
+msgstr "大洋洲东部"
+
+#: src/broadcasts.c
+msgid "Far East"
+msgstr "远东"
+
+#: src/broadcasts.c
+msgid "world"
+msgstr "全球"
+
+#: src/broadcasts.c
+msgid "India"
+msgstr "印度"
+
+#: src/broadcasts.c
+msgid "Latin America"
+msgstr "拉丁美洲"
+
+#: src/broadcasts.c
+msgid "North Africa"
+msgstr "北非"
+
+#: src/broadcasts.c
+msgid "North America"
+msgstr "北美洲"
+
+#: src/broadcasts.c
+msgid "North Asia"
+msgstr "北亚"
+
+#: src/broadcasts.c
+msgid "Northern Europe"
+msgstr "北欧"
+
+#: src/broadcasts.c
+msgid "Northern India"
+msgstr "印度北部"
+
+#: src/broadcasts.c
+msgid "Northern Oceania"
+msgstr "大洋洲北部"
+
+#: src/broadcasts.c
+msgid "Oceania"
+msgstr "大洋洲"
+
+#: src/broadcasts.c
+msgid "Southern Africa"
+msgstr "南部非洲"
+
+#: src/broadcasts.c
+msgid "South Asia"
+msgstr "南亚"
+
+#: src/broadcasts.c
+msgid "South East Europe"
+msgstr "东南欧"
+
+#: src/broadcasts.c
+msgid "Southern Europe"
+msgstr "南欧"
+
+#: src/broadcasts.c
+msgid "Southern India"
+msgstr "印度南部"
+
+#: src/broadcasts.c
+msgid "Southern Oceania"
+msgstr "大洋洲南部"
+
+#: src/broadcasts.c
+msgid "Siberia"
+msgstr "西伯利亚"
+
+#: src/broadcasts.c
+msgid "Tasmania"
+msgstr "塔斯马尼亚"
+
+#: src/broadcasts.c
+msgid "Tibet"
+msgstr "西藏"
+
+#: src/broadcasts.c
+msgid "West Africa"
+msgstr "西非"
+
+#: src/broadcasts.c
+msgid "West Asia"
+msgstr "西亚"
+
+#: src/broadcasts.c
+msgid "Western Europe"
+msgstr "西欧"
+
+#: src/broadcasts.c
+msgid "Western North America"
+msgstr "北美西部"
+
+#: src/broadcasts.c
+msgid "Western Oceania"
+msgstr "大洋洲西部"
+
+#: src/broadcasts.c
+msgid "Mo"
+msgstr "一"
+
+#: src/broadcasts.c
+msgid "Tu"
+msgstr "二"
+
+#: src/broadcasts.c
+msgid "We"
+msgstr "三"
+
+#: src/broadcasts.c
+msgid "Th"
+msgstr "四"
+
+#: src/broadcasts.c
+msgid "Fr"
+msgstr "五"
+
+#: src/broadcasts.c
+msgid "Sa"
+msgstr "六"
+
+#: src/broadcasts.c
+msgid "Su"
+msgstr "日"
 
 #: src/bt_dev.c
 #, c-format
@@ -1764,6 +2320,14 @@ msgstr "无长按功能"
 #: src/button_bar.cpp
 msgid "not used"
 msgstr "未使用"
+
+#: src/button_bar.cpp
+msgid ""
+"Broad-\n"
+"casts"
+msgstr ""
+"广播\n"
+"电台"
 
 #: src/card_space.c
 #, c-format
@@ -3092,6 +3656,221 @@ msgstr "杂散是电台内部产生的稳定载波. 此扫描在每个启用的�
 #: src/dialog_birdie.c
 msgid "Disconnect the antenna, then press Start. A few minutes: every active band the radio transmits on."
 msgstr "断开天线, 然后按\"开始\". 需要几分钟: 扫描电台可发射的每个启用波段."
+
+#: src/dialog_broadcasts.c
+msgid ""
+"List:\n"
+"Global"
+msgstr ""
+"列表:\n"
+"全球"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"List:\n"
+"Local"
+msgstr ""
+"列表:\n"
+"本地"
+
+#: src/dialog_broadcasts.c
+msgid "MW only"
+msgstr "仅中波"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid ""
+"Filter:\n"
+"%s"
+msgstr ""
+"筛选:\n"
+"%s"
+
+#: src/dialog_broadcasts.c
+msgid "Show"
+msgstr "显示"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Show:\n"
+"On air"
+msgstr ""
+"显示:\n"
+"播出中"
+
+#: src/dialog_broadcasts.c
+msgid "Group"
+msgstr "分组"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Group:\n"
+"Country"
+msgstr ""
+"分组:\n"
+"国家"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Group:\n"
+"Off"
+msgstr ""
+"分组:\n"
+"关"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid " (+%i time)"
+msgstr " (+%i 个时段)"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid " (+%i times)"
+msgstr " (+%i 个时段)"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid " - from %s"
+msgstr " - 发自%s"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i of %i countries"
+msgstr "%i / %i 个国家"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i of %i"
+msgstr "%i / %i"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i of %i stations"
+msgstr "%i / %i 个电台"
+
+#: src/dialog_broadcasts.c
+msgid "weak"
+msgstr "弱"
+
+#: src/dialog_broadcasts.c
+msgid "strong"
+msgstr "强"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i stations on the air now - press: open"
+msgstr "%i 个电台正在播出 - 按下: 打开"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i stations - press: open"
+msgstr "%i 个电台 - 按下: 打开"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "On the air on %i frequencies now - press: open"
+msgstr "正在 %i 个频率播出 - 按下: 打开"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i frequencies - press: open"
+msgstr "%i 个频率 - 按下: 打开"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "BROADCASTS   #%06x %s#"
+msgstr "广播电台   #%06x %s#"
+
+#: src/dialog_broadcasts.c
+msgid "Local"
+msgstr "本地"
+
+#: src/dialog_broadcasts.c
+msgid "Global"
+msgstr "全球"
+
+#: src/dialog_broadcasts.c
+msgid "Reading the stations around you..."
+msgstr "正在读取周边电台..."
+
+#: src/dialog_broadcasts.c
+msgid ""
+"The stations around you need your locator (QTH):\n"
+"Settings > General > STATION > QTH locator, or a GPS fix.\n"
+"\n"
+"Global has the stations of the world."
+msgstr ""
+"周边电台需要您的网格定位 (QTH):\n"
+"设置 > 常规 > 电台 > QTH 网格, 或 GPS 定位。\n"
+"\n"
+"全球列表有世界各地的电台。"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid ""
+"No local stations known around %s.\n"
+"The radio knows those of the United Kingdom and the United States for now.\n"
+"\n"
+"Global has the stations of the world."
+msgstr ""
+"%s 周边没有已知的本地电台。\n"
+"目前只收录英国和美国的本地电台。\n"
+"\n"
+"全球列表有世界各地的电台。"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "No %s station near enough to %s to be heard."
+msgstr "没有 %s 电台离 %s 足够近。"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"No list of stations.\n"
+"Settings > Info > Broadcast list gets it."
+msgstr ""
+"没有电台列表。\n"
+"设置 > 信息 > 广播电台列表 可获取。"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Nothing on the air here now.\n"
+"Show: All has every time of the day."
+msgstr ""
+"这里现在没有播出。\n"
+"显示: 全部 可查看全天时段。"
+
+#: src/dialog_broadcasts.c
+msgid "Nothing here in this part of the dial."
+msgstr "此频段没有电台。"
+
+#: src/dialog_broadcasts.c
+msgid "Broadcasts: not while transmitting"
+msgstr "广播电台: 发射时不可用"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i station"
+msgstr "%i 个电台"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i stations"
+msgstr "%i 个电台"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i on the air"
+msgstr "%i 个播出中"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i on the air, %i in all"
+msgstr "%i 个播出中, 共 %i 个"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i times"
+msgstr "%i 个时段"
 
 #: src/dialog_cb.c src/wefax_window.c
 msgid "Plan"
@@ -15437,6 +16216,10 @@ msgstr "负载表"
 #: src/settings_window.cpp
 msgid "Settings. Tabs on the F-keys"
 msgstr "设置. 标签页在 F 键上"
+
+#: src/settings_window.cpp
+msgid " APP Broadcasts "
+msgstr " APP 广播电台 "
 
 #: src/smeter.c
 #, c-format
