@@ -12,12 +12,12 @@
 #include "cfg/scope_zoom.h"
 #include "dxcc.h"
 #include "mcp_ear_modes.h"
+#include "mcp_icon.h"
 #include "mcp_radio.h"
 #include "msg_box.h"
 #include "qth/qth.h"
 #include "radio.h"
 #include "rtty.h"
-#include "screen_light.h"
 #include "screen_main.h"
 #include "smeter.h"
 #include "station.h"
@@ -211,12 +211,17 @@ static void session_end(bool back, const char *why) {
     atomic_store(&on, false);           /* before the memory is saved or loaded: mem_save asks for a yield */
     over_id  = ear.id;
     over_why = why;
+    mcp_icon_doing("");
     if (!back) band_keep_stay();
     else if (!band_keep_end()) mem_load(MEM_BACKUP_ID);
 }
 
+void mcp_ear_end(const char *why) {
+    session_end(true, why);
+}
+
 void mcp_ear_yield(void) {
-    session_end(true, "An app was opened on the radio");
+    mcp_ear_end("An app was opened on the radio");
 }
 
 static bool moved(void) {
@@ -267,7 +272,8 @@ static cJSON *answer(void) {
 }
 
 static cJSON *start(const cJSON *req, const char **err) {
-    const cJSON      *kind = cJSON_GetObjectItemCaseSensitive(req, "kind"), *who = cJSON_GetObjectItemCaseSensitive(req, "who");
+    const cJSON      *kind = cJSON_GetObjectItemCaseSensitive(req, "kind");
+    const cJSON      *doing = cJSON_GetObjectItemCaseSensitive(req, "doing");
     const cJSON      *named = cJSON_GetObjectItemCaseSensitive(req, "mode");
     const char       *name = cJSON_IsString(kind) ? kind->valuestring : "";
     bool              look = !strcmp(name, "look"), again = atomic_load(&on);
@@ -301,6 +307,10 @@ static cJSON *start(const cJSON *req, const char **err) {
         *err = "The radio has no such mode";
         return NULL;
     }
+    if (!again && number(req, "id", 1, INT32_MAX, 0)) {
+        *err = "That listening job is over";    /* it was ended here since: no new one by the back door */
+        return NULL;
+    }
     if (again && number(req, "id", 1, INT32_MAX, 0) != ear.id) {
         *err = "The receiver is lent to another listening job";
         return NULL;
@@ -320,6 +330,7 @@ static cJSON *start(const cJSON *req, const char **err) {
         }
         mem_save(MEM_BACKUP_ID);
         band_keep_begin();
+        if (param_i_get(cfg_band_current_vfo) != RADIO_VFO_B) radio_toggle_vfo();
         ear.id    = ++last_id;
         ear.zoom  = 0;
         ear.timer = lv_timer_create(tick, TICK_MS, NULL);
@@ -335,6 +346,7 @@ static cJSON *start(const cJSON *req, const char **err) {
         high = param_i_get(cfg_key_tone) - low;
         low  = LV_MAX(50, param_i_get(cfg_key_tone) + low);
     }
+    if (high && radio_mode == radio_mode_wfm) high = 8000;      /* what the base has: cfg/settings_manager.cpp */
     radio_hold_rx_filter(low, high);
     radio_set_rx_dsp_off(high > 0);
     main_screen_set_freq((uint64_t)dial);
@@ -366,10 +378,7 @@ static cJSON *start(const cJSON *req, const char **err) {
         ear.mode = m;
         feed_set(m);
     }
-    if (!again || !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "quiet")))
-        msg_update_text_fmt("%.20s: %s %d.%03d.%d", cJSON_IsString(who) ? who->valuestring : "Claude",
-                            look ? "looking at" : "listening on", (int)(w.hz / 1000000), (int)(w.hz / 1000 % 1000),
-                            (int)(w.hz % 1000 / 100));
+    mcp_icon_doing(cJSON_IsString(doing) ? doing->valuestring : "Listening");
     return answer();
 }
 
@@ -388,13 +397,6 @@ cJSON *mcp_ear_request(const cJSON *req, const char **err) {
         return NULL;
     }
     ear.asked = lv_tick_get();
-    if (!strcmp(what->valuestring, "hit")) {        /* what was waited for, on the screen */
-        const cJSON *words = cJSON_GetObjectItemCaseSensitive(req, "text");
-
-        backlight_notice();
-        msg_schedule_long_text_fmt("%.60s", cJSON_IsString(words) ? words->valuestring : "Heard");
-        return answer();
-    }
     if (!strcmp(what->valuestring, "stop")) {
         decoder_close();        /* what it still has comes with the answer */
         session_end(true, "Finished");

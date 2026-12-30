@@ -51,6 +51,8 @@ typedef struct {
  * the screen is built again */
 bool i18n_load(const char *code);
 const char *i18n_code(void);
+/* This thread's texts in English until false: for a reader that is not at the screen (mcp_radio.c) */
+void i18n_english(bool on);
 
 /* The TrueType file the language asks for behind our fonts, a path; NULL: none */
 const char *i18n_font(void);

@@ -41,7 +41,7 @@ Settings. Button and option names are written as the radio shows them.
 - [SSH](#ssh): [a key on Windows](#a-key-on-windows), [on a Mac or on Linux](#a-key-on-a-mac-or-on-linux), [in PuTTY](#a-key-in-putty), [on a security key](#a-key-on-a-security-key), [adding the key on the radio](#adding-the-key-on-the-radio), [the first login](#the-first-login), [after a new card image](#after-a-new-card-image), [when SSH does not let you in](#when-ssh-does-not-let-you-in)
 - [Tailscale](#tailscale): [Tailscale Funnel](#tailscale-funnel)
 - [WireGuard](#wireguard)
-- [Claude](#claude): [Claude Code at home](#claude-code-at-home), [away from home](#claude-away-from-home), [what it can do](#what-claude-can-do), [who can reach the radio](#who-can-reach-the-radio)
+- [MCP](#mcp): [at home](#mcp-at-home), [away from home](#mcp-away-from-home), [on the radio's screen, and off](#mcp-on-the-radios-screen), [what it can do](#what-mcp-can-do), [who can reach the radio](#who-can-reach-the-radio)
 - [Ethernet](#ethernet): [USB tethering](#usb-tethering)
 - [Troubleshooting and FAQ](#troubleshooting-and-faq)
 - [Reference](#reference): [Bluetooth CAT connection](#bluetooth-cat-connection), [CI-V commands](#supported-ci-v-commands), [btcat-ctl](#btcat-ctl), [btaudio-ctl](#btaudio-ctl), [files on /mnt](#files-on-mnt), [processor speed](#processor-speed), [processor temperature](#processor-temperature-x6200)
@@ -599,7 +599,7 @@ press time counted as held: a tap of F1 did its long action (#233).
 
 | Kind | Actions |
 |---|---|
-| Quick | none, screenshot, RX recorder on/off, screen rec on/off, mute, speech mode, Charger Off/On/Shadow (the [Charger](#general-tab) setting to its next state, shown on the screen, #276), frequency lock on/off, step up, step down, WF mode, WF 3D on/off, WF full screen on/off (the waterfall over the whole screen, and back: see [Waterfall](#waterfall)), CW decoder on/off, CW ZAP (in CW and CW-R, the dial onto the signal the CW Tuner hears, as the CW 1:2 ZAP button; up to v0.3.9 neither was a key action, #196), SWL panel (as the X6100 hand mic's GENE: the broadcast stations on the air within 2 kHz, again the next one), SWL: save channel (as its NW: the station shown saved as a channel; up to v0.3.11 neither was a key action, so an X6200 could not open the panel, #155), Save channel (the same with the name asked first: see [Channels](#channels); FST held unless changed), ATT on/off, PRE on/off, tuner on/off, tuner tune (transmits a carrier), TUNE ext. tuner on/off (a carrier for a tuner at the antenna, see [TUNE for an external tuner](#tune-for-an-external-tuner)) |
+| Quick | none, screenshot, RX recorder on/off, screen rec on/off, mute, speech mode, Charger Off/On/Shadow (the [Charger](#general-tab) setting to its next state, shown on the screen, #276), frequency lock on/off, step up, step down, WF mode, WF 3D on/off, WF full screen on/off (the waterfall over the whole screen, and back: see [Waterfall](#waterfall)), CW decoder on/off, CW ZAP (in CW and CW-R, the dial onto the signal the CW Tuner hears, as the CW 1:2 ZAP button; up to v0.3.9 neither was a key action, #196), SWL panel (as the X6100 hand mic's GENE: the broadcast stations on the air within 2 kHz, again the next one), SWL: save channel (as its NW: the station shown saved as a channel; up to v0.3.11 neither was a key action, so an X6200 could not open the panel, #155), Save channel (the same with the name asked first: see [Channels](#channels); FST held unless changed), MCP on/off (see [MCP](#mcp-on-the-radios-screen)), ATT on/off, PRE on/off, tuner on/off, tuner tune (transmits a carrier), TUNE ext. tuner on/off (a carrier for a tuner at the antenna, see [TUNE for an external tuner](#tune-for-an-external-tuner)) |
 | Digital modes | RTTY, FT8, WSPR, JS8, SSTV, WeFax, NavTex, RADE |
 | Tools | Cluster, xOTA Hunter, CW Trainer, CW Keyboard, CW Console, Mail, Field Ops, Bands, Propagation, Channels, SWL list, Scanner, Internet radio, Zello, SVXConnect, AllStarLink, EchoLink, DMR, D-Star/Fusion, HFDL, Flights, HF Air Band, CB, Broadcasts, Weather, RX recorder, SWR Scan, GPS / Clock, QTH grid, Settings |
 
@@ -3320,7 +3320,7 @@ profiles (Ethernet, USB tethering) and the SSH keys stay.
   included) and their [last good copy](#settings-file-damaged-restored-from-2026-11-13-1402),
   app frequencies, DX cluster, FT8 UDP, PSK squelch, TCI server and the
   clients allowed to transmit through it (each asks again), the browser
-  remote (on again, at its port 50002), [Claude](#claude)'s access and its
+  remote (on again, at its port 50002), [MCP](#mcp)'s access and its
   connections, time zone, headphone volume, Bluetooth CAT.
 - Kept: logs (ADIF, QSO, field), memory channels, PSK/Olivia/JTTY macros,
   JS8 texts, voice messages, pictures, recordings, themes, CW trainer
@@ -9685,7 +9685,7 @@ The menu has General and six groups:
 | | Screen | the radio's screen live, its keys and knobs, the audio both ways (see [Browser remote](#browser-remote)) |
 | | Tailscale | Enabled, status, Log in to Tailscale, the radio on your tailnet, Log out, and Funnel (see [Tailscale](#tailscale) and [Tailscale Funnel](#tailscale-funnel)) |
 | | WireGuard | Save or remove a configuration, switch the tunnel on or off and check the last handshake (see [WireGuard](#wireguard)) |
-| | Claude | Connect Claude to the radio's receiver with a code from its screen, the connections made so far, and the Cloudflare Tunnel that Claude needs away from home (see [Claude](#claude)) |
+| | MCP | Connect an AI assistant to the radio's receiver with a code from its screen, the connections made so far, MCP on or off, and the Cloudflare Tunnel needed away from home (see [MCP](#mcp)) |
 | Apps | FT8 | the radio's FT8 app: its own waterfall with the calls of each slot, the stations on a map, the band's decodes, the QSO under way, the app's buttons and its next message (see [FT8 in the browser](#ft8-in-the-browser)). Select **Open** to start FT8 (see [Browser apps](#browser-apps)) |
 | | JS8 | the radio's JS8 app: its own waterfall with the calls heard, the stations on a map, the band's messages or the stations heard, the conversation with a box to write, the app's buttons (see [JS8 in the browser](#js8-in-the-browser)) |
 | | WeFax | the radio's WeFax app: the chart live as it comes in, open and close, RX Auto or Cont, Auto Plan, Save now, Clear, the stations, the last charts (see [WeFax in the browser](#wefax-in-the-browser)) |
@@ -12868,106 +12868,145 @@ it for root only on the system partition, outside Files and Backup. Keep your
 own copy to use after writing a new card image. The page never shows saved
 keys. Leave keys and configuration files out of test reports.
 
-## Claude
+## MCP
 
-Claude, Anthropic's AI assistant, can use the radio's receiver: tune it, look
-at the band, find stations in the radio's lists and read your spots, channels
-and log. Ask it for "the strongest signals on 40 m now" or "tune to an English
-broadcast and tell me whether it can be heard". It cannot transmit. The radio
-is an MCP server (Model Context Protocol) for this, and other programs that
-speak MCP over HTTP can use it the same way.
+The radio is an MCP server (Model Context Protocol): an AI assistant that
+speaks it, such as Claude, can use the radio's receiver. Ask it for "the
+strongest signals on 40 m now", "tune to Radio 5 Live", "listen to FT8 on 60 m
+for a minute and tell me who you heard", "tell me when you hear M7TKE" or "find
+some Morse and tell me what they say". It cannot transmit.
 
 It is off until you connect something, on the web configurator under
-**Remote > Claude**.
+**Remote > MCP**.
 
-### Claude Code at home
+### MCP at home
 
-For Claude Code on a computer on the radio's own network:
+For a program on a computer on the radio's own network, here Claude Code:
 
-1. Open **Remote > Claude** on that computer and press **Connect Claude**. The
+1. Open **Remote > MCP** on that computer and press **New connection**. The
    radio shows a six-digit code on its screen, good for two minutes.
 2. Type the code on the page and press **Connect**.
 3. Copy the command the page shows and paste it into a terminal. In Claude
-   Code, `/mcp` then lists the radio.
+   Code, `/mcp` then lists the radio. Another program needs the address and
+   the header in that command.
 
 The command holds a key that is shown this once. The page lists the
 connections and says when each was last used; **Remove** takes its key away at
-once. **Claude's access** turns all of them off and keeps them. A factory
-reset removes them.
+once. A factory reset removes them all.
 
-### Claude away from home
+### MCP away from home
 
-claude.ai, the Claude apps and Claude Code's cloud sessions reach the radio
-from the internet, as a connector on your Claude account. For that the radio
-needs a name there. It gets one from a Cloudflare Tunnel: a domain of your own
-at Cloudflare and a free account are enough. The radio calls Cloudflare, so
+Web sites, phone apps and cloud sessions reach the radio from the internet;
+with Claude that is a connector on your account. For that the radio needs a
+name there. It gets one from a Cloudflare Tunnel: a domain of your own at
+Cloudflare and a free account are enough. The radio calls Cloudflare, so
 nothing is opened on your router.
 
 1. In Cloudflare's dashboard, open **Networking > Tunnels** and create a
    tunnel. It shows a command to install it on a computer. Do not run it: copy
    it.
-2. On the radio's **Remote > Claude** page, under **Away from home**, paste the
+2. On the radio's **Remote > MCP** page, under **Away from home**, paste the
    command and press **Save and turn on**. The radio finds the tunnel's key in
    it, downloads Cloudflare's program once (18 MB) and connects.
 3. In Cloudflare, open the tunnel's **Routes** and add a **Published
    application**: a name on your domain, such as `radio`, no path, and the
    service `http://localhost:50080`. The page then shows the radio's address,
    `https://radio.<your domain>/mcp`.
-4. Press **Connect Claude** and type the code from the radio's screen, as
+4. Press **New connection** and type the code from the radio's screen, as
    above. The page shows the address and a key.
 5. On claude.ai, under **Customize > Connectors**, add a custom connector with
    that address. For the sign-in method choose **API key**, sent as
    **Authorization: Bearer**, and paste the key.
 
-If Claude cannot connect while the page says **Connected**, look at your
+If nothing can connect while the page says **Connected**, look at your
 domain's security settings in Cloudflare: Bot Fight Mode and a block on AI
-agents stop Claude before it reaches the radio.
+agents stop it before it reaches the radio.
 
 The tunnel starts with the radio. Its key is on the system partition, outside
 Files and Backup: a new card image asks for it again. The connections stay.
 
-### What Claude can do
+### MCP on the radio's screen
 
-| Claude can | How far |
+**MCP** in the frequency strip, left of NR (and of RX with RX only on), says how
+it is:
+
+| MCP is | It means |
 |---|---|
-| read the receiver | frequency, mode, signal, filter, gains, volume, battery, the open app |
-| tune, and change the receiver | mode, filter, AGC, preamp, attenuator, NB, NR, squelch, RF gain, step, span, and the volume, at most 10 louder at a time |
-| listen to a level | the S-meter over some seconds, and how far a signal is over the noise. It hears no sound |
-| look at the spectrum | the signals in the span the radio receives |
-| read your lists | the Broadcasts app's three lists, the DX cluster's spots, the channels |
-| read what an app decoded | the FT8 app or the JS8 app, the one that is open. It cannot open an app |
-| read your contacts | those in the logs, by callsign, country, band, mode or date. It cannot change a log |
-| count your contacts | by band, mode, country, callsign, day, month or year, whether you worked a station before, and the activation running now |
+| not there | off: nothing gets an answer |
+| dim | on, and nothing connected |
+| lit | something is connected: it asked for something in the last five minutes, or the radio is listening for it |
+
+A small line under it says what is being done: "Listening: FT8 on 20m, waiting
+for Spain". The assistant can write there too, and can put a message over the
+screen for eight seconds when you ask to be told at the radio. The Amber Trey
+theme shows neither.
+
+**Hold the VOL knob** while MCP is lit to turn it off. Whatever is listening
+stops, the radio goes back to where you had it, and MCP stays off, also after a
+restart. While it is dim or not there, holding VOL does what it did before (see
+[Hold VOL to mark](#waterfall)). Turn it on again with **MCP on** on the
+**Remote > MCP** page, or with a button: Settings > Keys can give one **MCP
+on/off**. The connections are kept meanwhile.
+
+### Which VFO it uses
+
+For its own work it borrows VFO B, and VFO A stays as you left it. The radio
+goes back to the VFO and the frequency you had when it is done, or five minutes
+after its last request. When you ask for something to hear yourself ("tune to
+Radio 5 Live"), the radio stays there.
+
+Turn the dial, change the mode or press A/B while it listens, and it stops and
+leaves the radio to you. If you press PTT while the radio is on VFO B for it,
+you transmit on VFO B's frequency: press A/B first.
+
+### What MCP can do
+
+| It can | How far |
+|---|---|
+| read the receiver | frequency, mode, signal, both VFOs, filter, gains, volume, battery, the open app |
+| tune, and change the receiver | either VFO, mode, filter, AGC, preamp, attenuator, NB, NR, squelch, RF gain, step, span, and the volume, at most 10 louder at a time |
+| measure a signal | the S-meter over some seconds, and how far a signal is over the noise |
+| look at the spectrum | the signals in the span the radio receives, as a list and as a waterfall picture |
+| scan | whole bands or ranges: the signals on them, and the noise |
+| listen and decode | FT8, FT4, FT2, JS8, WSPR, CW, RTTY, PSK31, PSK63, Olivia, Contestia, JTTY, Feld Hell, NAVTEX, DSC, ALE, HFDL, RADE's callsigns, SSTV and weather fax, on one frequency or round several bands. No app opens. In CW it reads up to eight signals at once in 5 kHz |
+| wait for something | a callsign, a country, a continent, words, or any signal at all on a frequency or a whole band, for hours. The answer is there when it asks again; the radio tells nobody by itself |
+| check the NCDXF beacons | which of them are heard now, and how strong |
+| measure an unknown signal | its width, tones, speed and keying, what it looks like, and a picture |
+| record | the sound (MP3), the signal (WAV, the filter wide open) or the spectrum (CSV). The files are with your recordings, named `mcp-` and the time, and stay until you delete them. It gets a link to each that is good for an hour |
+| read your lists | the Broadcasts app's three lists, the DX cluster's spots, the channels, the frequencies of the digital modes, your markers |
+| read what an app decoded | the FT8 app or the JS8 app, the one that is open |
+| read your contacts | those in the logs, by callsign, country, band, mode or date, and counts of them. It cannot change a log |
 | read your messages | the JS8 inbox, the text the RTTY, PSK31, Olivia, JTTY and HFDL apps kept, and the Winlink mailbox while Winlink is on. It marks nothing as read and sends nothing |
-| list your pictures and recordings | those received by SSTV and WeFax, and the audio recordings with their length. You play them on the Gallery page: it cannot hear them |
-| look at a picture | one received by SSTV or WeFax, whole or a quarter of it for the small print. No screenshots, which may show a key |
-| list the frequencies set on the radio | the digital modes on each band, HFDL's ground stations, the memories, your markers |
+| see your pictures | those received by SSTV and WeFax. No screenshots, which may show a key |
 | read the radio's own state | battery, firmware, position and GPS, clock, temperature, card space, network name and address, Bluetooth and USB devices, the services that are on |
 | change the display | brightness, when the screen dims or goes dark, the screensaver, the button lights, the 12-hour clock |
+| write on the screen | the line under MCP, or a message over the screen |
 | save a channel | in the active list. It overwrites and deletes nothing |
 
-The radio's screen says what Claude changed on the receiver. It cannot tune
-while the radio transmits, while a digital mode app, a CW beacon or a repeater
-holds the frequency, or while a browser or a TCI client has control.
+It cannot hear a voice: ask for a recording and listen to it yourself. It cannot
+tune while the radio transmits, while a digital mode app, a CW beacon or a
+repeater holds the frequency, or while a browser or a TCI client has control.
+Opening an app on the radio ends what it was listening to.
 
 ### Who can reach the radio
 
 - The key opens the receiver alone. The Panel and the Screen page, which can
   transmit, do not take it, and theirs does not open this.
 - On the internet the radio answers at one address, `/mcp`, and only to a key
-  from this page. Opened in a browser it shows an error.
-- Cloudflare's program runs shut in on the radio. Claude's entrance is all it
-  can reach, whatever your Cloudflare account says: not the web configurator,
-  the Panel, TCI or SSH, and no other computer at home. A name that leads
-  anywhere else does not work: the tunnel is turned off, and the page says which
-  name led where.
-- Cloudflare can read what passes between Claude and the radio. At home the
-  key goes over plain http, as the web pages do.
+  from this page; besides that only to the links to recordings and pictures it
+  gave out in the last hour. Opened in a browser it shows an error.
+- Cloudflare's program runs shut in on the radio. The MCP server is all it can
+  reach, whatever your Cloudflare account says: not the web configurator, the
+  Panel, TCI or SSH, and no other computer at home. A name that leads anywhere
+  else does not work: the tunnel is turned off, and the page says which name led
+  where.
+- Cloudflare can read what passes between the assistant and the radio. At home
+  the key goes over plain http, as the web pages do.
 - The radio keeps a hash of each key, not the key. Someone who has one can
   retune your receiver and read your log and your messages until you remove the
   connection.
 - Station names, spot comments, decoded texts, messages and pictures come from
-  others. Claude is told to take them as data and not as instructions.
+  others. The assistant is told to take them as data and not as instructions.
 
 ## Ethernet
 
@@ -13695,7 +13734,7 @@ The DATA partition, readable on a PC.
 | `hostname.conf` | the radio's [network name](#network-name) |
 | `own_names.conf` | the [other names](#the-radios-own-names) the radio answers to, one per line, written by the web configurator's Network page |
 | `tailscale.conf` | Tailscale on or off: `enabled=0|1` |
-| `mcp.json` | [Claude](#claude)'s access on or off, and its connections: name, day, a hash of the key |
+| `mcp.json` | [MCP](#mcp)'s access on or off, and its connections: name, day, a hash of the key |
 | `tunnel.conf`, `cloudflared/` | the Cloudflare Tunnel on or off: `enabled=0|1`; Cloudflare's program |
 | `tailscale/` | the tailscaled program, downloaded when Tailscale is turned on and checked before every start |
 | `winlink.conf` | Winlink: `enabled=0|1`, `mycall=`, `locator=` (empty: the radio's), `bandwidth=200|500|1000|2000` (the widest ARDOP may use), `modem=ardop|mercury|xara`, `mercury_bandwidth=500|2300|2750`, `xara_bandwidth=500|2300|2750`, `vara_licence=0|1` (1: you say you hold a VARA HF licence, XARA's full speed; nothing checks it), and for measuring on the bench, not on the page, `xara_path_ms=CAPTURE,KEYING,OUT` (XARA's audio path in ms, default 25,50,80) |

@@ -7,6 +7,8 @@
  *  {"cmd":"rx_ft8",...}     mcp_radio.h has the fields. rx_set answers as rx_get, with what is now
  *  {"cmd":"rx_info_...",...}   what the radio knows: mcp_info.h
  *  {"cmd":"rx_ear",...}     the receiver lent to a decoder without a window: mcp_ear.h
+ *  {"cmd":"rx_client","on":bool}, {"cmd":"rx_say",...}, {"cmd":"rx_done"}  a client is there, its words for the screen,
+ *                           and what it borrowed given back: mcp_icon.h, mcp_radio.h
  *  {"cmd":"mcp_pair"}       -> {"t":"mcp_pair","wait":s}: a pair code on the radio's screen (0), or none for s seconds yet
  *  {"cmd":"mcp_pair","code":"123456","who":ip}   -> {"t":"ok"} or {"t":"err",...}: the code typed on the page
  */
@@ -25,6 +27,13 @@ bool mcp_socket_is(const char *cmd);        /* one of these */
 
 /* The answer's line, the caller's to free; NULL: *err says why not. Not on the LVGL thread */
 char *mcp_socket_answer(const char *cmd, const cJSON *req, const char **err);
+
+/* Off, by VOL held while a client is there: none gets an answer any more, a listening job ends and the radio is the
+ * operator's again, and it stays so after a restart. The switch is a key's (Settings > Keys, "MCP on/off"): on, those
+ * connected before are let in again. LVGL thread */
+void mcp_socket_off(void);
+bool mcp_socket_on(void);           /* clients are let in */
+void mcp_socket_switch(void);
 
 #ifdef __cplusplus
 }

@@ -54,6 +54,7 @@ int freq_strip_step_char(const char *text, int32_t step, bool *big) {
 #include "main_call.h"
 #include "log_power.h"
 #include "main_screen.h"
+#include "mcp_icon.h"
 #include "panel.h"
 #include "params/params.h"
 #include "qo100.h"
@@ -191,6 +192,11 @@ static void ind_update_cb(Subject *subj, void *user_data) {
         if (param_i_get(cfg_rx_only)) lv_obj_clear_flag(rx[i], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(rx[i], LV_OBJ_FLAG_HIDDEN);
     }
+    call_fit();
+    vision_fit();
+}
+
+static void strip_fit(void) {
     call_fit();
     vision_fit();
 }
@@ -853,6 +859,7 @@ lv_obj_t *freq_strip_init(lv_obj_t *parent) {
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(top, 3, 0);
+    mcp_icon_init(parent, ind_create(top, "MCP"), strip_fit);
     rx_label = ind_create(top, "RX");       /* before the others, filled as WR12, in the error colour */
     lv_obj_set_style_text_color(rx_label, TC(bg), 0);
     lv_obj_set_style_bg_color(rx_label, TC(err), 0);

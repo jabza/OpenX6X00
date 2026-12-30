@@ -329,10 +329,31 @@ def start_https(app, host, port, cert_dir):
         threading.Thread(target=renew_when_clock_set, args=(tls, cert_dir), daemon=True).start()
 
 
+class EntranceServer(ThreadingWSGIServer):
+    """So many connections at once: whoever finds the address on the internet cannot fill the radio with threads"""
+    places = threading.BoundedSemaphore(24)
+
+    def process_request(self, request, client_address):
+        if not self.places.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except RuntimeError:        # no thread to be had
+            self.places.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.places.release()
+
+
 def start_entrance(port):
     """The MCP server on a port of its own, for a tunnel to the internet: nothing else is behind it"""
     try:
-        server = make_server("127.0.0.1", port, mcp_server.entrance, ThreadingWSGIServer, RequestHandler)
+        server = make_server("127.0.0.1", port, mcp_server.entrance, EntranceServer, RequestHandler)
     except OSError as e:
         logging.error("MCP: can't start on port %d (%s)", port, e)
         return

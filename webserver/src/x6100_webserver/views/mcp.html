@@ -1,4 +1,4 @@
-% rebase('base.html', title='Claude')
+% rebase('base.html', title='MCP')
 <style>
   [hidden]{display:none!important}   /* the row and card rules set a display of their own */
   .copy{display:flex;gap:8px;align-items:stretch;margin:6px 0 14px}
@@ -15,19 +15,19 @@
   .way:first-child{border-top:0;margin-top:0;padding-top:0}
   .way h4{margin:0 0 4px;font-size:15px}
 </style>
-<h2><svg class="i"><use href="#i-globe"/></svg>Claude</h2>
-<p class="sub">Lets Claude use the radio's receiver: tune, look at the band, and read your station lists, spots, channels and log. It can't transmit, and it can't open these pages, your files or your settings.</p>
+<h2><svg class="i"><use href="#i-globe"/></svg>MCP</h2>
+<p class="sub">The radio is an MCP server: an AI assistant such as Claude can use its receiver. It can tune, listen, decode, record, look at the band, and read your station lists, spots, channels, log and messages. It can't transmit, and it can't open these pages, your files or your settings.</p>
 
 <section class="dp-card">
-  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-key"/></svg></span><div><h3>Connect Claude</h3><p id="lead">Reading the radio…</p></div>
-    <div class="dp-x"><button type="button" class="primary" id="connect" disabled>Connect Claude</button></div></div>
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-key"/></svg></span><div><h3>Connect</h3><p id="lead">Reading the radio…</p></div>
+    <div class="dp-x"><button type="button" class="primary" id="connect" disabled>New connection</button></div></div>
   <div class="dp-row" id="pinrow" hidden>
     <div class="dp-lbl"><b><label for="code">Code on the radio's screen</label></b><span>Six digits, good for two minutes</span></div>
     <div class="dp-ctl"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button type="button" class="primary" id="pair">Connect</button></div>
   </div>
   <div class="dp-body" id="result" hidden>
     <div class="way" id="away">
-      <h4>In all your Claude sessions</h4>
+      <h4>From anywhere, for example all your Claude sessions</h4>
       <ol class="steps">
         <li>On <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">claude.ai, Customize &gt; Connectors</a>, add a custom connector with this address:</li>
       </ol>
@@ -39,8 +39,8 @@
       <p class="sub">If the form has no API key choice, choose <b>No sign-in</b> and add a request header named <code>authorization</code> with <code>Bearer</code>, a space and the key.</p>
     </div>
     <div class="way" id="home">
-      <h4>Only in Claude Code, on a computer at home</h4>
-      <p class="sub">Paste this into its terminal:</p>
+      <h4>At home only, for example in Claude Code</h4>
+      <p class="sub">Paste this into the terminal of a computer on the radio's network. Another program needs the address and the header in it:</p>
       <div class="copy"><code id="command"></code><button type="button" class="sm">Copy</button></div>
     </div>
     <p class="sub" style="margin:8px 0 0">The key is shown this once. Whoever has it can use the receiver until you remove the connection below.</p>
@@ -51,14 +51,14 @@
 <section class="dp-card">
   <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-list"/></svg></span><div><h3>Connections</h3><p id="count">None yet</p></div></div>
   <div class="dp-row">
-    <div class="dp-lbl"><b>Claude's access</b><span>Off keeps the connections, and none of them gets an answer</span></div>
-    <div class="dp-ctl"><label class="sw" title="Claude's access"><input id="enabled" type="checkbox" role="switch" aria-label="Claude's access" disabled><i></i></label></div>
+    <div class="dp-lbl"><b>MCP on</b><span>Off keeps the connections, and none of them gets an answer. Holding the radio's VOL knob while something is connected turns it off too; Settings &gt; Keys can give a button MCP on/off</span></div>
+    <div class="dp-ctl"><label class="sw" title="MCP on"><input id="enabled" type="checkbox" role="switch" aria-label="MCP on" disabled><i></i></label></div>
   </div>
   <div id="clients"></div>
 </section>
 
 <section class="dp-card">
-  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-globe"/></svg></span><div><h3>Away from home</h3><p>A name of your own domain for the radio, with a Cloudflare Tunnel. The phone app, claude.ai and cloud sessions need it; Claude Code at home doesn't.</p></div></div>
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-globe"/></svg></span><div><h3>Away from home</h3><p>A name of your own domain for the radio, with a Cloudflare Tunnel. Phone apps, web sites and cloud sessions need it; a program on a computer at home doesn't.</p></div></div>
   <div class="dp-row" id="tunrow" hidden>
     <div class="dp-lbl"><b>Tunnel</b><span id="tuntext"></span></div>
     <div class="dp-ctl"><label class="sw" title="Tunnel"><input id="tunon" type="checkbox" role="switch" aria-label="Tunnel"><i></i></label></div>
@@ -71,14 +71,14 @@
         <form id="keyform" class="actions" autocomplete="off"><input id="tkey" type="password" spellcheck="false" aria-label="The command or key from Cloudflare" placeholder="cloudflared … eyJ…"><button type="submit" class="primary" id="tsave">Save and turn on</button></form></li>
       <li>Back in Cloudflare, open the tunnel's <b>Routes</b> and add a <b>Published application</b>: a name such as <code>radio</code> on your domain, and the service <code id="service"></code></li>
     </ol>
-    <p class="sub" style="margin:8px 0 0">Cloudflare's program runs shut in on the radio: Claude's entrance is all it can reach, whatever your Cloudflare account says, and that answers only to a key from this page. Turning it on downloads Cloudflare's program once (18 MB). Cloudflare can read what passes through. If Claude can't connect, look for Bot Fight Mode in your domain's security settings: it can block Claude.</p>
+    <p class="sub" style="margin:8px 0 0">Cloudflare's program runs shut in on the radio: the MCP server is all it can reach, whatever your Cloudflare account says, and that answers only to a key from this page. Turning it on downloads Cloudflare's program once (18 MB). Cloudflare can read what passes through. If nothing can connect, look for Bot Fight Mode in your domain's security settings: it can block AI services.</p>
     <div class="actions"><button type="button" class="sm" id="tforget" hidden>Forget the tunnel's key</button><span class="status" id="tstatus" role="status"></span></div>
   </div>
 </section>
 
 <section class="dp-card">
-  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-sliders"/></svg></span><div><h3>What Claude can do</h3><p id="tools"></p></div></div>
-  <div class="dp-body"><p class="sub" style="margin:0">Claude can change what you hear while you use the radio: a message on its screen says when it tunes. It can't while you transmit, while a digital mode app is open or while a browser has control.</p></div>
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-sliders"/></svg></span><div><h3>What it can do</h3><p id="tools"></p></div></div>
+  <div class="dp-body"><p class="sub" style="margin:0">It works on VFO B and leaves your VFO A alone. The radio's screen shows MCP at the top while this is on, lit while something is connected, and a small line under it says what it is doing. It can't tune while you transmit, while a digital mode app is open or while a browser has control. Files it records are in the Recordings, their names begin with mcp-, and they stay until you delete them.</p></div>
 </section>
 
 <script>
@@ -106,7 +106,7 @@ $(".copy button").on("click", function() { copy($(this).prev("code").text(), thi
 
 const render = function(s) {
   const t = s.tunnel;
-  $("#lead").text(t.address ? "The radio shows a code on its screen; type it here." : "The radio shows a code on its screen; type it here. For all your Claude sessions, set up Away from home below first.");
+  $("#lead").text(t.address ? "The radio shows a code on its screen; type it here." : "The radio shows a code on its screen; type it here. To use it away from home, set up the tunnel below first.");
   $("#connect").prop("disabled", busy || s.clients.length >= s.max);
   $("#count").text(s.clients.length ? s.clients.length + " of " + s.max : "None yet");
   $("#enabled").prop("disabled", busy || !s.clients.length).prop("checked", s.enabled);
@@ -160,7 +160,7 @@ $("#keyform").on("submit", function(e) {
   call("POST", "/api/mcp/tunnel", {key: $("#tkey").val()}, "#tstatus", "Saved", function() { $("#tkey").val(""); });
 });
 $("#tunon").on("change", function() { call("POST", "/api/mcp/tunnel", {action: this.checked ? "on" : "off"}, "#tstatus", ""); });
-$("#tforget").on("click", function() { if (confirm("Turn the tunnel off and forget its key? Claude's connector stops working until you paste a key again.")) call("POST", "/api/mcp/tunnel", {action: "forget"}, "#tstatus", "Forgotten"); });
+$("#tforget").on("click", function() { if (confirm("Turn the tunnel off and forget its key? Connections from away stop working until you paste a key again.")) call("POST", "/api/mcp/tunnel", {action: "forget"}, "#tstatus", "Forgotten"); });
 refresh();
 setInterval(refresh, 3000);
 </script>

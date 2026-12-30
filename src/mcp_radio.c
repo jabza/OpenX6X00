@@ -1,7 +1,7 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  OpenX6X00 - What Claude may ask of the radio, receive only (mcp_radio.h)
+ *  OpenX6X00 - What a client of the MCP server may ask of the radio, receive only (mcp_radio.h)
  */
 
 #include "mcp_radio.h"
@@ -17,6 +17,7 @@
 #include "dialog_broadcasts.h"
 #include "dsp.h"
 #include "ft8/decode_list.h"
+#include "i18n.h"
 #include "local_stations.h"
 #include "mcp_ear.h"
 #include "msg_box.h"
@@ -41,6 +42,7 @@
 #include <time.h>
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
+#define LINES_MAX 1500
 
 /* radio_mode_t's and radio_agc_t's names, as the web server's MODES and AGCS */
 static const char *const mode_names[] = {"LSB", "LSB-D", "USB", "USB-D", "CW", "CWR", "AM", "NFM", "SAM", "WFM"};
@@ -98,7 +100,8 @@ cJSON *mcp_radio_state(void) {
     cJSON      *r    = cJSON_CreateObject();
     int32_t     mode = cparam_i_get(cfg_cur_mode), agc = cparam_i_get(cfg_cur_agc);
     const char *app  = main_screen_digital_app();
-    cJSON      *spans;
+    bool        on_a = param_i_get(cfg_band_current_vfo) == RADIO_VFO_A;
+    cJSON      *spans, *vfos;
 
     if (!r) return NULL;
     cJSON_AddStringToObject(r, "t", "rx");
@@ -124,7 +127,16 @@ cJSON *mcp_radio_state(void) {
         cJSON_AddItemToArray(spans, cJSON_CreateNumber(zoom_span_hz(z)));
         if (z == 8) break;
     }
-    cJSON_AddNumberToObject(r, "vfo", param_i_get(cfg_band_current_vfo));
+    cJSON_AddStringToObject(r, "vfo", on_a ? "A" : "B");
+    vfos = cJSON_AddObjectToObject(r, "vfos");
+    for (int i = 0; i < 2; i++) {
+        cJSON      *v    = cJSON_AddObjectToObject(vfos, i ? "B" : "A");
+        const char *name = mcp_radio_mode_name(param_i_get(i ? cfg_band_vfob_mode : cfg_band_vfoa_mode));
+
+        cJSON_AddNumberToObject(v, "hz", cparam_i_get(on_a == !i ? cfg_fg_freq : cfg_bg_freq));
+        cJSON_AddStringToObject(v, "mode", name ? name : "");
+    }
+    cJSON_AddBoolToObject(r, "split", param_i_get(cfg_band_split));
     cJSON_AddNumberToObject(r, "bat", radio_get_battery());
     cJSON_AddNumberToObject(r, "db", round(meter_get_db() * 10.0) / 10.0);
     cJSON_AddBoolToObject(r, "tx", mcp_radio_on_air());
@@ -134,7 +146,25 @@ cJSON *mcp_radio_state(void) {
     return r;
 }
 
-cJSON *mcp_radio_spectrum(const char **err) {
+static int louder(const void *a, const void *b) {
+    float x = *(const float *)a, y = *(const float *)b;
+
+    return x > y ? 1 : x < y ? -1 : 0;
+}
+
+/* The band's own noise: under the middle of the bins, since signals only add to them. mcp_common.py's noise_of() */
+static float noise_of(const float *db, int n) {
+    static float real[RPSD_MAX_BINS];
+    int          m = 0;
+
+    for (int i = 0; i < n; i++)
+        if (isfinite(db[i])) real[m++] = db[i];
+    qsort(real, m, sizeof(real[0]), louder);
+    return m ? real[m / 3] : -999.0f;
+}
+
+cJSON *mcp_radio_spectrum(const cJSON *req, const char **err) {
+    const cJSON *from = cJSON_GetObjectItemCaseSensitive(req, "from"), *to = cJSON_GetObjectItemCaseSensitive(req, "to");
     static float db[RPSD_MAX_BINS];
     static int   tenths[RPSD_MAX_BINS];
     dsp_raw_t    ri;
@@ -154,7 +184,18 @@ cJSON *mcp_radio_spectrum(const char **err) {
     cJSON_AddNumberToObject(r, "seq", ri.seq);
     cJSON_AddBoolToObject(r, "dbm", ri.kind == RPSD_KIND_BASE_DBM);
     cJSON_AddBoolToObject(r, "settling", ri.flags & RPSD_SETTLING);
-    cJSON_AddItemToObject(r, "tenths", cJSON_CreateIntArray(tenths, ri.n));
+    if (cJSON_IsNumber(from) && cJSON_IsNumber(to)) {       /* a part of it, for who asks all day */
+        double width = (double)ri.span_hz / ri.n, low = ri.center_hz - ri.span_hz / 2.0;
+        int    a = LV_CLAMP(0, (int)((from->valuedouble - low) / width), ri.n - 1);
+        int    b = LV_CLAMP(a + 1, (int)((to->valuedouble - low) / width) + 1, ri.n);
+
+        cJSON_AddNumberToObject(r, "low", round(low + a * width));
+        cJSON_AddNumberToObject(r, "width", width);
+        cJSON_AddNumberToObject(r, "noise", round(noise_of(db, ri.n) * 10.0));
+        cJSON_AddItemToObject(r, "tenths", cJSON_CreateIntArray(tenths + a, b - a));
+    } else {
+        cJSON_AddItemToObject(r, "tenths", cJSON_CreateIntArray(tenths, ri.n));
+    }
     return r;
 }
 
@@ -192,6 +233,67 @@ static void set_filter(int32_t lo, int32_t hi) {
     }
 }
 
+/* ---- VFO B, borrowed by a client's tune ----
+ * The radio goes back to the VFO the operator was on, and B to what it was, when the client is done or gone; B as well
+ * when the operator's A/B key takes the radio to A. Tuned by hand meanwhile, it is the operator's as it is. */
+
+static cfg_vfos_t b_was;
+static bool       b_lent, b_from_a, b_done;
+static int32_t    b_hz, b_mode;     /* what the client left on it */
+
+static bool on_vfo_a(void) {
+    return param_i_get(cfg_band_current_vfo) == RADIO_VFO_A;
+}
+
+static void b_borrow(void) {
+    b_done = false;
+    if (b_lent) return;
+    b_lent   = true;
+    b_from_a = on_vfo_a();
+    if (b_from_a) cfg_vfos_get(&b_was);
+    else cfg_vfos_used_get(&b_was);
+}
+
+/* Once it may: not under a transmission, an app or a listening job */
+static void b_back(void) {
+    b_lent = false;
+    if (!on_vfo_a() && !b_from_a) {
+        main_screen_set_freq((uint64_t)b_was.freq);
+        cparam_i_set(cfg_cur_mode, b_was.mode);
+        cparam_i_set(cfg_cur_agc, b_was.agc);
+        cparam_i_set(cfg_cur_att, b_was.att);
+        cparam_i_set(cfg_cur_pre, b_was.pre);
+        return;
+    }
+    if (!on_vfo_a()) radio_toggle_vfo();
+    param_i_set(cfg_band_vfob_freq, b_was.freq);
+    param_i_set(cfg_band_vfob_mode, b_was.mode);
+    param_i_set(cfg_band_vfob_agc, b_was.agc);
+    param_i_set(cfg_band_vfob_att, b_was.att);
+    param_i_set(cfg_band_vfob_pre, b_was.pre);
+    b_was.vfo = RADIO_VFO_A;
+    cfg_vfos_put(&b_was);       /* and its own band */
+}
+
+void mcp_radio_tick(void) {
+    if (!b_lent || mcp_ear_on()) return;
+    if (cparam_i_get(on_vfo_a() ? cfg_bg_freq : cfg_fg_freq) != b_hz || param_i_get(cfg_band_vfob_mode) != b_mode)
+        b_lent = false;
+    else if ((b_done || on_vfo_a()) && !mcp_radio_held()[0])
+        b_back();
+}
+
+void mcp_radio_done(void) {
+    b_done = true;
+    mcp_radio_tick();
+}
+
+static const char *text_in(const cJSON *req, const char *name) {
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(req, name);
+
+    return cJSON_IsString(v) ? v->valuestring : "";
+}
+
 const char *mcp_radio_set(const cJSON *req) {
     static const struct {
         const char *name;
@@ -213,10 +315,15 @@ const char *mcp_radio_set(const cJSON *req) {
     const cJSON *hz = cJSON_GetObjectItemCaseSensitive(req, "hz"), *mode = cJSON_GetObjectItemCaseSensitive(req, "mode"),
                 *filter = cJSON_GetObjectItemCaseSensitive(req, "filter"),
                 *agc = cJSON_GetObjectItemCaseSensitive(req, "agc"), *span = cJSON_GetObjectItemCaseSensitive(req, "span"),
-                *who = cJSON_GetObjectItemCaseSensitive(req, "who");
+                *who = cJSON_GetObjectItemCaseSensitive(req, "who"), *vfo = cJSON_GetObjectItemCaseSensitive(req, "vfo");
+    bool         other = vfo && strcmp(cJSON_IsString(vfo) ? vfo->valuestring : "",
+                                       on_vfo_a() ? "A" : "B");
+    bool         copy  = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "vfo_copy"));
+    bool         stay  = other && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "stay"));
     int32_t      f = 0, m = cparam_i_get(cfg_cur_mode), a = -1, z = 0, lo = 0, hi = 0, level[COUNT(levels)] = {0};
 
     /* All of it looked at first: a request refused changes nothing */
+    if (vfo && strcmp(text_in(req, "vfo"), "A") && strcmp(text_in(req, "vfo"), "B")) return "The VFO: A or B";
     if (hz && (!whole(hz, 1, INT32_MAX, &f) || !cfg_is_valid_hw_freq(f)))
         return "The radio does not receive on that frequency now";
     if (mode && (m = name_of(mode, mode_names, last_mode() + 1)) < 0) return "The radio has no such mode";
@@ -246,10 +353,16 @@ const char *mcp_radio_set(const cJSON *req) {
         if (v && !cJSON_IsBool(v)) return "A switch is true or false";
     }
     if (mcp_radio_on_air()) return "The radio is transmitting";
-    if ((hz || mode || filter || span) && mcp_ear_on()) return "A listening job has the receiver: stop it first";
-    if ((hz || mode || filter) && mcp_radio_held()[0]) return mcp_radio_held();
+    if ((hz || mode || filter || span || other || copy) && mcp_ear_on()) return "A listening job has the receiver: stop it first";
+    if ((hz || mode || filter || other || copy) && mcp_radio_held()[0]) return mcp_radio_held();
 
     backlight_tick();
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "borrow"))) {
+        b_borrow();
+    } else if (copy || (vfo && !strcmp(vfo->valuestring, "B"))) {
+        b_lent = false;                     /* set up for the operator, to stay */
+    }
+    if (other) radio_toggle_vfo();          /* as the A/B key: what follows is this VFO's */
     if (hz) main_screen_set_freq((uint64_t)f);
     if (mode) cparam_i_set(cfg_cur_mode, m);
     if (filter) set_filter(lo, hi);
@@ -267,25 +380,26 @@ const char *mcp_radio_set(const cJSON *req) {
     for (int i = 0; i < COUNT(levels); i++)
         if (cJSON_GetObjectItemCaseSensitive(req, levels[i].name)) param_i_set(*levels[i].p, level[i]);
     if (span) param_i_set(cfg_mode_zoom, z);
-    if (hz || mode) {
+    if (copy) cfg_band_vfo_copy();
+    if (hz || mode || other || copy) {
         f = cparam_i_get(cfg_fg_freq);
         m = cparam_i_get(cfg_cur_mode);
-        msg_update_text_fmt("%.20s: %d.%03d.%d %s", cJSON_IsString(who) ? who->valuestring : "Claude",
+        msg_update_text_fmt("%.20s: VFO %s %d.%03d.%d %s", cJSON_IsString(who) ? who->valuestring : "MCP",
+                            copy ? "A=B" : on_vfo_a() ? "A" : "B",
                             (int)(f / 1000000), (int)(f / 1000 % 1000), (int)(f % 1000 / 100),
                             m >= 0 && m < COUNT(mode_names) ? mode_names[m] : "");
+        if (!on_vfo_a()) {
+            b_hz   = f;
+            b_mode = m;
+        }
+        if (stay) radio_toggle_vfo();       /* the other one was set, this one is listened to */
     } else {
-        msg_update_text_fmt("%.20s: receiver settings", cJSON_IsString(who) ? who->valuestring : "Claude");
+        msg_update_text_fmt("%.20s: receiver settings", cJSON_IsString(who) ? who->valuestring : "MCP");
     }
     return NULL;
 }
 
 /* ---- the lists ---- */
-
-static const char *text_in(const cJSON *req, const char *name) {
-    const cJSON *v = cJSON_GetObjectItemCaseSensitive(req, name);
-
-    return cJSON_IsString(v) ? v->valuestring : "";
-}
 
 static int most(const cJSON *req, int max) {
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(req, "max");
@@ -347,14 +461,18 @@ static const char *local_rows(cJSON *rows, bc_part_t part, bool on, const char *
     return NULL;
 }
 
-static const char *global_rows(cJSON *rows, bc_part_t part, bool on, const char *search, int max, int *total) {
-    size_t    n   = broadcast_db_count();
+/* The lines from *next on, at most LINES_MAX in one go: the screen waits meanwhile. *next: where to go on, 0 at the end */
+static const char *global_rows(cJSON *rows, bc_part_t part, bool on, const char *search, int max, int *total, int *next) {
+    size_t    n   = broadcast_db_count(), i = *next;
     time_t    now = time(NULL);
     struct tm utc;
 
     if (!n) return "No list of stations: Settings > Info > Broadcast list gets it";
     gmtime_r(&now, &utc);
-    for (size_t i = 0; i < n; i++) {
+    *next = i + LINES_MAX < n ? (int)i + LINES_MAX : 0;
+    if (*next) n = *next;
+    i18n_english(true);         /* the client reads and searches in English, whatever the screen is in */
+    for (; i < n; i++) {
         const broadcast_match_t *m  = broadcast_db_entry(i);
         int32_t                  hz = (int32_t)lrint(m->freq_khz * 1000.0);
         bool                     is_on;
@@ -383,6 +501,7 @@ static const char *global_rows(cJSON *rows, bc_part_t part, bool on, const char 
         cJSON_AddStringToObject(row, "country", country);
         if (bc_metres(hz)) cJSON_AddNumberToObject(row, "metres", bc_metres(hz));
     }
+    i18n_english(false);
     return NULL;
 }
 
@@ -396,6 +515,7 @@ static const char *special_rows(cJSON *rows, bool on, const char *search, int ma
         return "The file of the special stations is missing or broken";
     }
     n = sp_guide(now, &r);
+    i18n_english(true);
     for (int i = 0; i < n; i++) {
         char   when[48], hours[64];
         cJSON *row;
@@ -419,6 +539,7 @@ static const char *special_rows(cJSON *rows, bool on, const char *search, int ma
         cJSON_AddStringToObject(row, "country", sp_country(r[i].station));
         cJSON_AddNumberToObject(row, "frequencies", r[i].freqs);
     }
+    i18n_english(false);        /* before an open window fills its rows again */
     dialog_broadcasts_lists_done();
     return NULL;
 }
@@ -429,7 +550,10 @@ cJSON *mcp_radio_broadcasts(const cJSON *req, const char **err) {
     const char  *list   = text_in(req, "list"), *search = text_in(req, "search");
     bool         on     = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "on_air"));
     int          part   = p ? name_of(p, parts, COUNT(parts)) : BC_ALL, max = most(req, 200), total = 0;
+    int32_t      next   = 0;
     cJSON       *r, *rows;
+
+    whole(cJSON_GetObjectItemCaseSensitive(req, "next"), 0, INT32_MAX, &next);
 
     if (part < 0) {
         *err = "The part of the dial: all, fm, mw or sw";
@@ -437,10 +561,11 @@ cJSON *mcp_radio_broadcasts(const cJSON *req, const char **err) {
     }
     if (!(r = cJSON_CreateObject()) || !(rows = cJSON_AddArrayToObject(r, "rows"))) goto none;
     if (!strcmp(list, "local")) *err = local_rows(rows, part, on, search, max, &total);
-    else if (!strcmp(list, "global")) *err = global_rows(rows, part, on, search, max, &total);
+    else if (!strcmp(list, "global")) *err = global_rows(rows, part, on, search, max, &total, &next);
     else if (!strcmp(list, "special")) *err = special_rows(rows, on, search, max, &total);
     else *err = "The list: local, global or special";
     if (*err) goto none;
+    if (next) cJSON_AddNumberToObject(r, "next", next);
     cJSON_AddStringToObject(r, "t", "rx_broadcasts");
     cJSON_AddNumberToObject(r, "total", total);
     return r;

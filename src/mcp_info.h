@@ -1,7 +1,7 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  OpenX6X00 - What this radio has that no one else can tell, for the web server's MCP server (Remote > Claude;
+ *  OpenX6X00 - What this radio has that no one else can tell, for the web server's MCP server (Remote > MCP;
  *  webserver mcp_info.py): its own state, what its JS8 app decoded, the pictures it received, the dial frequencies set
  *  on it. It reads, and changes nothing (tools/mcp/no_tx.py looks at that)
  */

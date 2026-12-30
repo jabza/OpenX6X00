@@ -926,6 +926,7 @@ void dsp_put_audio_samples(size_t nsamples, int16_t *samples) {
     vnet_put_rx(nsamples, samples);         /* their Simplex repeater: the squelch, RF to the network */
     if (recorder_is_on())
         recorder_put_audio_samples(nsamples, samples);
+    mcp_ear_put_raw(nsamples, samples);     /* a signal being recorded for a client of the MCP server */
 
     void (*sink)(unsigned int, float *) = NULL;
 

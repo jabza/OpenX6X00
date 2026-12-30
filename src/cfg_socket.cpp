@@ -40,7 +40,7 @@
  *                                                        saved identity and the locator of station_position()
  *    {"cmd":"station_pos","lat":..,"lon":..,"acc":m}  -> as station_get. Update only the Field Ops phone fix, as the
  *                                                        Panel's "pos" does. Accuracy optional. Refused during TX
- *    {"cmd":"rx_..."}, {"cmd":"mcp_pair"}             the web server's MCP server for Claude, receive only: mcp_socket.h
+ *    {"cmd":"rx_..."}, {"cmd":"mcp_pair"}             the web server's MCP server, receive only: mcp_socket.h
  *  The values are checked here and applied on the LVGL thread through the scheduler, as the
  *  Settings pages apply them.
  *

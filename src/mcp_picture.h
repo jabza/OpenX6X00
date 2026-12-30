@@ -1,7 +1,7 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  OpenX6X00 - A received picture made small enough for Claude to look at (mcp_info.c): a PNG of the card as a JPEG in
+ *  OpenX6X00 - A received picture made small enough for a model to look at (mcp_info.c): a PNG of the card as a JPEG in
  *  memory. No screen and no radio in it: tools/mcp/picture_test.c runs it on a PC
  */
 

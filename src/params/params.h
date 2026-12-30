@@ -57,6 +57,7 @@ typedef enum {
 
     /* This fork's own, well clear of the numbers RF.Guru appends above */
     ACTION_CHANNEL_SAVE = 80,   /* what the radio is on as a new channel, its name asked first (channel_save.h) */
+    ACTION_MCP = 81,            /* the MCP server's access on or off (mcp_socket.h) */
 
     ACTION_APP_RTTY = 100,
     ACTION_APP_FT8,

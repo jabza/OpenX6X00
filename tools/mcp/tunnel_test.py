@@ -33,7 +33,6 @@ import importlib.util
 import io
 import json
 import os
-import select
 import shutil
 import signal
 import socket
@@ -579,6 +578,28 @@ raise SystemExit(t.run())
         self.assertEqual(self.sup.wait(10), 0)
         self.assertTrue(self.t.enabled())
         self.assertTrue(gone(pid))
+
+    def test_updated(self):
+        """An update puts another x6100-tunnel in its place: that one takes over. A step back to a version without
+        one ends it"""
+        for step in ("other", "gone"):
+            mine, launched = self.shared + "/" + step, self.shared + "/launched-" + step
+            shutil.copy(SCRIPT, mine)
+            self.t.set_enabled(False)
+            self.sup.wait(10)
+            self.t.set_enabled(True)
+            before = len(self.starts())
+            self.start(f"t.__file__ = {mine!r}; t._mine = t.mine(); t.launch = lambda: open({launched!r}, 'w').close()")
+            self.started(before + 1)
+            pid = self.running()
+            if step == "other":
+                shutil.copy(SCRIPT, mine + ".new")
+                os.replace(mine + ".new", mine)
+            else:
+                os.remove(mine)
+            self.assertEqual(self.sup.wait(10), 0)
+            self.assertTrue(gone(pid))
+            self.assertEqual(os.path.exists(launched), step == "other")
 
     def test_one_only(self):
         self.until("starting")

@@ -28,7 +28,7 @@ files they load. tailscaled serves that folder to the internet
 (`rootfs/usr/sbin/x6100-tailscale`); this server answers no request from
 there (one with `Tailscale-Funnel-Request` gets a 403).
 
-`mcp_server.py` is the radio's MCP server (Remote > Claude), receive only: at
+`mcp_server.py` is the radio's MCP server (Remote > MCP), receive only: at
 `/mcp` of the pages, and alone on 127.0.0.1:`--mcp-port` (50080), where a
 Cloudflare tunnel leads (`rootfs/usr/sbin/x6100-tunnel`). The pages refuse what
 such a tunnel on the radio brings them (`Cf-Ray` from 127.0.0.1). Its tools ask

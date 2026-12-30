@@ -5,8 +5,8 @@
 #include <stdio.h>
 
 enum { cfg_marker_hold, cfg_knob_press_next, RADIO_RX = 0, RTTY_OFF = 0 };
-static bool enabled, next, down, keys, tx, cw, rtty;
-static unsigned advances, toggles, prompts;
+static bool enabled, next, down, keys, tx, cw, rtty, mcp;
+static unsigned advances, toggles, prompts, offs;
 static int obj;
 
 static bool param_i_get(int id) { return id == cfg_marker_hold ? enabled : next; }
@@ -18,6 +18,8 @@ static bool keypad_vol_down(void) { return down; }
 static void vol_next(void) { ++advances; }
 static void vol_toggle(void) { ++toggles; }
 static void settings_window_marker(int parent) { assert(parent == obj); ++prompts; }
+static bool mcp_icon_lit(void) { return mcp; }
+static void mcp_socket_off(void) { ++offs; mcp = false; }
 
 #include "marker_vol.inc"
 
@@ -54,5 +56,18 @@ int main(void) {
             assert(toggles == (event != 7 && !next));
         }
     }
-    puts("PASS  VOL short press, interrupted holds, window handoff and marker prompt");
+    /* A client of the MCP server is there: held, VOL turns that off, whatever the setting, and marks nothing */
+    for (int hold = 0; hold < 2; ++hold) {
+        advances = toggles = prompts = 0;
+        mcp = down = true;
+        enabled = false;
+        assert(marker_available());
+        knob_press_begin(&marker_watch, 100);
+        marker_poll(120, true);
+        down = hold;
+        marker_poll(500, true);
+        marker_poll(520, true);
+        assert(offs == (unsigned)hold && mcp == !hold && !prompts && advances + toggles == (unsigned)!hold);
+    }
+    puts("PASS  VOL short press, interrupted holds, window handoff, marker prompt, and the MCP server turned off");
 }

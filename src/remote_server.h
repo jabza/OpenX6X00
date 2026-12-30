@@ -40,7 +40,7 @@ const char *remote_server_viewer(void);
  * paired browsers as "name (admin) *, ..." (* connected) and their count; every session
  * forgotten; every socket closed (the sessions stay) */
 void remote_server_pair_code(char *buf, size_t n);
-/* The same code for a program that is no browser (the web server's Claude page, cfg_socket.cpp): shown on the radio's
+/* The same code for a program that is no browser (the web server's MCP page, cfg_socket.cpp): shown on the radio's
  * screen, 0, or the seconds to wait for a new one; and tried, true once it is right. It pairs no browser: the caller
  * keeps a key of its own, which the browser remote does not take. Any thread */
 int  remote_server_pair_show(void);

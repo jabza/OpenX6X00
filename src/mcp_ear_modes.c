@@ -8,6 +8,7 @@
 
 #include "ale.h"
 #include "ale_modem.h"
+#include "audio.h"
 #include "beacons.h"
 #include "board.h"
 #include "cfg/cfg_api.h"
@@ -23,6 +24,9 @@
 #include "hfdl_decoder.h"
 #include "js8/js8_receive.h"
 #include "jtty_rx.h"
+#include "mcp_ear.h"
+#include "mcp_morse.h"
+#include "mcp_radio.h"
 #include "mcp_signal.h"
 #include "navtex/dsc.h"
 #include "navtex/sitorb.h"
@@ -50,6 +54,8 @@
 #include <errno.h>
 #include <math.h>
 #include <pthread.h>
+#include <sys/resource.h>
+#include <sndfile.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,9 +75,23 @@ static double now_s(void) {
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
-/* A thread for what takes long (a decode, a picture): it may outlive its session, and what it heard is then nobody's */
+/* A thread for what takes long (a decode, a picture), behind the GUI, the audio and the DSP: it may outlive its session,
+ * and what it heard is then nobody's */
 static atomic_uint session;
 static atomic_int  working;
+
+typedef struct {
+    void *(*fn)(void *);
+    void *job;
+} task_t;
+
+static void *behind(void *arg) {
+    task_t t = *(task_t *)arg;
+
+    free(arg);
+    setpriority(PRIO_PROCESS, 0, 10);       /* Linux: this thread only */
+    return t.fn(t.job);
+}
 
 static void row_of(unsigned of, cJSON *row) {
     if (of == atomic_load(&session)) ear_row(row);
@@ -81,15 +101,21 @@ static void row_of(unsigned of, cJSON *row) {
 static bool work(void *(*fn)(void *), void *job) {
     pthread_attr_t attr;
     pthread_t      t;
+    task_t        *task = malloc(sizeof(*task));
     bool           ok;
 
+    if (!task) return false;
+    *task = (task_t){fn, job};
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 8 << 20);      /* wsprd keeps big tables on the stack */
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     atomic_fetch_add(&working, 1);
-    ok = pthread_create(&t, &attr, fn, job) == 0;
+    ok = pthread_create(&t, &attr, behind, task) == 0;
     pthread_attr_destroy(&attr);
-    if (!ok) atomic_fetch_sub(&working, 1);
+    if (!ok) {
+        free(task);
+        atomic_fetch_sub(&working, 1);
+    }
     return ok;
 }
 
@@ -331,6 +357,27 @@ static void ear_cw_close(void) {
 
 static void ear_cw_state(cJSON *r) {
     if (atomic_load(&cw_speed) > 0) cJSON_AddNumberToObject(r, "wpm", atomic_load(&cw_speed));
+}
+
+/* ---- every Morse signal in some kHz at once ---- */
+
+static void morse_row(float hz, float wpm, float snr, const char *text) {
+    cJSON *row = cJSON_CreateObject();
+
+    if (!row) return;
+    cJSON_AddNumberToObject(row, "audio_hz", lroundf(hz));
+    cJSON_AddNumberToObject(row, "wpm", lroundf(wpm));
+    cJSON_AddNumberToObject(row, "over_noise_db", lroundf(snr));
+    ear_ascii(row, "text", text);
+    ear_row(row);
+}
+
+static bool morse_open(const ear_want_t *w, const char **err) {
+    return mcp_morse_open(morse_row);
+}
+
+static void morse_state(cJSON *r) {
+    cJSON_AddNumberToObject(r, "reading", mcp_morse_count());
 }
 
 /* ---- RTTY ---- */
@@ -1139,28 +1186,87 @@ static void beacons_tick(void) {
     ear_row(row);
 }
 
-/* ---- The recorder ---- */
+/* ---- Recordings, in the radio's own folder of them: the Recorder window and the web Gallery play and delete them ----
+ * record: the recorder itself, what the operator would hear. record-signal: the audio as it comes, with the filter
+ * wide open and nothing taken away, for a program to decode or measure */
 
-static char record_name[48];
+static char record_name[64];
+static char recorder_name[32];
+
+static SNDFILE        *wav;             /* under wav_lock, as the next */
+static bool            wav_failed;
+static pthread_mutex_t wav_lock = PTHREAD_MUTEX_INITIALIZER;
+static atomic_bool     wav_on;
+
+static void record_named(const ear_want_t *w, const char *kind) {
+    int32_t mode = cparam_i_get(cfg_cur_mode);
+    size_t  n;
+
+    stamp(record_name, sizeof(record_name), "mcp-%Y%m%d-%H%M%S");
+    n = strlen(record_name);
+    snprintf(record_name + n, sizeof(record_name) - n, "-%dkHz-%s.%s", (int)((w->hz + 500) / 1000),
+             mcp_radio_mode_name(mode) ? mcp_radio_mode_name(mode) : "", kind);
+}
 
 static bool record_open(const ear_want_t *w, const char **err) {
     if (recorder_is_on()) {
         *err = "The recorder is on already";
         return false;
     }
-    stamp(record_name, sizeof(record_name), "REC_%Y%m%d_%H%M%S.mp3");       /* as recorder.c names it */
+    record_named(w, "mp3");
+    stamp(recorder_name, sizeof(recorder_name), "REC_%Y%m%d_%H%M%S.mp3");   /* as recorder.c names it */
     recorder_set_on(true);
     if (!recorder_is_on()) *err = "The recorder could not write to the card";
     return recorder_is_on();
 }
 
 static void record_close(void) {
+    char from[128], to[128];
+
     recorder_set_on(false);
+    snprintf(from, sizeof(from), "%s/%s", recorder_path, recorder_name);
+    snprintf(to, sizeof(to), "%s/%s", recorder_path, record_name);
+    if (rename(from, to)) snprintf(record_name, sizeof(record_name), "%s", recorder_name);
 }
 
 static void record_state(cJSON *r) {
     cJSON_AddStringToObject(r, "file", record_name);
     cJSON_AddBoolToObject(r, "recording", recorder_is_on());
+}
+
+static bool wav_open(const ear_want_t *w, const char **err) {
+    SF_INFO info = {.samplerate = AUDIO_CAPTURE_RATE, .channels = 1, .format = SF_FORMAT_WAV | SF_FORMAT_PCM_16};
+    char    path[128];
+
+    record_named(w, "wav");
+    snprintf(path, sizeof(path), "%s/%s", recorder_path, record_name);
+    wav_failed = false;
+    if (!(wav = sf_open(path, SFM_WRITE, &info))) *err = "The file could not be written to the card";
+    atomic_store(&wav_on, wav != NULL);
+    return wav != NULL;
+}
+
+/* Audio thread, as recorder_put_audio_samples() */
+void mcp_ear_put_raw(size_t n, const int16_t *x) {
+    if (!atomic_load(&wav_on)) return;
+    pthread_mutex_lock(&wav_lock);
+    if (wav && !wav_failed) wav_failed = sf_write_short(wav, x, n) != (sf_count_t)n;
+    pthread_mutex_unlock(&wav_lock);
+}
+
+static void wav_close(void) {
+    atomic_store(&wav_on, false);
+    pthread_mutex_lock(&wav_lock);
+    if (wav) sf_close(wav);
+    wav = NULL;
+    pthread_mutex_unlock(&wav_lock);
+}
+
+static void wav_state(cJSON *r) {
+    pthread_mutex_lock(&wav_lock);
+    cJSON_AddStringToObject(r, "file", record_name);
+    cJSON_AddBoolToObject(r, "recording", wav && !wav_failed);
+    pthread_mutex_unlock(&wav_lock);
 }
 
 /* ---- all of them ---- */
@@ -1174,6 +1280,7 @@ static const ear_mode_t modes[] = {
     {"js8", DIGI, 200, 3000, 0, js8_open, js8_feed, js8_close, NULL, NULL},
     {"wspr", DIGI, 1200, 1800, 0, wspr_open, wspr_feed, wspr_close, wspr_tick, wspr_state},
     {"cw", radio_mode_cw, -250, 0, 0, ear_cw_open, NULL, ear_cw_close, NULL, ear_cw_state},
+    {"morse", DIGI, MORSE_LOW - 50, MORSE_HIGH + 100, 0, morse_open, mcp_morse_feed, mcp_morse_close, NULL, morse_state},
     {"rtty", DIGI, 200, 3000, -1, ear_rtty_open, ear_rtty_feed, ear_rtty_close, NULL, NULL},
     {"psk31", DIGI, 700, 1300, PSK_CENTRE, psk31_open, psk_feed, psk_close, NULL, psk_state},
     {"psk63", DIGI, 700, 1300, PSK_CENTRE, psk63_open, psk_feed, psk_close, NULL, psk_state},
@@ -1192,6 +1299,7 @@ static const ear_mode_t modes[] = {
      signal_tick, signal_state},
     {"beacons", radio_mode_cw, -250, 0, 0, beacons_open, NULL, NULL, beacons_tick, NULL},
     {"record", EAR_MODE_ASKED, 0, 0, 0, record_open, NULL, record_close, NULL, record_state},
+    {"record-signal", EAR_MODE_ASKED, 0, 6000, 0, wav_open, NULL, wav_close, NULL, wav_state},
 };
 
 const ear_mode_t *ear_mode_find(const char *name) {

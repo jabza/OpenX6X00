@@ -124,7 +124,7 @@ class Info(t.Base):
     @classmethod
     def setUpClass(cls):
         t.Gui = Gui
-        t.ALLOWED = {"mcp_pair", "rx_ft8", "rx_info_device", "rx_info_js8", "rx_info_list", "rx_info_picture",
+        t.ALLOWED = {"mcp_pair", "rx_client", "rx_ft8", "rx_info_device", "rx_info_js8", "rx_info_list", "rx_info_picture",
                      "markers_get", "disp_get", "disp_set", "eth_get", "wifi_get"}
         super().setUpClass()
         r = cls.root

@@ -76,11 +76,10 @@ def via_tunnel():
     """The request came from the internet by a Cloudflare tunnel that runs on the radio and leads to these pages: a
     route set wrong in Cloudflare (x6100-tunnel turns such a tunnel off), or a tunnel started by hand. One on another
     computer of the network is its owner's to guard, and not refused here"""
-    try:
-        here = ipaddress.ip_address(bottle.request.environ.get("REMOTE_ADDR", "")).is_loopback
-    except ValueError:
+    if all(bottle.request.get_header(name) is None for name in sites.TUNNEL_HEADERS):
         return False
-    return here and any(bottle.request.get_header(name) is not None for name in sites.TUNNEL_HEADERS)
+    peer = bottle.request.environ.get("REMOTE_ADDR", "")
+    return sites.is_loopback(peer) or peer == radio_address()      # by 127.0.0.1, or by the radio's own address
 
 
 @app.hook('before_request')
@@ -5147,7 +5146,7 @@ def delete_cluster_server(index):
 
 # Gallery: screen recordings, audio recordings and screenshots
 
-GALLERY_DIRS = {"screenrec": ("screenrec", (".avi", ".mp4")), "rec": ("rec", (".mp3", ".wav")), "shots": ("", (".png",)),
+GALLERY_DIRS = {"screenrec": ("screenrec", (".avi", ".mp4")), "rec": ("rec", (".mp3", ".wav", ".csv")), "shots": ("", (".png",)),
                 "sstv": ("sstv", (".png",)), "sstv_tx": ("sstv/tx_pics", (".png",)),
                 "wefax": ("wefax", (".png",)), "wefax_tx": ("wefax/tx_pics", (".png",))}
 GALLERY_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._ -]*$')

@@ -47,7 +47,7 @@ static const char *const factory_reset_files[] = {
     "tci.conf",             /* TCI server */
     "wfview.conf", "wfview.conf.tmp", /* wfview switch and credentials */
     "tci_allowed.conf",     /* the TCI clients allowed to transmit: each asks again (#257) */
-    "mcp.json", "mcp.json.tmp",       /* Claude's access and its keys (mcp_radio.h) */
+    "mcp.json", "mcp.json.tmp",       /* the MCP server's access and its keys (mcp_radio.h) */
     "remote.conf",          /* the browser remote: on, at its port 50002 (#257) */
     "tz.conf",              /* time zone */
     "ft8lib_min_score.txt", /* FT8 decoder threshold */

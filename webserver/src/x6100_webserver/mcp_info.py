@@ -1,5 +1,5 @@
 """The MCP server's tools for what only this radio can tell (mcp_server.py joins them to its own): its logs, the
-messages and pictures it received, its recordings, the frequencies set on it, its own state. What Claude finds without
+messages and pictures it received, its recordings, the frequencies set on it, its own state. What a model finds without
 a radio (weather, propagation, callbooks, band plans) has no tool here on purpose.
 
 They read. One changes something, the screen's brightness and the like (DISPLAY is all it can reach); none transmits,
@@ -18,6 +18,7 @@ import time
 import wave
 
 from . import apps
+from . import mcp_files
 from . import settings
 from .mcp_common import Refused, ask, choice, khz, number, switch, words
 
@@ -366,7 +367,9 @@ def list_files(args):
             length = seconds_of(os.path.join(folder, f["name"]))
             if length is not None:
                 f["seconds"] = round(length)
-    return {"kind": kind, "files": shown, "found": n, "page_for_the_user": page("gallery#" + FILES[kind])}
+    for f in shown:
+        f["link"] = mcp_files.link(FILES[kind], f["name"])
+    return {"kind": kind, "files": shown, "found": n, "links_good_for_s": mcp_files.LINK_S, "page_for_the_user": page("gallery#" + FILES[kind])}
 
 
 PARTS = ("whole", "top left", "top right", "bottom left", "bottom right")
@@ -595,8 +598,9 @@ TOOLS = (
      {"app": choice("The one that is open unless given; ft8 is FT4 and FT2 as well", "ft8", "js8"),
       "max": number("At most this many, 60 unless given", 1, 200, True)}, (), False),
     ("list_files", "Pictures and recordings", "The pictures the radio received (SSTV, weather charts by WeFax) and the "
-     "audio recordings on its card, the newest first, and the address of the page where the user can see or play them. "
-     "get_picture shows you a picture; you cannot hear a recording.", list_files,
+     "recordings on its card, yours (mcp-...) and the user's, the newest first, each with a link to download it that is "
+     "good for an hour, and the page where the user can see, play and delete them. get_picture shows you a picture; you "
+     "cannot hear a recording.", list_files,
      {"kind": choice("Which", *FILES), "search": words("Part of the name or the date, as 2026-12-30"),
       "max": number("At most this many, 20 unless given", 1, 100, True)}, ("kind",), False),
     ("get_picture", "Look at a picture", "Look at a picture the radio received, by SSTV or a weather chart by WeFax: "

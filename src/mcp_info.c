@@ -1,7 +1,7 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  OpenX6X00 - What the radio knows, for Claude (mcp_info.h)
+ *  OpenX6X00 - What the radio knows, for the MCP server (mcp_info.h)
  */
 
 #include "mcp_info.h"
@@ -17,6 +17,7 @@
 #include "digi_freqs.h"
 #include "gps.h"
 #include "hfdl.h"
+#include "mcp_ear_modes.h"
 #include "mcp_picture.h"
 #include "params/params.h"
 #include "qth/qth.h"
@@ -435,10 +436,22 @@ done:
     return r;
 }
 
+/* Whose a callsign is, read in a text by the client */
+static cJSON *station(const cJSON *req) {
+    const cJSON *call = cJSON_GetObjectItemCaseSensitive(req, "call");
+    cJSON       *r    = cJSON_CreateObject();
+
+    if (!r) return NULL;
+    cJSON_AddStringToObject(r, "t", "rx_info_station");
+    ear_station(r, cJSON_IsString(call) && strlen(call->valuestring) < 16 ? call->valuestring : "", "");
+    return r;
+}
+
 cJSON *mcp_info_answer(const char *cmd, const cJSON *req, const char **err) {
     if (!strcmp(cmd, "rx_info_list")) return list(cmd, req, err);
     if (!strcmp(cmd, "rx_info_js8")) return js8(cmd, req);
     if (!strcmp(cmd, "rx_info_device")) return device(cmd, err);
+    if (!strcmp(cmd, "rx_info_station")) return station(req);
     if (!strcmp(cmd, "rx_info_picture")) return picture(cmd, req, err);
     return NULL;
 }

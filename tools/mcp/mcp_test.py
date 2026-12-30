@@ -15,6 +15,7 @@ every request it gets.
    what comes by a tunnel on the radio.
 5. The tunnel's settings: the helper's commands, the key on its stdin and never in an answer.
 """
+import base64
 import io
 import json
 import os
@@ -48,14 +49,16 @@ HOST = "192.168.1.10"
 RX = {"t": "rx", "hz": 6195000, "mode": "AM", "modes": 10, "flo": 0, "fhi": 4000, "tone": 700, "agc": "AUTO",
       "pre": False, "att": False, "nb": False, "nr": True, "sql": 0, "rfg": 100, "vol": 20, "volmax": 55, "step": 100,
       "span": 96000, "spans": [48000, 96000, 192000], "vfo": "A", "bat": 80, "db": -79.0, "tx": False, "app": "",
-      "qth": "IO93LX", "held": ""}
-ALLOWED = {"rx_get", "rx_set", "rx_spectrum", "rx_broadcasts", "rx_spots", "rx_ft8", "mcp_pair"}
+      "qth": "IO93LX", "held": "", "split": False,
+      "vfos": {"A": {"hz": 6195000, "mode": "AM"}, "B": {"hz": 7074000, "mode": "USB"}}}
+ALLOWED = {"rx_get", "rx_set", "rx_done", "rx_say", "rx_client", "rx_spectrum", "rx_broadcasts", "rx_spots", "rx_ft8", "mcp_pair"}
 OLD = "2025-11-25"
 
 
 class Gui:
     def __init__(self, path):
         self.state, self.cmds, self.wait, self.seq = dict(RX), [], 0, 0
+        self.new = None                 # a bin where a signal comes up
         gui = self
 
         class Handler(socketserver.StreamRequestHandler):
@@ -79,18 +82,41 @@ class Gui:
         if name == "rx_set":
             if self.state["held"]:
                 return {"t": "err", "err": self.state["held"]}
-            self.state.update({k: v for k, v in cmd.items() if k in self.state})
+            s, was = self.state, self.state["vfo"]
+            s.update({k: v for k, v in cmd.items() if k in s and k not in ("hz", "mode", "vfo")})
+            on = s["vfos"][cmd.get("vfo", was)]
+            on.update({k: cmd[k] for k in ("hz", "mode") if k in cmd})
+            s["vfo"] = was if cmd.get("stay") else cmd.get("vfo", was)
+            s.update(s["vfos"][s["vfo"]])
+            return s
+        if name == "rx_say":
             return self.state
+        if name == "rx_done":
+            self.state.update(self.state["vfos"]["A"], vfo="A")
+            return self.state
+        if name == "rx_client":
+            return {"t": "ok"}
         if name == "rx_spectrum":
             self.seq += 1
             bins = [-1200] * 960
             bins[480:484] = [-800] * 4          # on the dial: 40 dB over the noise
             bins[700] = -1000                   # 20 dB, 22 kHz up
+            if self.new:
+                bins[self.new] = -900
+            if "from" in cmd:                   # a part, as mcp_radio.c cuts it
+                width, low = self.state["span"] / 960, self.state["hz"] - self.state["span"] / 2
+                a, b = (int((cmd[k] - low) / width) for k in ("from", "to"))
+                return {"t": "rx_spectrum", "seq": self.seq, "settling": False, "low": round(low + a * width),
+                        "width": width, "noise": -1200, "tenths": bins[a:b + 1]}
             return {"t": "rx_spectrum", "centre": self.state["hz"], "span": self.state["span"], "seq": self.seq,
                     "dbm": 1, "settling": False, "tenths": bins}
         if name == "rx_broadcasts":
-            return {"t": "rx_broadcasts", "total": 2, "rows": [
-                {"hz": 6195000, "name": "BBC World Service", "mode": "AM", "on": True, "strength": 3, "metres": "49m"}]}
+            row = {"hz": 6195000, "name": "BBC World Service", "mode": "AM", "on": True, "strength": 3, "metres": "49m"}
+            if cmd["list"] != "global":
+                return {"t": name, "total": 1, "rows": [row]}
+            if not cmd.get("next"):         # in parts: this one has none that fits
+                return {"t": name, "total": 0, "rows": [], "next": 1500}
+            return {"t": name, "total": 1, "rows": [row]}
         if name == "rx_spots":
             return {"t": "rx_spots", "cluster": True, "total": 1, "rows": [{"hz": 14074000, "call": "K1ABC"}]}
         if name == "rx_ft8":
@@ -149,8 +175,9 @@ esac
         for name in ("mcp.json", "tunnel.args", "tunnel.key", "tunnel.status", "channels.json"):
             if os.path.exists(f"{self.root}/{name}"):
                 os.remove(f"{self.root}/{name}")
-        self.gui.state, self.gui.cmds, self.gui.wait = dict(RX), [], 0
+        self.gui.state, self.gui.cmds, self.gui.wait = json.loads(json.dumps(RX)), [], 0
         m.last_seen.clear()
+        m.told_at = -m.TOLD_S
 
     def tearDown(self):
         self.assertLessEqual({c["cmd"] for c in self.gui.cmds}, ALLOWED)
@@ -205,7 +232,7 @@ class Access(Base):
         self.assertEqual(os.stat(settings.MCP_CONF).st_mode & 0o777, 0o600)
         state = self.web("GET", "/api/mcp")[2]
         self.assertNotIn("key", state)
-        self.assertEqual([c["name"] for c in state["clients"]], ["Claude"])
+        self.assertEqual([c["name"] for c in state["clients"]], ["MCP"])
         self.assertEqual(self.rpc(key, "tools/list")[0], 200)
         self.assertGreater(self.web("GET", "/api/mcp")[2]["clients"][0]["seen"], 0)
         self.assertFalse(os.path.exists(settings.REMOTE_SESSIONS))
@@ -224,7 +251,7 @@ class Access(Base):
         self.assertEqual(self.rpc(a, "tools/list")[0], 403)
         self.web("POST", "/api/mcp", {"enabled": True})
         clients = self.web("GET", "/api/mcp")[2]["clients"]
-        self.assertEqual([c["name"] for c in clients], ["Claude", "Claude 2"])
+        self.assertEqual([c["name"] for c in clients], ["MCP", "MCP 2"])
         self.assertEqual(self.web("DELETE", "/api/mcp/" + clients[0]["id"])[0], 200)
         self.assertEqual((self.rpc(a, "tools/list")[0], self.rpc(b, "tools/list")[0]), (401, 200))
         self.assertEqual(self.web("DELETE", "/api/mcp/" + clients[0]["id"])[0], 404)
@@ -257,7 +284,7 @@ class Access(Base):
 class Protocol(Base):
     def test_initialize(self):
         key = self.pair()
-        for asked, given in ((OLD, OLD), ("2025-06-18", "2025-06-18"), ("2025-03-26", "2025-03-26"),
+        for asked, given in ((OLD, OLD), ("2025-06-18", "2025-06-18"), ("2025-03-26", OLD),
                              ("2024-11-05", OLD), ("2099-01-01", OLD)):
             _, _, got = self.rpc(key, "initialize", {"protocolVersion": asked, "capabilities": {}, "clientInfo": {}})
             self.assertEqual(got["result"]["protocolVersion"], given)
@@ -312,7 +339,8 @@ class Protocol(Base):
             for prop in schema["properties"].values():
                 self.assertTrue(prop["description"])
         self.assertEqual({t["name"] for t in tools if not t["annotations"]["readOnlyHint"]},
-                         {"tune", "set_receiver", "save_channel", "set_display"})
+                         {"tune", "set_receiver", "save_channel", "set_display", "show_message", "listen", "stop_listening", "scan_bands",
+                          "analyze_signal", "check_beacons", "record"})
 
 
 class Tools(Base):
@@ -321,19 +349,45 @@ class Tools(Base):
         self.key = self.pair()
         self.gui.cmds.clear()
 
+    def sent(self, name):
+        return [{k: v for k, v in c.items() if k != "cmd"} for c in self.gui.cmds if c["cmd"] == name]
+
     def test_receiver(self):
         got = self.tool(self.key, "get_receiver")
         self.assertEqual((got["frequency_khz"], got["signal"], got["locator"], got["can_tune"]), (6195, "S8", "IO93", True))
 
+    def test_show_message(self):
+        self.assertEqual(self.tool(self.key, "show_message", {"text": " Looking for Spain "}), {"shown": "Looking for Spain"})
+        self.tool(self.key, "show_message", {"text": "Your net has begun", "popup": True})
+        self.assertEqual(self.sent("rx_say"), [{"text": "Looking for Spain", "popup": False, "who": "MCP"},
+                                               {"text": "Your net has begun", "popup": True, "who": "MCP"}])
+        self.assertIsInstance(self.tool(self.key, "show_message", {"text": "x" * 101}), str)
+
     def test_tune(self):
         got = self.tool(self.key, "tune", {"frequency_khz": 9410.5, "mode": "SAM"})
         self.assertEqual((got["frequency_khz"], got["mode"], got["over_noise_db"]), (9410.5, "SAM", 40))
-        self.assertEqual(self.gui.cmds[0], {"cmd": "rx_set", "hz": 9410500, "mode": "SAM"})
+        self.assertEqual(self.sent("rx_set"), [{"hz": 9410500, "mode": "SAM", "who": "MCP", "vfo": "B", "borrow": True}])
+        self.assertEqual((got["vfo"], got["vfos"]["A"]["frequency_khz"]), ("B", 6195))
+        self.assertEqual(self.tool(self.key, "tune", {"back": True})["vfo"], "A")
+        self.assertEqual(len(self.sent("rx_done")), 1)
         for args in ({}, {"frequency_khz": "9410"}, {"frequency_khz": True}, {"frequency_khz": 99}, {"frequency_khz": 60000000},
                      {"frequency_khz": 9410, "mode": "FT8"}, {"frequency_khz": 9410, "power": 5}):
             self.gui.cmds.clear()
             self.assertIsInstance(self.tool(self.key, "tune", args), str, args)
             self.assertEqual(self.gui.cmds, [], args)
+
+    def test_vfos(self):
+        got = self.tool(self.key, "tune", {"frequency_khz": 909, "mode": "AM", "vfo": "B"})      # for the user: it stays
+        self.assertNotIn("borrow", self.sent("rx_set")[0])
+        self.assertEqual((got["vfo"], got["frequency_khz"]), ("B", 909))
+        got = self.tool(self.key, "tune", {"frequency_khz": 7100, "vfo": "A", "stay": True})
+        self.assertEqual((got["vfo"], got["frequency_khz"], got["vfos"]["A"]["frequency_khz"]), ("B", 909, 7100))
+        self.assertEqual(self.tool(self.key, "tune", {"vfo": "A"})["frequency_khz"], 7100)
+        self.tool(self.key, "set_receiver", {"copy_vfo": True})
+        self.assertTrue(self.sent("rx_set")[-1]["vfo_copy"])
+        got = self.tool(self.key, "save_channel", {"name": "Five Live", "vfo": "B"})
+        self.assertEqual((got["frequency_khz"], got["mode"]), (909, "AM"))
+        self.assertIsInstance(self.tool(self.key, "tune", {"vfo": "C"}), str)
 
     def test_held(self):
         self.gui.state["held"] = "The radio is transmitting"
@@ -343,13 +397,14 @@ class Tools(Base):
     def test_set(self):
         self.tool(self.key, "set_receiver", {"volume": 25, "filter_low_hz": 50, "filter_high_hz": 2700, "span_khz": 192,
                                              "noise_reduction": False})
-        self.assertEqual(self.gui.cmds[1:], [{"cmd": "rx_set", "vol": 25, "filter": [50, 2700], "span": 192000, "nr": False}])
+        self.assertEqual(self.sent("rx_set"), [{"vol": 25, "filter": [50, 2700], "span": 192000, "nr": False,
+                                                "who": "MCP"}])
         for args in ({}, {"filter_low_hz": 50}, {"volume": 1.5}, {"agc": "fast"}, {"preamp": 1}):
             self.assertIsInstance(self.tool(self.key, "set_receiver", args), str, args)
 
     def test_louder(self):
         self.assertIn("at most", self.tool(self.key, "set_receiver", {"volume": 31, "agc": "SLOW"}))
-        self.assertEqual({c["cmd"] for c in self.gui.cmds}, {"rx_get"})
+        self.assertEqual(self.sent("rx_set"), [])
         self.assertEqual(self.tool(self.key, "set_receiver", {"volume": 30})["volume"], 30)
         self.assertEqual(self.tool(self.key, "set_receiver", {"volume": 0})["volume"], 0)
 
@@ -357,6 +412,13 @@ class Tools(Base):
         got = self.tool(self.key, "get_spectrum", {"seconds": 1})
         self.assertEqual([(s["frequency_khz"], s["over_noise_db"]) for s in got["signals"]], [(6195.0, 40), (6217.0, 20)])
         self.assertEqual((got["from_khz"], got["to_khz"], got["signals_found"]), (6147, 6243, 2))
+
+    def test_waterfall(self):
+        _, _, got = self.rpc(self.key, "tools/call", {"name": "get_spectrum", "arguments": {"seconds": 1, "picture": True}})
+        text, picture = got["result"]["content"]
+        self.assertEqual((picture["type"], picture["mimeType"]), ("image", "image/png"))
+        self.assertEqual(base64.b64decode(picture["data"])[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertNotIn("png", json.loads(text["text"]))
 
     def test_lists(self):
         got = self.tool(self.key, "list_broadcasts", {"list": "global", "search": "BBC"})
@@ -392,7 +454,7 @@ class Internet(Base):
         self.assertEqual(self.rpc(key, "tools/list", headers={"Origin": "https://claude.ai"}, **how)[0], 200)
         for origin in ("https://evil.example", "null", "https://claude.ai.evil.example"):
             self.assertEqual(self.rpc(key, "tools/list", headers={"Origin": origin}, **how)[0], 403)
-        for path in ("/", "/claude", "/api/mcp", "/api/mcp/code", "/files/", "/panel", "/static/css/base.css", "/mcp/",
+        for path in ("/", "/mcp-server", "/api/mcp", "/api/mcp/code", "/files/", "/panel", "/static/css/base.css", "/mcp/",
                      "/.well-known/oauth-protected-resource"):
             for method in ("GET", "POST"):
                 self.assertEqual(request(m.entrance, method, path)[0], 404, path)
@@ -403,6 +465,7 @@ class Internet(Base):
             self.assertTrue(m.busy.acquire(blocking=False))
         try:
             self.assertEqual(self.rpc(key, "tools/list", app=m.entrance)[0], 503)
+            self.assertEqual(self.rpc("x" * 43, "tools/list", app=m.entrance)[0], 401)     # and learns nothing of it
         finally:
             for _ in range(m.BUSY_MAX):
                 m.busy.release()
@@ -414,6 +477,23 @@ class Internet(Base):
                 self.assertEqual(self.web("GET", path, headers={name: "x"}, peer="127.0.0.1")[0], 403, path)
         self.assertEqual(self.web("GET", "/api/mcp", headers=self.CF)[0], 200)     # a tunnel elsewhere on the network
         self.assertEqual(self.web("GET", "/api/mcp", peer="127.0.0.1")[0], 200)
+
+
+    def test_chunked(self):
+        key = self.pair()
+        msg = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode()
+        head = {"Authorization": "Bearer " + key, "Transfer-Encoding": "chunked"}
+        self.assertEqual(request(m.entrance, "POST", "/mcp", head, raw=b"%x\r\n%s\r\n0\r\n\r\n" % (len(msg), msg))[0], 200)
+        big = b"%x\r\n%s\r\n" % (32768, b" " * 32768) * (m.BODY_MAX // 32768 + 2) + b"0\r\n\r\n"
+        self.assertEqual(request(m.entrance, "POST", "/mcp", head, raw=big)[0], 413)
+
+    def test_icon(self):
+        key = self.pair()
+        for _ in range(3):
+            self.rpc(key, "ping")
+        self.assertEqual([c["on"] for c in self.gui.cmds if c["cmd"] == "rx_client"], [True])
+        self.web("POST", "/api/mcp", {"enabled": False})
+        self.assertEqual([c["on"] for c in self.gui.cmds if c["cmd"] == "rx_client"], [True, False])
 
 
 class Tunnel(Base):

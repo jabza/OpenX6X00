@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# OpenX6X00 - Cloudflare Tunnel: the radio's MCP server (Remote > Claude) at a name of its owner's own domain, so
-# Claude reaches it from anywhere, with no port opened on the router. Cloudflare's own build for 32-bit ARM, the
+# OpenX6X00 - Cloudflare Tunnel: the radio's MCP server (Remote > MCP) at a name of its owner's own domain, so
+# its clients reach it from anywhere, with no port opened on the router. Cloudflare's own build for 32-bit ARM, the
 # version pinned below with its SHA-256, is downloaded once (18 MB) when the tunnel is turned on.
 #
 #   x6100-tunnel               at boot (S97tunnel): start it when it is on
@@ -111,8 +111,20 @@ def set_enabled(on):
     os.replace(tmp, CONF)
 
 
+def mine():
+    """This file as it is now: an update puts another in its place, whose supervisor then takes over"""
+    try:
+        st = os.stat(__file__)
+        return st.st_ino, st.st_mtime_ns
+    except OSError:
+        return None
+
+
+_mine = mine()
+
+
 def stopping():
-    return bool(_stop) or not enabled()
+    return bool(_stop) or not enabled() or mine() != _mine
 
 
 def say(state, text, **more):
@@ -688,7 +700,7 @@ def run():
             say("off", "Off")
     finally:
         lock.close()
-    if not _stop and enabled():                 # turned on again while this one was on its way out
+    if not _stop and enabled() and mine():      # turned on again while this one was on its way out, or updated
         launch()
     return 0
 

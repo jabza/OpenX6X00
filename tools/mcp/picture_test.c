@@ -1,7 +1,7 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  OpenX6X00 - Host test of src/mcp_picture.c: a received picture as a small JPEG for Claude. PNGs made here are read
+ *  OpenX6X00 - Host test of src/mcp_picture.c: a received picture as a small JPEG for a model. PNGs made here are read
  *  back as the JPEG: its size, the colour of each quarter, the parts, one that will not get small, files that are none.
  *  picture_test <a folder to write its pictures in>
  */
@@ -142,6 +142,6 @@ int main(int argc, char **argv) {
     if (failed)
         printf("FAIL: %d\n", failed);
     else
-        printf("OK: pictures made small for Claude\n");
+        printf("OK: pictures made small for a model\n");
     return failed != 0;
 }
