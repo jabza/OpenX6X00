@@ -12947,12 +12947,12 @@ frequency, or while a browser or a TCI client has control.
 - The key opens the receiver alone. The Panel and the Screen page, which can
   transmit, do not take it, and theirs does not open this.
 - On the internet the radio answers at one address, `/mcp`, and only to a key
-  from this page. Opened in a browser it shows an error. The web configurator,
-  the Panel, TCI and SSH are not behind it.
-- A tunnel led anywhere else on the radio, to its web pages for example, is
-  turned off, and the page says which name led where. The web pages, the
-  browser remote and TCI also refuse what comes through a Cloudflare tunnel on
-  the radio.
+  from this page. Opened in a browser it shows an error.
+- Cloudflare's program runs shut in on the radio. Claude's entrance is all it
+  can reach, whatever your Cloudflare account says: not the web configurator,
+  the Panel, TCI or SSH, and no other computer at home. A name that leads
+  anywhere else does not work: the tunnel is turned off, and the page says which
+  name led where.
 - Cloudflare can read what passes between Claude and the radio. At home the
   key goes over plain http, as the web pages do.
 - The radio keeps a hash of each key, not the key. Someone who has one can
