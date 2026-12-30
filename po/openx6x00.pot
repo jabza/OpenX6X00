@@ -780,7 +780,7 @@ msgid "Broadcasts"
 msgstr ""
 
 #: src/apps_menu.c
-msgid "Local, worldwide"
+msgid "Local, global, special"
 msgstr ""
 
 #: src/audio.c
@@ -3618,6 +3618,88 @@ msgstr ""
 #: src/dialog_broadcasts.c
 #, c-format
 msgid "%i times"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid ""
+"List:\n"
+"Special"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "Special"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "Filter"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid ""
+"View:\n"
+"Scheduled"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid ""
+"View:\n"
+"Grouped"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%s DRM: noise here"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "DRM: noise here - "
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid " - press: its frequencies"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid " - press: all its times"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "by day only"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "by night only"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "off the air now"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid "on now"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid ""
+"Saved channel %s\n"
+"%s%s"
+msgstr ""
+
+#: src/dialog_broadcasts.c
+msgid ""
+"The file of the special stations is missing or broken.\n"
+"The next update of the firmware brings it again.\n"
+"\n"
+"Global has the stations of the world."
+msgstr ""
+
+#: src/dialog_broadcasts.c src/special_stations.c
+msgid "all day"
+msgstr ""
+
+#: src/dialog_broadcasts.c src/special_stations.c
+msgid "no fixed times"
 msgstr ""
 
 #: src/dialog_cb.c src/wefax_window.c
@@ -15481,6 +15563,104 @@ msgstr ""
 #: src/smeter.c
 #, c-format
 msgid "Audio %d dB"
+msgstr ""
+
+#: src/special_stations.c
+msgid "On now"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Next "
+msgstr ""
+
+#: src/special_stations.c
+msgid "All day"
+msgstr ""
+
+#: src/special_stations.c
+msgid "No fixed times"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Number stations"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Military"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Markers and beacons"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Jammers"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Time signals"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Other"
+msgstr ""
+
+#: src/special_stations.c
+#, c-format
+msgid "until %02i:%02i"
+msgstr ""
+
+#: src/special_stations.c
+#, c-format
+msgid "%02i:%02i in %i min"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Jan"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Feb"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Mar"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Apr"
+msgstr ""
+
+#: src/special_stations.c
+msgid "May"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Jun"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Jul"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Aug"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Sep"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Oct"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Nov"
+msgstr ""
+
+#: src/special_stations.c
+msgid "Dec"
 msgstr ""
 
 #: src/speech_engine.c
