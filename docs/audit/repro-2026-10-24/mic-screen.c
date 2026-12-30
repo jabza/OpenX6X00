@@ -40,7 +40,7 @@ static lv_obj_t    *obj;
 static lv_timer_t   timer;
 static struct {
     bool run;
-} apps[8];
+} apps[10];
 static struct {
     uint8_t press_f1, press_f2, press_f3, long_f1, long_f2, long_f3;
 } params = {1, 2, 3, 11, 12, 13};
@@ -53,6 +53,8 @@ static struct {
 #define dialog_olivia   (&apps[5])
 #define dialog_jtty     (&apps[6])
 #define dialog_freedv   (&apps[7])
+#define dialog_hell     (&apps[8])
+#define dialog_ale      (&apps[9])
 #define dialog_channels NULL
 
 void *lv_event_get_param(lv_event_t *e) { return &ev; }
@@ -110,7 +112,7 @@ static void say_band(void) {}
 static void say_vfo(void) {}
 static void voice_mode_now(char *out, size_t size) { *out = 0; }
 void voice_freq_text(uint64_t freq, char *out, size_t size) { *out = 0; }
-static void knob_turn(int16_t diff, uint16_t dt) { note("tune %+d", diff); }
+static void knob_turn(int16_t diff, uint16_t dt, bool main_dial) { note("tune %+d", diff); }
 static bool toggle_atu(void) { note("ATU"); return true; }
 static void radio_start_atu(void) { note("ATU tune"); }
 static bool dialog_channels_recall_relative(int d) { note("channel %+d", d); return false; }

@@ -9,6 +9,7 @@
  *      F1..F5                  F1..F5          F6 GEN   F7 APP   F8 KEY   F9 MSG
  *      F10 DFN   F11 DFL       F12 LOCK
  *      Left/Right, wheel       main knob       Up/Down, Ctrl+wheel     MFK
+ *      Alt+Up/Down, Alt+wheel  the X6200's second MFK ring (an X6200 build; the MFK in an X6100's)
  *      Shift+Up/Down, Shift+wheel  VOL         Enter MFK press         Shift+Enter VOL press
  *      PageUp/PageDown         band            Ctrl+1/2/3  AM / CW / SSB
  *      Ctrl+B A/B   Ctrl+R PRE   Ctrl+T ATU   Ctrl+V V/M   Ctrl+G AGC   Ctrl+F FST   Ctrl+P PTT
@@ -39,10 +40,19 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-enum { DEV_KEYPAD, DEV_MAIN, DEV_VOL, DEV_MFK, DEV_POWER, DEV_COUNT };
+/* DEV_INNER: the X6200's second MFK ring, a device of its own there. The X6100's build has none, and the keys
+ * for it turn the MFK */
+#ifdef BOARD_DEV_MFK_INNER
+enum { DEV_KEYPAD, DEV_MAIN, DEV_VOL, DEV_MFK, DEV_POWER, DEV_INNER, DEV_COUNT };
+#else
+enum { DEV_KEYPAD, DEV_MAIN, DEV_VOL, DEV_MFK, DEV_POWER, DEV_COUNT, DEV_INNER = DEV_MFK };
+#endif
 
 static const char *dev_path[DEV_COUNT] = {
     BOARD_DEV_KEYPAD, BOARD_DEV_MAIN, BOARD_DEV_VOL, BOARD_DEV_MFK, BOARD_DEV_POWER,
+#ifdef BOARD_DEV_MFK_INNER
+    BOARD_DEV_MFK_INNER,
+#endif
 };
 static int dev_fd[DEV_COUNT];
 
@@ -118,7 +128,7 @@ static void emit(int dev, uint16_t type, uint16_t code, int32_t value) {
 /* A knob turned n detents clockwise (negative: anticlockwise), as the hardware counts: the
  * main knob right turns positive, VOL and MFK left turns positive (knob_device.c, mfk_device.c) */
 static void knob(int dev, int n) {
-    uint16_t axis = dev == DEV_MAIN ? REL_X : dev == DEV_VOL ? REL_Y : REL_Z;
+    uint16_t axis = dev == DEV_MAIN ? REL_X : dev == DEV_VOL ? REL_Y : dev == DEV_MFK ? REL_Z : REL_RX;
     int      dir  = dev == DEV_MAIN ? 1 : -1;
 
     for (int i = 0; i < abs(n); i++) {
@@ -141,7 +151,7 @@ static int filter(void *unused, SDL_Event *e) {
         if (e->wheel.direction == SDL_MOUSEWHEEL_FLIPPED) {
             n = -n;
         }
-        knob(m & KMOD_SHIFT ? DEV_VOL : m & KMOD_CTRL ? DEV_MFK : DEV_MAIN, n);
+        knob(m & KMOD_SHIFT ? DEV_VOL : m & KMOD_ALT ? DEV_INNER : m & KMOD_CTRL ? DEV_MFK : DEV_MAIN, n);
         return 0;
     }
     /* CapsLock held: a key pressed is its chord, once (not its repeats), and no key types meanwhile (the text of a
@@ -161,6 +171,7 @@ static int filter(void *unused, SDL_Event *e) {
     uint16_t     mod   = e->key.keysym.mod;
     bool         ctrl  = mod & KMOD_CTRL;
     bool         shift = mod & KMOD_SHIFT;
+    bool         alt   = mod & KMOD_ALT;
 
     if (sym == SDLK_CAPSLOCK) {
         if (down != caps_held) {
@@ -189,8 +200,8 @@ static int filter(void *unused, SDL_Event *e) {
     switch (sym) {
         case SDLK_LEFT:  if (down) knob(DEV_MAIN, -1); return 0;
         case SDLK_RIGHT: if (down) knob(DEV_MAIN, 1); return 0;
-        case SDLK_UP:    if (down) knob(shift ? DEV_VOL : DEV_MFK, 1); return 0;
-        case SDLK_DOWN:  if (down) knob(shift ? DEV_VOL : DEV_MFK, -1); return 0;
+        case SDLK_UP:    if (down) knob(shift ? DEV_VOL : alt ? DEV_INNER : DEV_MFK, 1); return 0;
+        case SDLK_DOWN:  if (down) knob(shift ? DEV_VOL : alt ? DEV_INNER : DEV_MFK, -1); return 0;
         case SDLK_RETURN:
         case SDLK_KP_ENTER:
             if (ctrl) {

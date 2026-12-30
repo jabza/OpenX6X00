@@ -19,7 +19,9 @@
  *  the base's supply readings (#223): a full pack on a supply with the base at 2 % (the voltage's in the top bar, the
  *  base's to the battery model, no time to full), a base that counts right there, the % held over a TX on a supply as
  *  on battery, and not carried over an unplug; and the S-meter told the supply for its attenuator figure as the TX
- *  power top follows it (#125). Then in order: WR12 on HOST off
+ *  power top follows it (#125). RX only (Settings > TX Cal): no way to transmit keys anything, on any band and with
+ *  any other TX setting, and what the base keys by itself is held; turned on in the middle of each kind of TX, it stops
+ *  it. Then in order: WR12 on HOST off
  *  at the start, on below 54 MHz, the WR12 found; the knob to 98 MHz (held and shut before the base goes to the IF, I
  *  and Q swapped with it, PTT and the modem refused), a band key to 98.1 MHz, the knob back to 7 MHz (the base on the
  *  dial, IQ back, TX held and shut until the WR12's OK to AT+BYPASS=1, PWR, VOX and Train back as they were after it
@@ -493,6 +495,164 @@ static void kr_ranges(void) {
     none_yet("South Korea's TX ranges");
 }
 
+static void packet(bool tx);
+
+/* RX only: every way the GUI has to key the radio tried, none may reach the base. How many went through */
+static int tx_tries(void) {
+    int n = 0;
+
+    n += radio_set_ptt(true) || base.ptt;
+    radio_set_ptt(false);
+    radio_set_modem(true);
+    n += base.modem || radio_get_modem();
+    radio_set_modem(false);
+    n += radio_set_morse_key(true) || base.key;
+    radio_set_morse_key(false);
+    radio_start_atu();
+    n += radio_get_state() != RADIO_RX;
+    n += radio_start_swrscan(cparam_i_get(cfg_fg_freq)) || base.swrscan || base.modem;
+    return n + hw_tx_keyed_by_gui();
+}
+
+/* The tries once more, with the base looked at: held at 0 W, VOX off and Train on, its own band table shut */
+static void nothing_goes(const char *what, int32_t f) {
+    int n;
+
+    knob(f);
+    gui_run();
+    settle();
+    n = tx_tries();
+    gui_run();
+    check(n == 0, "RX only, %s, %d Hz: %d ways of transmitting went through", what, (int)f, n);
+    check(shut(), "RX only, %s, %d Hz: held and shut (%.1f W, VOX %d, Train %d, open TX %d)", what, (int)f, base.pwr,
+          base.vox, base.train, base.open_tx);
+}
+
+static void rx_only(void) {
+    static const int32_t dials[] = {136000, 475000, 1840000, 3573000, 5357000, 7074000, 7350000, 10136000, 14074000,
+                                    18100000, 21074000, 24915000, 27185000, 28074000, 40680000, 50313000, 98000000,
+                                    145000000};
+    static const char *const ways[] = {"PTT", "the modem", "the CW key", "the SWR scan", "the tuner"};
+
+    fake_cfg_init();
+    set_i(cfg_rx_only, 1);
+    start();
+    check(held(), "RX only at the start: held");
+    settle();
+    check(shut(), "RX only at the start, settled: held and shut (open TX %d)", base.open_tx);
+    clock_add(6000);
+    said_clear();
+    check(!radio_set_ptt(true) && said("No TX on 7.074 MHz") && said("RX only: Settings > TX Cal"),
+          "RX only: PTT refused, said");
+
+    /* Any band, any of the other TX settings; 2 m on a transverter too */
+    set_i(cfg_transverter_0_from, 144000000);
+    set_i(cfg_transverter_0_to, 146000000);
+    for (int k = 0; k < 6; k++) {
+        static const char *const what[] = {"as the radio comes", "TX outside ham bands on", "South Korea's ranges",
+                                           "an own list of everything", "split", "a transverter"};
+
+        set_i(cfg_tx_outside_bands, k == 1 || k == 3);
+        tx_ranges_own_set("0.1-55\n");
+        set_i(cfg_tx_ranges, k == 2 ? TX_RANGES_KR : k == 3 ? TX_RANGES_OWN : TX_RANGES_BANDS);
+        set_i(cfg_band_split, k == 4);
+        set_i(cfg_transverter_0_shift, k == 5 ? 116000000 : 0);
+        for (size_t i = 0; i < sizeof(dials) / sizeof(dials[0]); i++) {
+            nothing_goes(what[k], dials[i]);
+        }
+    }
+    set_i(cfg_band_split, 0);
+    set_i(cfg_transverter_0_shift, 0);
+    knob(7074000);
+    gui_run();
+
+    /* What would raise the power or open the base's own ways while it holds */
+    set_f(cfg_pwr, 8.0f);
+    set_i(cfg_vox_on, 0);
+    set_i(cfg_vox_on, 1);
+    set_i(cfg_key_train, 1);
+    set_i(cfg_key_train, 0);
+    gui_run();
+    settle();
+    check(shut(), "RX only, PWR, VOX and Train set: held and shut (%.1f W, VOX %d, Train %d)", base.pwr, base.vox,
+          base.train);
+    base_block();
+    check(shut(), "RX only, the base's whole block sent again: held and shut (%.1f W)", base.pwr);
+    set_f(cfg_pwr, 5.0f);
+
+    /* The CW Trainer's key puts the X6200's base into TX, at 0 W: not with RX only */
+    set_i(cfg_key_train, 1);
+    set_i(cfg_band_vfoa_mode, radio_mode_cw);
+    fake_trainer(true);
+    gui_run();
+    settle();
+    check(!radio_set_morse_key(true) && !base.key && shut(), "RX only, the CW Trainer: its key refused, still shut");
+    radio_set_morse_key(false);
+    fake_trainer(false);
+    set_i(cfg_key_train, 0);
+    set_i(cfg_band_vfoa_mode, radio_mode_usb);
+    gui_run();
+    settle();
+
+    /* The hand mic's PTT, which the base keys by itself: at 0 W, and why on the screen */
+    for (int i = 0; i < 4; i++) {
+        bool told = i != 2;     /* the third press right after the second: not said again so soon */
+
+        clock_add(told ? 6000 : 0);
+        said_clear();
+        packet(true);
+        gui_run();
+        check(base.pwr == 0.0f && radio_get_state() == RADIO_TX, "RX only, the hand mic's PTT %d: at 0 W (%.1f W)", i,
+              base.pwr);
+        check((said("0 W on 7.074 MHz") && said("RX only: Settings > TX Cal")) == told,
+              "RX only, the hand mic's PTT %d: %s", i, told ? "said why" : "not again within 5 s");
+        packet(false);
+    }
+
+    /* Off: everything as it was, and it transmits */
+    set_i(cfg_rx_only, 0);
+    gui_run();
+    clock_add(3000);
+    settle();
+    check(as_set(), "RX only off: TX as set (%.1f W, VOX %d, Train %d, open TX %d)", base.pwr, base.vox, base.train,
+          base.open_tx);
+
+    /* On in the middle of each kind of TX: at 0 W at once, unkeyed after the round */
+    for (int w = 0; w < 5; w++) {
+        bool on = false;
+
+        switch (w) {
+            case 0: on = radio_set_ptt(true) && base.ptt; break;
+            case 1: radio_set_modem(true); on = base.modem; break;
+            case 2: on = radio_set_morse_key(true) && base.key; break;
+            case 3: swrscan_stop_runs = true; on = radio_start_swrscan(7100000) && base.modem; break;
+            case 4: radio_start_atu(); on = radio_get_state() == RADIO_ATU_START; break;
+        }
+        check(on, "RX only off: %s goes", ways[w]);
+        clock_add(6000);
+        said_clear();
+        set_i(cfg_rx_only, 1);
+        check(base.pwr == 0.0f, "RX only on during %s: 0 W at once (%.1f W)", ways[w], base.pwr);
+        gui_run();
+        for (int i = 0; i < 5; i++) {
+            packet(false);
+        }
+        gui_run();
+        check(!hw_tx_keyed_by_gui() && !base.key && !radio_get_modem() && !radio_get_ptt() &&
+              radio_get_state() == RADIO_RX, "RX only on during %s: stopped (PTT %d, modem %d, key %d, state %d)",
+              ways[w], base.ptt, base.modem, (int)base.key, (int)radio_get_state());
+        check(tx_tries() == 0, "RX only on during %s: nothing goes after it", ways[w]);
+        set_i(cfg_rx_only, 0);
+        set_i(cfg_band_vfoa_mode, radio_mode_usb);
+        radio_set_tx_freq(0);
+        gui_run();
+        clock_add(3000);
+        settle();
+        check(as_set(), "RX only off after %s: TX as set (%.1f W, open TX %d)", ways[w], base.pwr, base.open_tx);
+    }
+    none_yet("RX only");
+}
+
 /* ---- The battery % (#223): radio.c's side, the base's supply readings through the real bat_watch.c to the top bar and
  * the battery model. The battery log takes a row a minute by the wall clock, so each child sees its first one only:
  * the first reading that counts */
@@ -776,6 +936,7 @@ int main(void) {
     apart("a shut and an open that fail", open_tx_fails);
     apart("the CW Trainer outside the bands", trainer);
     apart("#247 South Korea's TX ranges and the own list", kr_ranges);
+    apart("RX only", rx_only);
     apart("#223 a full pack on the supply", bat_full_on_supply);
     apart("a base that counts right on the supply", bat_counts_on_supply);
     apart("a TX on a supply that does not hold the battery up", bat_tx_on_supply);

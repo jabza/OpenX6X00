@@ -617,7 +617,7 @@ class Xara(Root):
     def test_status_without_a_supervisor(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.wl.cmd_status()
-        self.assertIn("mercury=off\nxara=off\npassword=none\n", out.getvalue())
+        self.assertIn("mercury=off\nxara=off\nverityrf=off\ndata2g=off\npassword=none\n", out.getvalue())
 
     def test_logs_have_xaras(self):
         with open(self.wl.XARA_LOG, "w") as f:
@@ -729,7 +729,7 @@ class Password(Root):
         self.assertEqual(self.pat_config()["mycall"], "ON6URE")
         self.assertEqual(self.wl.password_where(), "none")
         self.assertEqual(self.status(), {"state": "off", "text": "Off", "pat": "off", "ardop": "off",
-                                         "mercury": "off", "xara": "off", "password": "none"})
+                                         "mercury": "off", "xara": "off", "verityrf": "off", "data2g": "off", "password": "none"})
         self.assertEqual(self.wl.cmd_clear_password(), 0)     # again, with nothing to clear
         os.remove(self.wl.STATUS)
         self.assertEqual(self.wl.cmd_clear_password(), 0)     # no status file: none made
@@ -1121,7 +1121,7 @@ class MercuryOutcomes(Logs):
         k = self.poll(pat="2026/10/29 20:11:00 vara initialization failed: couldn't connect to VARA command port: "
                           "dial tcp 127.0.0.1:8300: connect: connection refused")
         self.assertEqual(k["last_text"], "Pat called through VARA HF, but the radio runs ARDOP")
-        self.assertEqual(k["last_next"], "Choose ARDOP in Pat's Connect dialog, or Mercury or XARA as the modem on "
+        self.assertEqual(k["last_next"], "Choose ARDOP in Pat's Connect dialog, or Mercury or XARA or VerityRF as the modem on "
                                          "the Winlink page")
 
     def test_not_ready(self):
@@ -1238,6 +1238,13 @@ class XaraOutcomes(Logs):
         self.assertEqual(self.poll(xara=behind, kind="xara")["modem"], "ready")
         self.assertEqual(self.poll(xara=behind.replace("120", "240"), kind="xara")["modem"], "ready")
         self.assertEqual(len(self.notes()), 0, "not the processor short")
+        # where the loop's time went, and capture dropped unread (tools/xara 0009): log lines, for the logs download
+        spent = ("xara: audio: in the 2100 ms that took, the audio loop had 180 ms of processor time and waited "
+                 "12 ms for capture; the other 1908 ms it did not run")
+        self.assertEqual(self.poll(xara=spent, kind="xara")["modem"], "ready")
+        dropped = "xara: audio: 1900 ms of capture waited 2 s to be read and was dropped unread"
+        self.assertEqual(self.poll(xara=dropped, kind="xara")["modem"], "ready")
+        self.assertEqual(len(self.notes()), 0)
         behind = behind.replace("120", "480")
         self.assertEqual(self.poll(xara=behind, kind="xara")["modem"], "behind")
         self.assertEqual(len(self.notes()), 1)
@@ -1575,7 +1582,7 @@ class Tails(Root):
 
 def status_of(kind, state="running", modem="ready", pat="running", text="Running as N0AAA"):
     """A status file as the supervisor's report() writes it with that modem chosen"""
-    st = {"state": state, "text": text, "pat": pat, **{m: "off" for m in ("ardop", "mercury", "xara")},
+    st = {"state": state, "text": text, "pat": pat, **{m: "off" for m in ("ardop", "mercury", "xara", "verityrf", "data2g")},
           kind: "running" if state == "running" else "stopped", "modem": modem}
     return "".join(f"{k}={v}\n" for k, v in st.items())
 
@@ -1897,6 +1904,23 @@ class ModemChoice(Switch):
         with contextlib.redirect_stdout(out):
             rc = self.wl.cmd_modem(list(args))
         return rc, json.loads(out.getvalue())
+
+    def test_data2g_is_never_saved_or_selected_by_transport(self):
+        os.symlink(self.wl.XARA, self.wl.DATA2G)
+        self.conf(enabled=1, mycall="N0AAA", modem="mercury", varahf_modem="mercury", mercury_bandwidth=500)
+        before = read(self.wl.CONF)
+        with open(self.wl.MAIL_MODEM, "w") as page:
+            fcntl.flock(page, fcntl.LOCK_EX)
+            self.assertEqual(self.run_cmd("data2g")[1]["modem"], "data2g")
+            self.assertEqual(self.wl.switch_modem("varahf"), (True, "2300"))
+            self.assertFalse(self.pat_config()["varahf"]["ptt_ctrl"])
+            self.assertEqual(read(self.wl.CONF), before)
+        # A GUI crash leaves the file but releases the page lock.
+        self.assertEqual(self.wl.wanted()["modem"], "mercury")
+        self.assertEqual(self.run_cmd("data2g")[0], 1)
+        self.conf(enabled=1, modem="data2g", varahf_modem="data2g")
+        self.assertEqual(self.wl.wanted()["modem"], "ardop")
+        self.assertEqual(self.wl.wanted()["varahf_modem"], "xara")
 
     def test_says_the_choice_and_the_modems_here(self):
         self.conf(enabled=1, mycall="N0AAA", modem="mercury")
@@ -2237,6 +2261,50 @@ class MailBusy(Root):
         st = self.mail.cmd_status()
         self.assertEqual((st["listening"], st["remote"]), ([], ""))
 
+    def test_switch_between_temporary_modems(self):
+        wl = self.wl
+        os.makedirs(os.path.dirname(wl.VERITYRF), exist_ok=True)
+        for program in (wl.VERITYRF, wl.DATA2G):
+            os.symlink("/bin/false", program)
+        self.conf(modem="mercury", varahf_modem="mercury", mercury_bandwidth=500)
+        before = read(wl.CONF)
+        with open(wl.MAIL_MODEM, "w") as page:
+            fcntl.flock(page, fcntl.LOCK_EX)
+            for kind in ("verityrf", "data2g", "verityrf"):
+                self.assertTrue(wl.choose_modem(kind))
+                self.assertEqual(self.mail.cmd_status()["modem_choice"], kind)
+                self.assertEqual(wl.wanted()["modem"], kind)
+                self.assertEqual(wl.vara_bandwidth(wl.wanted(), kind), 2300)
+                self.assertEqual(read(wl.CONF), before)
+            os.utime(wl.VERITYRF_PAGE, (0, 0))
+            self.assertEqual(self.mail.modem(), "mercury")
+            self.assertEqual(wl.wanted()["modem"], "mercury")
+            wl.choose_modem("verityrf")
+            wl.choose_modem("data2g")
+        self.assertEqual(self.mail.modem(), "mercury")
+        self.assertEqual(wl.wanted()["modem"], "mercury")
+        self.assertEqual(read(wl.CONF), before)
+
+    def test_verityrf_only_during_mail_visit(self):
+        wl = self.wl
+        os.makedirs(os.path.dirname(wl.VERITYRF), exist_ok=True)
+        os.symlink("/bin/false", wl.VERITYRF)
+        self.assertEqual(self.mail.cmd_status()["modem_choice"], "ardop")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(wl.cmd_modem(["verityrf", "mail-123-1"]), 0)
+        self.assertEqual(wl.read_kv(wl.VERITYRF_PAGE), {"owner": "mail-123-1"})
+        st = self.mail.cmd_status()
+        self.assertEqual((st["modem_choice"], st["modem_name"], st["transport"]),
+                         ("verityrf", "VerityRF", "varahf"))
+        self.assertIn({"id": "verityrf", "name": "VerityRF"}, st["modems"])
+        self.assertFalse(os.path.exists(wl.CONF))
+        os.utime(wl.VERITYRF_PAGE, (0, 0))
+        self.assertEqual(self.mail.cmd_status()["modem_choice"], "ardop")
+        self.assertEqual(wl.wanted()["modem"], "ardop")
+        self.conf(modem="verityrf", varahf_modem="verityrf")
+        self.assertEqual(wl.wanted()["modem"], "ardop")
+        self.assertEqual(wl.wanted()["varahf_modem"], "xara")
+
     def test_after_call_in_the_status(self):
         """The app's After call (#336) reads it here: back for no setting and for any other word"""
         for line, want in (("", "back"), ("after_call=stay\n", "stay"), ("after_call=back\n", "back"),
@@ -2504,6 +2572,31 @@ class SupervisorRuns(Root):
         return read(os.path.join(self.wl.RUN, "pat-starts")).split()
 
 
+class TemporaryModem(SupervisorRuns):
+    def test_leave_during_session(self):
+        wl = self.wl
+        with open(wl.VERITYRF, "w") as f:
+            f.write(FAKE_MODEM.format(py=sys.executable, port=8300, said="VerityRF"))
+        os.chmod(wl.VERITYRF, 0o755)
+        self.until("ARDOP ready", lambda: wl.modem_ready(wl.read_kv(wl.STATUS), "ardop"))
+        self.assertEqual(wl.read_kv(wl.STATUS)["verityrf"], "off")
+        self.assertTrue(wl.choose_modem("verityrf"))
+        self.until("VerityRF running", lambda: wl.read_kv(wl.STATUS).get("verityrf") == "running")
+        self.assertEqual(wl.wanted()["modem"], "verityrf")
+        self.assertEqual(wl.switch_modem("varahf"), (True, "2300"))
+        self.assertEqual(wl.read_conf()["modem"], "ardop")
+        self.assertNotIn("varahf_modem", wl.read_conf())
+        with open(wl.SESSION_LOCK, "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            os.utime(wl.VERITYRF_PAGE, (0, 0))
+            wl.poke()
+            time.sleep(wl.POLL + 0.5)
+            self.assertEqual(wl.read_kv(wl.STATUS)["verityrf"], "running")
+        self.until("ARDOP restored", lambda: wl.modem_ready(wl.read_kv(wl.STATUS), "ardop"))
+        self.assertEqual(wl.wanted()["modem"], "ardop")
+        self.assertEqual(wl.varahf_modem(wl.read_conf()), "xara")
+
+
 class SwitchWithTheSupervisor(SupervisorRuns):
     """Pat's switch as Pat runs it: the modem swapped, Pat not restarted for it, the page's own change restarting Pat
     as before"""
@@ -2715,6 +2808,22 @@ class ModemChoiceWithTheSupervisor(SessionPatRuns):
     Pat that holds the session lock as tools/pat 0013 does: no Pat restarted under a connection, whenever it began;
     one restart when there is none, with none begun in between; nothing held after, also when the command is stopped
     or Winlink turned off meanwhile; a stop of the supervisor not held up by a connection"""
+
+    def test_mail_exit_restores_ardop_after_the_session(self):
+        with open(self.wl.DATA2G, "w") as f:
+            f.write(FAKE_MODEM.format(py=sys.executable, port=8300, said="x6x00-data2g: connected to GUI"))
+        os.chmod(self.wl.DATA2G, 0o755)
+        with open(self.wl.MAIL_MODEM, "w") as page:
+            fcntl.flock(page, fcntl.LOCK_EX)
+            self.assertEqual(self.done(self.modem("data2g"))[0], 0)
+            self.until("only Data2G running", lambda: self.up("data2g"))
+            self.assertEqual(self.begin("connected"), "began")
+            os.unlink(self.wl.MAIL_MODEM)
+        time.sleep(self.wl.POLL + 0.5)
+        self.assertTrue(self.up("data2g"))
+        self.doing("idle")
+        self.until("ARDOP back", self.up)
+        self.assertEqual(read(self.wl.CONF), self.before)
 
     def test_not_while_pat_dials(self):
         self.assertEqual(self.begin("dialing"), "began")

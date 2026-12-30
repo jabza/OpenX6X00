@@ -9,6 +9,7 @@
 #include "info_bar.h"
 
 #include "cfg/cfg_api.h"
+#include "cfg/scope_zoom.h"
 #include "gui_styles.h"
 #include "radio.h"
 #include "theme.h"
@@ -142,6 +143,7 @@ lv_obj_t *info_init(lv_obj_t *parent) {
     subject_subscribe_delayed((Subject *)cfg_band_tx_shift, vfo_update, NULL);
     subject_subscribe_delayed((Subject *)cfg_fg_freq, vfo_update, NULL);    /* where it transmits, for the colour */
     subject_subscribe_delayed((Subject *)cfg_bg_freq, vfo_update, NULL);
+    subject_subscribe_delayed((Subject *)cfg_rx_only, vfo_update, NULL);
     subject_subscribe_delayed((Subject *)cfg_tx_outside_bands, vfo_update, NULL);
     subject_subscribe_delayed((Subject *)cfg_tx_ranges, vfo_update, NULL);          /* the TX ranges (#247) */
     subject_subscribe_delayed((Subject *)cfg_tx_ranges_read, vfo_update, NULL);
@@ -196,7 +198,7 @@ static void deck_update(Subject *subj, void *user_data) {
     static const char *const agc[] = {"AGC OFF", "AGC-S", "AGC-F", "AGC-A"};   /* radio_agc_t order */
     radio_agc_t a = cparam_i_get(cfg_cur_agc);
     int32_t     bw = cparam_i_get(cfg_cur_filter_bw), step = param_i_get(cfg_mode_freq_step);
-    int32_t     half = 50000 / (params.waterfall_zoom.x ? LV_MAX(1, param_i_get(cfg_mode_zoom)) : 1);
+    int32_t     half = zoom_span_hz(waterfall_zoom(param_i_get(cfg_mode_zoom), params.waterfall_zoom.x)) / 2;
 
     if (!theme_shape.deck) return;
     char        b[16], st[16];
@@ -724,6 +726,8 @@ static void atu_update(Subject *subj, void *user_data) {
         pill_set(o, false);
     else if (cfg_transverter_shift_for(cparam_i_get(cfg_fg_freq)))
         pill_paint(o, TC(text_soft), TC(focus), LV_OPA_20);
+    else if (theme_shape.matrix && !cfg_atu_is_loaded())
+        pill_paint(o, TC(err), TC(err_bg), LV_OPA_COVER);       /* red on its bright green could not be read */
     else
         pill_paint(o, cfg_atu_is_loaded() ? TC(focus_text) : TC(err_strong), TC(focus), PILL_ON_OPA);
 }

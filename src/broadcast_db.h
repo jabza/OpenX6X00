@@ -10,6 +10,7 @@
 #include <stdbool.h>     /* broadcast_db_init() */
 #include <stddef.h>      /* size_t */
 #include <stdint.h>      /* int32_t */
+#include <time.h>        /* struct tm */
 
 #define BROADCAST_MAX_MATCHES   16      /* the most a lookup returns */
 
@@ -28,16 +29,20 @@ typedef struct broadcast_match broadcast_match_t;
 
 /* Load /mnt/broadcast.csv, copied there from /usr/share/x6100 when missing. False without
  * stations */
-bool broadcast_db_init(void);           /* once, from main_screen() */
+bool broadcast_db_init(void);           /* at startup and after a timetable update */
+
+/* The APP list walks the frequency index once per UTC minute. The returned records belong
+ * to the database until the next init, which changes the revision even on a failed reload. */
+uint32_t broadcast_db_revision(void);
+size_t broadcast_db_count(void);
+const broadcast_match_t *broadcast_db_on_air_at(size_t index, const struct tm *utc);
 
 /* The stations on air now (UTC day, time and season) within tolerance_hz of freq_hz, at most max */
 size_t broadcast_db_find_matches(int32_t freq_hz, int tolerance_hz, broadcast_match_t *out, size_t max);
 
-/* The whole list, for one that browses it (broadcasts.c): how many entries, the i-th as the file has them, its
- * weekdays (bit 0 Sunday .. bit 6 Saturday), and whether it is on air at utc. An entry is good until the next
- * broadcast_db_init(), the update of the list in Settings: broadcast_db_loads() counts them */
-size_t broadcast_db_count(void);
-unsigned broadcast_db_loads(void);
+/* The whole list, for one that browses it (broadcasts.c), of broadcast_db_count() entries: the i-th as the file has
+ * them, its weekdays (bit 0 Sunday .. bit 6 Saturday), and whether it is on air at utc. An entry is good until the
+ * next broadcast_db_init(), the update of the list in Settings: broadcast_db_revision() tells */
 const broadcast_match_t *broadcast_db_entry(size_t i);
 uint8_t broadcast_db_weekdays(size_t i);
 /* The first days of the broadcasters' seasons, which change with the clocks in Europe: about the last Sundays of March

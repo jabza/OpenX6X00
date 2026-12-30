@@ -56,6 +56,10 @@
 /* The theme: the default's colours (RF.Guru, the first of theme.h's columns) */
 theme_shape_t theme_shape;
 
+const char *cw_field_dx_call(void) {        /* no call in Quick Log: cw_field.c */
+    return "";
+}
+
 uint32_t theme_hex(theme_color_t c) {
     switch (c) {
 #define FIRST(name, a, b, c, d) \
@@ -184,9 +188,9 @@ int cw_encoder_sent() {
     return keyer == CW_ENCODER_IDLE ? 0 : key_at;
 }
 
-const char *cw_encoder_expand(const char *text) {
-    return text;
-}
+params_t params;
+const char *panel_last_call(void) { return ""; }
+void cw_field_log_qso(const char *line) { (void)line; abort(); }
 
 /* font_select.c's question to the GUI's languages (src/i18n.cpp): no language font, English */
 const char *i18n_font(void) {

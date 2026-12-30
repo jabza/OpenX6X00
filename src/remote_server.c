@@ -27,7 +27,7 @@
  *  pairing paused ..."; a code asked on the radio itself starts the waits over); "pair CODE NAME" with
  *  the right code makes a session (the first one ever is admin, the others operate, with TX),
  *  answered "paired TOKEN ROLE TX"; the page keeps the token and sends "auth TOKEN" at every
- *  connection, answered "role ROLE TX NAME" (view, operate, admin). Keys, knobs, "set", "ft8"
+ *  connection, answered "role ROLE TX NAME" (view, operate, admin). Keys, knobs, "set", "ft8", "settings"
  *  need operate and control: one holder at a time for what touches the RF side, taken with
  *  "control take" (refused while the radio is on the air), given back with "control release";
  *  "ctl WHO MINE" tells every client who has it (none, local, tci, browser NAME). The log needs
@@ -82,6 +82,8 @@
  *  so a QSO sent into a gap is found ("ok", "no", "pending" while the GUI still has it) or declared
  *  "unknown", never logged twice by a retry (R6). A receipt is bound to its QSO: the same number
  *  with another QSO is answered "conflict", never with the other QSO's answer (audit C03).
+ *  The Panel includes the log destination before CALL in both messages: @START:PROG:REF| for
+ *  an activation, @| for the day log (dialog_field_qso_log).
  *
  *  The Origin check of ws_handshake() keeps pages from other sites out, and on the radio Pat's
  *  web mailbox (port 8080) too; like the TCI server there is no login: the radio's own network is
@@ -118,6 +120,7 @@
 
 #include "band_plan.h"
 #include "cfg/cfg_api.h"
+#include "cfg/scope_zoom.h"
 #include "cluster/client.h"
 #include "cluster/spots.h"
 #include "conditions.h"
@@ -132,6 +135,7 @@
 #include "scheduler.h"
 #include "screen_light.h"
 #include "screen_main.h"
+#include "settings_window.h"
 #include "smeter.h"
 #include "tci_server.h"
 #include "tci_ws.h"
@@ -1038,7 +1042,7 @@ static void panel_apply(void *arg) {
         case P_VOL:    param_i_set(cfg_volume, LV_CLAMP(0, p->a, BOARD_VOL_MAX)); break;
         case P_PWR:    cfg_pwr_set(p->a / 10.0f); break;    /* PWR clips to the current supply and transverter */
         case P_STEP:   param_i_set(cfg_mode_freq_step, LV_CLAMP(1, p->a, CFG_FREQ_STEP_MAX)); break;
-        case P_ZOOM:   param_i_set(cfg_mode_zoom, LV_CLAMP(1, p->a, 8)); break;
+        case P_ZOOM:   param_i_set(cfg_mode_zoom, zoom_clamp(p->a)); break;
         case P_BAND:
             if (main_screen_band_locked()) {
                 atomic_store(&state_resend, true);
@@ -1151,11 +1155,13 @@ static void pstate_line(char *buf, size_t n, const pstate_t *s) {
     snprintf(buf, n,
              "state {\"freq\":%d,\"mode\":%d,\"flo\":%d,\"fhi\":%d,\"kt\":%d,\"agc\":%d,\"pre\":%d,\"att\":%d,"
              "\"nb\":%d,\"nr\":%d,\"sql\":%d,\"rfg\":%d,\"vol\":%d,\"pwr\":%d.%d,\"step\":%d,\"zoom\":%d,"
+             "\"span\":%d,\"zin\":%d,\"zout\":%d,\"widest\":%d,"
              "\"vfo\":%d,\"atu\":%d,\"bat\":%d,\"tx\":%d,\"lock\":%d,\"tune\":%d,\"tune_s\":%d,\"ulock\":%d,"
              "\"cwrise\":%d,\"carrier\":%d,\"app\":\"%s\"}",
              s->freq, s->mode, s->flo, s->fhi, s->kt, s->agc, s->pre, s->att, s->nb, s->nr, s->sql, s->rfg, s->vol,
-             s->pwr10 / 10, s->pwr10 % 10, s->step, s->zoom, s->vfo, s->atu, s->bat, s->tx, s->lock, s->tune, s->tune_s,
-             s->ulock, s->cwrise, s->carrier, s->app);
+             s->pwr10 / 10, s->pwr10 % 10, s->step, s->zoom,
+             zoom_span_hz(s->zoom), zoom_step(s->zoom, 1), zoom_step(s->zoom, -1), ZOOM_WIDEST,
+             s->vfo, s->atu, s->bat, s->tx, s->lock, s->tune, s->tune_s, s->ulock, s->cwrise, s->carrier, s->app);
 }
 
 /* A string into JSON: quotes and backslashes escaped, control characters dropped */
@@ -1664,7 +1670,7 @@ static void ft8_status_line(char *buf, size_t n, const ft8_status_t *s) {
 
 /* What the panel asks of the apps, on the LVGL thread */
 typedef enum { A_FT8_OPEN, A_FT8_CLOSE, A_FT8, A_WEFAX_OPEN, A_WEFAX_CLOSE, A_WEFAX, A_JS8_OPEN, A_JS8_CLOSE, A_JS8,
-               A_LOG } acmd_id_t;
+               A_SETTINGS, A_LOG } acmd_id_t;
 
 typedef struct {
     acmd_id_t   id;
@@ -1824,6 +1830,15 @@ static void app_apply(void *arg) {
             break;
         case A_JS8:
             js8_window_remote((remote_js8_rc_t)a->what, a->arg, a->text);
+            break;
+        case A_SETTINGS:
+            /* A shortcut must never close an app (or a draft) to reach Settings. */
+            if (ctl_transmitting() || !main_screen_has_keys() || main_screen_digital_app()) {
+                msg_update_text_fmt("Return to the main screen in RX first");
+                break;
+            }
+            backlight_tick();
+            settings_window_readiness((settings_target_t)a->what);
             break;
         case A_LOG:
             log_answer(a->who, a->log_id, a->sum, dialog_field_qso_log(a->text));
@@ -2158,6 +2173,8 @@ static void ctl_tell(client_t *c) {
         snprintf(who, sizeof(who), "local");
     else if (o.kind == CTL_TCI)
         snprintf(who, sizeof(who), "tci");
+    else if (o.kind == CTL_WFVIEW)
+        snprintf(who, sizeof(who), "wfview");
     else if (o.kind == CTL_BROWSER)
         snprintf(who, sizeof(who), "browser %s", o.name);
     else
@@ -2267,6 +2284,10 @@ static void ptt_down(client_t *c, const char *hold_text) {
     c->ptt_ms = now_ms();
     if (k < c->nheld)
         return;                                 /* down already: the lease renewed, the three minutes count on */
+    if (radio_is_listen_only()) {
+        client_text(c, "err ptt: web SDR selected");
+        return;
+    }
     if (radio_ptt_refused(&f) && cfg_tx_refusal_text(f, no, sizeof(no))) {    /* where the PTT would go out (#121) */
         client_textf(c, "err ptt: no TX on %s", no);
         return;
@@ -2680,6 +2701,18 @@ static void handle_text(client_t *c, char *text) {
             return;
         if (!app_js8_cmd(a[1], n >= 3 ? a[2] : NULL))
             client_textf(c, "err js8 %s", a[1]);
+    } else if (!strcmp(a[0], "settings") && n == 2) {
+        acmd_t cmd = {.id = A_SETTINGS};
+        if (!strcmp(a[1], "station")) cmd.what = SETTINGS_STATION;
+        else if (!strcmp(a[1], "mic")) cmd.what = SETTINGS_MIC;
+        else if (!strcmp(a[1], "storage")) cmd.what = SETTINGS_STORAGE;
+        else {
+            client_text(c, "err settings station|mic|storage");
+            return;
+        }
+        if (!allowed(c, ROLE_OPERATE, true)) return;
+        if (!scheduler_put(app_apply, &cmd, sizeof(cmd)))
+            client_text(c, "err busy, try again");
     } else if (!strcmp(a[0], "clk?") && n >= 2) {
         /* the phone's clock, step 1: its time sent back with ours, so the page knows the round trip */
         struct timespec ts;

@@ -25,6 +25,7 @@ closed v0.129, finds the same things under these names:
 | SWR Scan, "Sweep, transmits" | SWR scan, "SWR sweep, transmits" | |
 | Recorder, "RX audio" | Recorder, "Record and play RX" | the RX recorder |
 | CW Trainer, "Learn CW" | CW Trainer, "Learn CW" | |
+| CW Console, "Read, tune, send" | - | the [CW Console](MANUAL.md#cw-console): the station read live (DeepCW or the classic decoder), tuning, the calls and report heard, QSO messages, typed CW |
 | CW Keyboard, "CW as you type" | - | the CW Keyboard app: with Live each letter is keyed as it is typed |
 | Mail, "Winlink, no phone" | - | Winlink mail on the radio: read, write, connect to a gateway |
 | GPS / Clock, "Position, time" | GPS, "Position and time" | the position, the satellites and the clock: NTP, GPS or a time station |
@@ -39,16 +40,16 @@ closed v0.129, finds the same things under these names:
 
 ## Modes grid
 
-The same thirteen modes as the text menu, five to a row, with an icon by family: a clock
+The same fifteen modes as the text menu, five to a row, with an icon by family: a clock
 for the timed modes (FT8, FT4, FT2), a keyboard for the typed ones (RTTY, JTTY, PSK31,
 PSK63, Olivia), a bubble for JS8, a beacon for WSPR, a picture for SSTV and WeFax, lines
-of text for NavTex.
+of text for NavTex, a tuning scale for ALE.
 
 ## Settings rail
 
 | Here | There (v0.129) |
 |---|---|
-| General (station and band plan, date and time, controls, transverters, WR12 on the X6200, TCI server) | Station, "Call, clock" |
+| General (station and band plan, date and time, controls, transverters, QO-100, WR12 on the X6200, TCI and wfview servers, Hamlib NET rigctl, SvxLink repeater) | Station, "Call, clock" |
 | Display (backlight, spectrum, waterfall, main screen, interface) | Display, "Screen, theme" |
 | Audio (RX and TX audio, microphone, VOX, AGC) | Audio, "Mic, VOX, AGC" |
 | Wireless (WiFi, network name, Tailscale and its Funnel, Ethernet) | Wireless |

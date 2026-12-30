@@ -16,6 +16,7 @@
 #include "remote_psd.h"
 #include "cat.h"
 
+#include "cfg/cursor_tune.h"
 #include "cfg/settings_manager.h"
 
 #include "cw.h"
@@ -319,6 +320,8 @@ static int32_t      dial_at     = 0;     /* the dial from the IQ's centre: the I
 static radio_mode_t cur_mode;
 #ifdef BOARD_X6200
 static std::atomic<float> own_tone_gain{1.0f};  /* cw_own_tone_gain() at the KEY Volume, for the audio thread */
+static std::atomic<float> own_gate_limit{0.0f}; /* ... and cw_own_gate_limit() */
+static cw_own_gate_t      own_gate;             /* audio thread */
 #endif
 
 /* FT8 and other dialogs switch the panorama off to save CPU */
@@ -339,7 +342,7 @@ static uint8_t settle_frames() {
 
 /* Span of the waterfall FFT in Hz */
 static int32_t wf_span() {
-    return base_decim ? SPAN_HZ / zoom : SPAN_HZ;
+    return base_decim ? zoom_span_hz(zoom) : SPAN_HZ;
 }
 
 /* Amber Trey shows its spectrum strip whatever Settings say */
@@ -372,7 +375,7 @@ static void feed(cfloat *x, uint16_t n, firdecim_crcf decim, Panorama *sp, Panor
 
 /* The smoothed trace on the same frequencies, its centre moved up by hz */
 static void spectrum_move(int64_t hz) {
-    int32_t shift = hz * zoom * SPECTRUM_NFFT / SPAN_HZ;
+    int32_t shift = hz * SPECTRUM_NFFT / zoom_span_hz(zoom);
     int32_t n     = SPECTRUM_NFFT;
 
     if (shift >= n || shift <= -n) {
@@ -457,14 +460,19 @@ static bool waterfall_frame(Panorama *wf, uint64_t now) {
 
 /* * S-meter and colours * */
 
-static void s_meter() {
+static void s_meter(bool tx) {
     if (dialog_msg_voice_get_state() == MSG_VOICE_RECORD)
         return;
 
-    float bin_hz = (float)wf_span() / WATERFALL_NFFT;
-    float p      = dsp_band_power(wf_lin, WATERFALL_NFFT, bin_hz, filter_from, filter_to);
+    float    bin_hz = (float)wf_span() / WATERFALL_NFFT;
+    float    p      = dsp_band_power(wf_lin, WATERFALL_NFFT, bin_hz, filter_from, filter_to);
+    uint32_t was    = meter_seq();
 
     meter_update(10.0f * log10f(p) + SMETER_DB, params.spectrum_beta.x * 0.01f);
+    /* Not the first frames of a TX, nor the reading they left when the meter takes none yet after it: FM's squelch
+     * opened on them at the end of every over */
+    if (!tx && meter_seq() != was)
+        radio_fm_squelch(meter_get_db());
 }
 
 static void auto_levels(uint64_t now) {
@@ -576,7 +584,7 @@ void dsp_samples(cfloat *buf_samples, uint16_t size, bool tx, uint32_t base_freq
                                raw_info.seq + 1, RPSD_KIND_IQ_DB, 0, zoom};
         pthread_mutex_unlock(&snap_mux);
     }
-    s_meter();   /* on every frame, also with the waterfall hidden */
+    s_meter(tx);    /* on every frame, also with the waterfall hidden */
     frame_out(now, tx, base_freq);
     if (cu_span && closeup->ready()) {
         int sideband = cur_mode == radio_mode_usb ? 1 : cur_mode == radio_mode_lsb ? -1 : 0;
@@ -587,16 +595,29 @@ void dsp_samples(cfloat *buf_samples, uint16_t size, bool tx, uint32_t base_freq
 }
 
 /* The base's own spectrum (HW_CAP_PSD, the X6200): n bins in dB over span_hz around the tuned
- * frequency, the lowest first, one packet of the base. The base's steps are wider than the
- * screen's span: its middle part is shown. The base's S-meter reading replaces the one summed
+ * frequency, the lowest first, one packet of the base. Show the whole packet at 192 and
+ * 384 kHz and the middle part at narrower spans. The base's S-meter reading replaces the one summed
  * from the bins. Nothing says where the base is tuned: the GUI's frequency, as with an OEM
  * X6100 base */
 void dsp_psd(const float *db, uint16_t n, uint32_t span_hz, bool tx, int16_t smeter_dbm) {
     if (!ready)
         return;
 
+    /* Change the PSD averages on the packet thread. Never stretch an old, narrower
+     * packet across a new span, or mix two decimations in one line. */
+    uint8_t z = cfg_sm.p_mode_zoom.get();
+    if (span_hz != (X6200_PSD_FULL_HZ >> zoom_fft_dec(z)))
+        return;
+    if (z != zoom) {
+        bool changed = zoom_fft_dec(z) != zoom_fft_dec(zoom);
+        set_zoom(z);
+        /* 192 uses the same bins as zoom 1. At 384 they are twice as wide. */
+        zoom_db = zoom_wide(z) ? 3.0f * (zoom_fft_dec(z) - 1) : 3.0f * log2f(z);
+        snap_spectrum = true;
+        if (changed) return;    /* the first packet may still be from before the command */
+    }
     uint64_t now  = get_time();
-    float    frac = span_hz ? (float)wf_span() / span_hz : 1.0f;
+    float    frac = (float)wf_span() / span_hz;
     bool     jumped = tune_break.exchange(false, std::memory_order_relaxed);
 
     if (settle)
@@ -683,7 +704,9 @@ static void set_zoom(uint8_t z) {
     sp_rx->reset();
     wf_rx->reset();
     psd_sp_rx->reset();
+    psd_sp_tx->reset();
     psd_wf_rx->reset();
+    psd_wf_tx->reset();
     floor_reset = true;
     pthread_mutex_unlock(&mux);
 }
@@ -691,16 +714,15 @@ static void set_zoom(uint8_t z) {
 static void on_zoom_change(Subject *subj, void *user_data) {
     int32_t z = cfg_sm.p_mode_zoom.get();
 
+    if (caps & HW_CAP_PSD) return;   /* dsp_psd changes zoom with the matching packet */
     if (!(caps & HW_CAP_ZOOM)) {    /* an OEM X6100 base, the stub: the IQ is decimated here */
         set_zoom(z);
         return;
     }
-    /* Narrower bins hold less noise: lifted back (the base that sends its spectrum halves its
-     * bins with the zoom too) */
+    /* Narrower bins hold less noise: lifted back */
     zoom_db = 3.0f * log2f(z);
     floor_reset = true;
-    /* The OEM X6100 base from 1.1.9 decimates but does not report the zoom back; a base that
-     * sends its spectrum says nothing either */
+    /* The OEM X6100 base from 1.1.9 decimates but does not report the zoom back */
     if (base_ver.rev < 8)
         set_zoom(z);
 }
@@ -739,15 +761,24 @@ static void on_mode_change(Subject *subj, void *user_data) {
     cur_mode = (radio_mode_t)cfg_sm.cp_cur_mode.get();
 }
 
-/* Where a base that does not say so in its data is tuned: the dial, and the carrier's distance from it (#495) */
+/* Where a base that does not say so in its data is tuned: the LO, the dial less the IF shift (Cursor's #243, NFM's
+ * #734, one set by hand), and the carrier's distance from it (#495) */
 static void tuned_freq() {
     if (base_ver.rev < 8)
-        cur_freq = cfg_sm.cp_fg_freq.get() + cfg_sm.cp_carrier_offset.get();
+        cur_freq = cfg_sm.cursor_lo() + cfg_sm.cp_carrier_offset.get();
 }
 
 static void on_freq_change(Subject *subj, void *user_data) {
     static uint64_t last_ms;
     uint64_t        now = get_time();
+
+    if (cfg_sm.cursor_on()) {
+        int64_t was = cur_freq;
+
+        tuned_freq();
+        if (llabs(cur_freq - was) < CURSOR_TUNE_STEP)
+            return;     /* the LO at its place: the base's next frames are of it as those before were */
+    }
 
     /* From rest the base's next frames may still be of the frequency before: dropped. With the dial
      * turning, each step renewed the drop and the waterfall stood still until it rested (#51): the
@@ -759,8 +790,9 @@ static void on_freq_change(Subject *subj, void *user_data) {
     tuned_freq();
 }
 
-/* RTTY with its dial on the mark (#495): the carrier moved, the dial did not. As a tune, but while a knob turns
- * (Center) what is left of the first step's drop stays, neither renewed nor cut short */
+/* RTTY with its dial on the mark (#495), an IF shift set by hand, NFM's (#734): the carrier or the LO moved, the dial
+ * did not. As a tune, but while a knob turns (Center, the MFK) what is left of the first step's drop stays, neither
+ * renewed nor cut short */
 static void on_carrier_change(Subject *subj, void *user_data) {
     static uint64_t last_ms;
     uint64_t        now = get_time();
@@ -772,9 +804,18 @@ static void on_carrier_change(Subject *subj, void *user_data) {
     tuned_freq();
 }
 
+/* Cursor: the IF shift goes with the dial, or moves the LO with the dial still (the MFK, a zoom in) */
+static void on_if_shift_change(Subject *subj, void *user_data) {
+    if (cfg_sm.cursor_on())
+        on_freq_change(subj, user_data);
+    else
+        on_carrier_change(subj, user_data);
+}
+
 #ifdef BOARD_X6200
 static void on_key_vol_change(Subject *subj, void *user_data) {
-    own_tone_gain = cw_own_tone_gain(cfg_sm.p_key_vol.get());
+    own_tone_gain  = cw_own_tone_gain(cfg_sm.p_key_vol.get());
+    own_gate_limit = cw_own_gate_limit(cfg_sm.p_key_vol.get());
 }
 #endif
 
@@ -819,6 +860,8 @@ void dsp_init() {
     cfg_sm.cp_cur_mode.subscribe_and_notify(on_filter_change);
     cfg_sm.cp_cur_mode.subscribe_and_notify(on_mode_change);
     cfg_sm.cp_fg_freq.subscribe(on_freq_change);
+    cfg_sm.p_band_if_shift.subscribe(on_if_shift_change);
+    cfg_sm.p_wf_cursor.subscribe(on_freq_change);
     cfg_sm.cp_carrier_offset.subscribe(on_carrier_change);
 #ifdef BOARD_X6200
     cfg_sm.p_key_vol.subscribe_and_notify(on_key_vol_change);
@@ -911,8 +954,16 @@ void dsp_put_audio_samples(size_t nsamples, int16_t *samples) {
     }
 #ifdef BOARD_X6200
     /* The X6200's base keying in CW: its sidetone, far under the band's level, raised for the decoder and the CW
-     * Trainer (cw_own_tone.h, #198, #199) */
-    if (sink == cw_put_audio_samples && radio_get_state() == RADIO_TX) {
+     * Trainer (cw_own_tone.h, #198, #199). The trainer hears only the sidetone, found in the audio itself: the state
+     * is not in step with it (#718) */
+    if (sink == cw_put_audio_samples && cw_trainer_on()) {
+        float g = own_tone_gain, limit = own_gate_limit, tone = cfg_sm.p_key_tone.get();
+
+        if (own_gate.tone != tone)
+            cw_own_gate_init(&own_gate, tone, (float)AUDIO_CAPTURE_RATE / AUDIO_DECIM);
+        for (size_t i = 0; i < out; i++)
+            audio[i] = cw_own_gate(&own_gate, audio[i], g, limit);
+    } else if (sink == cw_put_audio_samples && radio_get_state() == RADIO_TX) {
         float g = own_tone_gain;
 
         for (size_t i = 0; i < out; i++)

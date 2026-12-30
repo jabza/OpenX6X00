@@ -283,7 +283,7 @@ typedef struct {
 } line_t;
 
 static struct {
-    unsigned     loads;         /* broadcast_db_loads() at the time */
+    unsigned     loads;         /* broadcast_db_revision() at the time */
     line_t       *lines;        /* by station, frequency and time */
     station_t    *stations;     /* by country, then by name */
     land_t       *lands;        /* by name */
@@ -304,7 +304,7 @@ void bc_world_close(void) {
 }
 
 bool bc_world_stale(void) {
-    return w.lines_n && w.loads != broadcast_db_loads();
+    return w.lines_n && w.loads != broadcast_db_revision();
 }
 
 static int32_t entry_hz(const broadcast_match_t *m) {
@@ -374,7 +374,7 @@ bool bc_world_open(void) {
     int       lines_n = 0;
 
     bc_world_close();
-    w.loads     = broadcast_db_loads();
+    w.loads     = broadcast_db_revision();
     w.lines     = malloc((n + 1) * sizeof(*w.lines));
     w.time_rows = malloc((n + 1) * sizeof(*w.time_rows));
     if (!st_table || !co_table || !st_first || !co_first || !order || !w.lines || !w.time_rows) goto end;

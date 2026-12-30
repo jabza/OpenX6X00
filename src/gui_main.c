@@ -48,6 +48,7 @@
 #include "cat.h"
 #include "rigctl_server.h"
 #include "tci_server.h"
+#include "wfview.h"
 #include "remote_server.h"
 #include "control_owner.h"
 #include "ext_tune.h"
@@ -350,6 +351,7 @@ static void services_start(void) {
     ctl_init();
     ext_tune_init();    /* TUNE for an external tuner: stopped when the radio moves */
     tci_server_init();
+    wfview_init();
     remote_server_init();
     winlink_init();     /* ardopcf's audio and Pat's rigctld: idle until they connect */
     rigctl_server_set_enabled(param_i_get(cfg_rigctl));
@@ -543,7 +545,7 @@ int main(void) {
         sh_run(UPDATE_CTL " fault settings", NULL, NULL);
     }
     lv_timer_set_repeat_count(lv_timer_create(settings_keep_cb, 60000, NULL), 1);
-    dialog_field_wavelog_start();
+    dialog_field_uploads_start();
     dialog_field_qrz_start();
     dialog_field_wrl_start();
     first_start_init();     /* a new card or a settings reset: the guide, once the screen is up */

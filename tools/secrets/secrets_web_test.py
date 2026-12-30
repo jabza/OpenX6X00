@@ -7,9 +7,10 @@ bottle's WSGI app, every path of the radio it uses moved into a new temporary fo
 The secrets stored: the Wavelog key and the live link's token (the path Wavelog's page tunes the radio by, #245),
 three QRZ Logbook keys, the HOTA and WWFF keys, the Winlink page's password and
 one typed in Pat's own Settings, two WiFi passwords, the Zello account (its user name, password, Issuer and the
-developer key's Private Key), SVXConnect's private key, the DMR hotspot password. On the DATA partition the files
+developer key's Private Key), SVXConnect's private key, the DMR hotspot password, the SvxLink repeater's password and
+private key. On the DATA partition the files
 that hold them: field/*.conf, zello/account.conf and zello/private_key.pem, svxconnect/pki/ (the key, the request, the
-certificate), dmr/password,
+certificate), dmr/password, repeater/ (repeater.conf, pki/),
 backups/ (backup.tgz, bluetooth.tgz), an uploaded backup waiting in backup_work, the WiFi networks a restore replaced
 in backup_before_restore/wifi, and a second name for the Wavelog key's file (a hard link here; on the radio's FAT,
 WAVELOG.CONF or the short name WAVELO~1.CON).
@@ -27,9 +28,12 @@ WAVELOG.CONF or the short name WAVELO~1.CON).
    Test and its "On the air".
 5. The Backup download, which is the owner's own file: without its WiFi part no secret; with it the WiFi passwords,
    as before (said, not changed).
+6. WireGuard's private and preshared keys on the system partition, the interface switch and the boot path with
+   synthetic keys and stand-ins for ip and wg (make wireguard).
 
 WEBSERVER=<a webserver/src> tests another web server (make v0310: v0.3.10's, which has to fail).
 """
+import base64
 import gzip
 import http.server
 import inspect
@@ -37,8 +41,10 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -72,6 +78,8 @@ except ImportError:
     sys.exit("bottle not found: give BOTTLE=<a folder with bottle.py>, to make or in the environment")
 from x6100_webserver import apps, config_pages, settings  # noqa: E402
 
+EQSL_PW = secrets.token_hex(16)
+GMA_PW = secrets.token_hex(16)
 WAVELOG_KEY = "wl4f1c2e9a7b3d5"
 QRZ_KEYS = ("QRZ1-AAAA-1111-AAAA", "QRZ2-BBBB-2222-BBBB", "QRZ3-CCCC-3333-CCCC")
 HOTA_KEY = "hota-5e1f-44aa-9c0d"
@@ -90,8 +98,16 @@ ZELLO_PEM = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(ZELLO_KEY_LINES) + "\n--
 SVX_KEY_LINES = ("MIIEowIBAAKCAQEAsvxSVXconnectKEYline1aaaabbbbccccdddd", "SvXcOnNeCtPrIvAtEkEyLiNeTwOeeeeffff00001111")
 SVX_KEY = "-----BEGIN RSA PRIVATE KEY-----\n" + "\n".join(SVX_KEY_LINES) + "\n-----END RSA PRIVATE KEY-----\n"
 DMR_PW = "dmr-Hotspot-pw-42"
-SECRETS = (WAVELOG_KEY, *QRZ_KEYS, HOTA_KEY, WWFF_KEY, WINLINK_PW, PAT_PW, *WIFI_PSKS, BT_KEY, TYPED_KEY, CAT_TOKEN,
-           ZELLO_USER, ZELLO_PW, ZELLO_ISSUER, *ZELLO_KEY_LINES, *SVX_KEY_LINES, DMR_PW)
+SDR_PW = "Receiver-test-password"
+ECHO_PW = "EchoLink-test-password"
+NODE_PW = "Repeater-refl-pw-193"                 # the SvxLink repeater's (src/node_conf.h)
+NODE_KEY_LINE = "MIIEvQIBADANBgkqhkiG9w0svxNodeKeyLine1aaaabbbbccccddddeeeeffff193"
+WG_PRIVATE, WG_PUBLIC, WG_PSK = (base64.b64encode(bytes([n]) * 32).decode() for n in (1, 2, 3))
+WG_CONFIG = (f"[Interface]\nPrivateKey = {WG_PRIVATE}\nAddress = 10.77.0.2/32\n"
+             f"[Peer]\nPublicKey = {WG_PUBLIC}\nPresharedKey = {WG_PSK}\n"
+             "Endpoint = vpn.example.org:51820\nAllowedIPs = 10.77.0.0/24\nPersistentKeepalive = 25\n")
+SECRETS = (SDR_PW, NODE_PW, NODE_KEY_LINE, EQSL_PW, GMA_PW, WAVELOG_KEY, *QRZ_KEYS, HOTA_KEY, WWFF_KEY, WINLINK_PW, PAT_PW, *WIFI_PSKS, BT_KEY, TYPED_KEY, CAT_TOKEN,
+           ZELLO_USER, ZELLO_PW, ZELLO_ISSUER, *ZELLO_KEY_LINES, *SVX_KEY_LINES, DMR_PW, ECHO_PW, WG_PRIVATE, WG_PSK)
 HOST = "192.168.1.10"     # an address: one of the radio's own names, by which every page and answer is given
 # Field Ops (fieldops.py, #506): a place of our own with its photo, and a map tile, synthetic
 FIELD_PLACE = "XOTA-PZZ00001"
@@ -116,6 +132,7 @@ ROUTES = {
     "/files/": None, "/files/<filepath:path>": None, "/files/<filepath:path>/": None,
     "/field/logs/<name>": ["/field/logs/2026-11-13-ONFF-0001.adi"],
     "/textlog/<name>": ["/textlog/2026-11-13.txt"],
+    "/api/network/<kind:re:wifi|hotspot>": ["/api/network/wifi", "/api/network/hotspot"],
     "/api/macros/<mode>": ["/api/macros/psk", "/api/macros/olivia", "/api/macros/jtty", "/api/macros/rtty"],
     "/gallery/file/<kind>/<name>": ["/gallery/file/shots/shot.png"],
     "/gallery/thumb/<kind>/<name>": ["/gallery/thumb/shots/shot.png"],
@@ -246,6 +263,12 @@ class Secrets(unittest.TestCase):
         con.close()
 
         f = settings.FIELD_DIR
+        write(f + "/gma.conf", f"username=ON6URE\npassword={GMA_PW}\n", 0o600)
+        write(f + "/gma.conf.tmp", f"password={GMA_PW}\n", 0o600)
+        write(f + "/gma.state", json.dumps({"last": {"result": "error " + GMA_PW}}))
+        write(f + "/eqsl.conf", f"enabled=0\nusername=ON6URE\npassword={EQSL_PW}\n", 0o600)
+        write(f + "/eqsl.conf.tmp", f"password={EQSL_PW}\n", 0o600)
+        write(f + "/eqsl.state", json.dumps({"last": {"result": "error " + EQSL_PW}}))
         write(f + "/wavelog.conf", f"enabled=0\nurl=https://log.example.org\nkey={WAVELOG_KEY}\nstation_id=1\n"
                                    f"cat=1\ncat_token={CAT_TOKEN}\n", 0o600)
         write(f + "/wavelog.state", json.dumps({"last": {"result": "ok 2 QSOs sent", "time": 1762000000}}))
@@ -275,6 +298,7 @@ class Secrets(unittest.TestCase):
         write(settings.WIFI_DIR + "/Home.nmconnection", profile("Home", WIFI_PSKS[0]), 0o600)
         write(settings.WIFI_DIR + "/Club.nmconnection", profile("Club", WIFI_PSKS[1]), 0o600)
         m = settings.FILEBROWSER_PATH
+        write(m + "/sdr/receivers.conf", f"KiwiSDR\tClub\thttp://club.invalid/\t{SDR_PW}\tON6URE\n", 0o600)
         write(m + "/backups/backup.tgz", tgz({"etc/NetworkManager/system-connections/Home.nmconnection":
                                               profile("Home", WIFI_PSKS[0])}))
         write(m + "/backups/bluetooth.tgz", tgz({"var/lib/bluetooth/00:11:22:33:44:55/66:77:88:99:AA:BB/info":
@@ -293,6 +317,14 @@ class Secrets(unittest.TestCase):
         write(dmr + "/dmr.conf", "NETWORK=freedmr\nHOST=master.example.org\nPORT=62031\nDMR_ID=9990001\nSSID=01\n"
                                  "OPTIONS=\nTALKGROUPS=91 World|2062 Belgium\n")
         cls.write_dmr_password()
+        write(settings.FILEBROWSER_PATH + "/echolink/password", ECHO_PW + "\n", 0o600)
+        node = getattr(settings, "NODE_DIR", r + "/mnt/repeater")
+        write(node + "/repeater.conf", f"reflector=refl.example.org\ncallsign=\ntalkgroup=8\npassword={NODE_PW}\n", 0o600)
+        write(node + "/pki/refl.example.org/ON6URE.key",
+              f"-----BEGIN PRIVATE KEY-----\n{NODE_KEY_LINE}\n-----END PRIVATE KEY-----\n", 0o600)
+        if hasattr(settings, "WG_CONF"):
+            write(settings.WG_CONF, WG_CONFIG, 0o600)
+            stub(settings.WG_CMD, "exit 1\n")
         # the helper's state while the app listens, a master's words in it with the password
         write(getattr(settings, "DMR_STATUS", r + "/tmp/x6100-dmr.json"),
               json.dumps({"state": "retry", "why": f"the master said {DMR_PW}", "network": "FreeDMR",
@@ -326,7 +358,8 @@ class Secrets(unittest.TestCase):
                                    f'esac\n')
         stub(apps.WINLINK_CMD, f'echo "$*" >> {cls.calls}\n'
                                f'case "$1" in\n'
-                               f'  logs) echo "Pat: login {WINLINK_PW} / {PAT_PW}; wifi {WIFI_PSKS[0]}" ;;\n'
+                               f'  logs) echo "Pat: login {WINLINK_PW} / {PAT_PW}; wifi {WIFI_PSKS[0]}; "'
+                               f'"{NODE_PW} {NODE_KEY_LINE}" ;;\n'
                                f'  set-password) cat > /dev/null ;;\n'
                                f'  on) echo "error login {WINLINK_PW} refused" >&2; exit 1 ;;\n'
                                f'esac\n')
@@ -395,7 +428,8 @@ class Secrets(unittest.TestCase):
                     self.get(path)
                     seen += 1
         self.assertGreater(seen, 50)
-        for path in ("/wavelog", "/uploads", "/fieldops", "/winlink", "/backup", "/cluster", "/tailscale", "/ssh", "/zello",
+        for path in ("/eqsl", "/api/eqsl", "/wavelog", "/uploads", "/fieldops", "/winlink", "/backup",
+                     "/cluster", "/tailscale", "/ssh", "/zello",
                      "/api/wavelog", "/api/field", "/api/winlink", "/api/backup", "/api/cluster", "/api/tailscale",
                      "/api/zello", "/svxconnect", "/api/svxconnect"):
             self.get(path, 200)
@@ -503,15 +537,20 @@ class Secrets(unittest.TestCase):
                      "/files/field/logs/2026-11-13-ONFF-0001.adi", "/files/zello/channels.txt",
                      "/files/svxconnect/svxconnect.conf"):
             self.assertIn(path, files)       # the others are still downloaded
-        for path in ("/files/field/wavelog.conf", "/files/field/qrz.conf", "/files/field/hota.conf",
+        for path in ("/files/field/gma.conf", "/files/field/gma.conf.tmp", "/files/field/gma.state",
+                     "/files/field/eqsl.conf", "/files/field/eqsl.conf.tmp",
+                     "/files/field/wavelog.conf", "/files/field/qrz.conf", "/files/field/hota.conf",
                      "/files/field/wwff.conf", "/files/field/copy-of-wavelog.conf", "/files/backups/backup.tgz",
                      "/files/backups/bluetooth.tgz", "/files/backup_work/stage/wifi/Home.nmconnection",
                      "/files/backup_before_restore/wifi/Club.nmconnection", "/files/zello/account.conf",
                      "/files/zello/private_key.pem", "/files/svxconnect/pki/ON6URE.key",
                      "/files/svxconnect/pki/ON6URE.csr", "/files/svxconnect/pki/ON6URE.crt",
-                     "/files/svxconnect/pki/ca-bundle.crt"):
+                     "/files/svxconnect/pki/ca-bundle.crt", "/files/repeater/repeater.conf",
+                     "/files/repeater/pki/refl.example.org/ON6URE.key", "/files/echolink/password"):
             self.assertNotIn(path, files)
             self.get(path, 403)              # asked for by name
+        self.assertNotIn(SDR_PW, apps.hide_secrets(SDR_PW))
+        self.assertNotIn(ECHO_PW, apps.hide_secrets(ECHO_PW))
         if hasattr(settings, "DMR_DIR"):
             self.assertIn("/files/dmr/dmr.conf", files)
             self.assertNotIn("/files/dmr/password", files)
@@ -519,6 +558,93 @@ class Secrets(unittest.TestCase):
         st, data = self.get("/files/field/", 200)
         self.assertIn(b"wavelog.conf", data)     # listed, without a link
         self.assertNotIn(b'href="wavelog.conf"', data)
+
+    def test_gma(self):
+        path = "/api/field/gma"
+        for name in ("gma.conf", "gma.conf.tmp"):
+            file = apps.field_path(name)
+            with open(file) as f:
+                self.addCleanup(write, file, f.read(), 0o600)
+        self.assertIn(b"GMA live logging", self.get("/fieldops", 200)[1])
+        state = self.json_get(path)
+        self.assertFalse(state["enabled"])
+        self.assertIs(state["password"], True)
+        self.assertEqual(state["last"], "error (hidden)")
+        form = {"username": "ON6URE", "password": "", "enabled": True}
+        self.assertEqual(self.req("POST", path, form)[0], 400)    # no assigned LOGC
+        write(settings.GMA_LOGC, "9876\n")
+        self.addCleanup(os.remove, settings.GMA_LOGC)
+        for change in ({"username": "OTHER"}, {"password": GMA_PW + "\nenabled=1"}):
+            self.assertEqual(self.req("POST", path, dict(form, **change))[0], 400)
+        st, data = self.req("POST", path, form)
+        self.assertEqual(st, 200)
+        self.assertNoSecret(path, data)
+        self.assertTrue(json.loads(data)["enabled"])
+        self.assertTrue(apps.gma.read()["password"] == GMA_PW)
+        self.assertNotIn("enabled", apps.gma.read())
+        with open(settings.GMA_LIVE) as f:
+            live = f.read()
+        self.assertIn("logc=9876", live)
+        self.assertFalse(GMA_PW in live)
+        os.unlink(settings.GMA_LIVE)    # reboot
+        self.assertFalse(self.json_get(path)["enabled"])
+        self.assertTrue(self.json_get(path)["password"])
+        self.assertEqual(self.req("POST", path, form)[0], 200)
+        st, data = self.req("POST", path, {"remove": True})
+        self.assertEqual(st, 200)
+        self.assertFalse(json.loads(data)["password"])
+        self.assertFalse(os.path.exists(settings.GMA_LIVE))
+        st, data = self.req("POST", path, dict(form, password=GMA_PW, enabled=False))
+        self.assertEqual(st, 200)
+        self.assertNoSecret(path, data)
+        self.assertIs(json.loads(data)["password"], True)
+        self.assertTrue(apps.gma.read()["password"] == GMA_PW)
+        self.assertEqual(os.stat(apps.field_path("gma.conf")).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.exists(settings.GMA_LIVE))
+
+    def test_eqsl(self):
+        path = "/api/eqsl"
+        for name in ("eqsl.conf", "eqsl.conf.tmp"):
+            file = apps.field_path(name)
+            with open(file) as f:
+                self.addCleanup(write, file, f.read(), 0o600)
+        self.assertIn(b"Test connection", self.get("/eqsl", 200)[1])
+        self.assertEqual(self.json_get(path)["last"], "error (hidden)")
+        form = {"username": "ON6URE", "password": "", "auto": True, "enabled": True,
+                "stations": "on6ure=Home\nON6URE/P=Field Day"}
+        with mock.patch.object(apps.eqsl, "run"):
+            st, data = self.req("POST", path, form)
+            self.assertEqual(st, 200)
+            self.assertNoSecret(path, data)
+            self.assertTrue(json.loads(data)["enabled"])
+            conf = apps.eqsl.read()
+            self.assertEqual(conf["password"], EQSL_PW)
+            self.assertEqual(conf["qth.ON6URE/P"], "Field Day")
+            self.assertGreater(int(conf["since"]), 0)
+            for change in ({"stations": "bad"}, {"username": "OTHER"}, {"password": "x\nenabled=0"},
+                           {"nickname": "<EOR>"}, {"stations": "A=B\na=C"}):
+                self.assertEqual(self.req("POST", path, dict(form, **change))[0], 400)
+            self.assertEqual(apps.eqsl.read(), conf)
+        typed = secrets.token_hex(16) + "=&"
+        with mock.patch.object(subprocess, "run") as helper:
+            helper.return_value.stdout = "error " + typed
+            st, data = self.req("POST", path + "/test", dict(form, password=typed))
+            self.assertEqual(st, 502)
+            self.assertNotIn(typed.encode(), data)
+            self.assertEqual(json.loads(helper.call_args.kwargs["input"])["password"], typed)
+            self.assertNotIn(typed, str(helper.call_args.args))
+            self.assertEqual(apps.eqsl.read(), conf)
+            helper.return_value.stdout = "ok connection successful"
+            self.assertEqual(self.req("POST", path + "/test", form)[0], 200)
+            self.assertEqual(json.loads(helper.call_args.kwargs["input"])["password"], EQSL_PW)
+            helper.return_value.stdout = "ok 1 eQSL: DL1ABC uploaded"
+            st, data = self.req("POST", path + "/sync")
+            self.assertEqual(json.loads(data)["result"], helper.return_value.stdout)
+            self.assertEqual(helper.call_args.args[0], [settings.EQSL_CMD, "sync"])
+        st, data = self.req("POST", path, {"remove": True})
+        self.assertFalse(json.loads(data)["enabled"])
+        self.assertFalse(json.loads(data)["password"])
+        self.assertNotIn("password", apps.eqsl.read())
 
     def test_save_with_the_fields_empty_and_clear(self):
         st, data = self.req("POST", "/api/wavelog", {"url": "https://log.example.org", "key": "", "station_id": "1",
@@ -752,10 +878,106 @@ class Secrets(unittest.TestCase):
         self.assertNoSecret("DMR Test", data)
         self.assertEqual(json.loads(data), {"ok": False, "msg": "the master refused (hidden)"})
 
+    @unittest.skipUnless(hasattr(settings, "WG_CONF"), "older web server")
+    def test_wireguard(self):
+        """The page, boot and the exact commands they hand to fake ip and wg. No network or host keys."""
+        from x6100_webserver import wireguard
+
+        def post(action, code=200, **fields):
+            st, data = self.req("POST", "/api/wireguard", dict(action=action, **fields))
+            self.assertFalse(any(key.encode() in data for key in (WG_PRIVATE, WG_PSK)), "key in response")
+            self.assertEqual(st, code, action)
+            return json.loads(data)
+
+        calls, inputs = [], []
+        fail = False
+
+        def fake_run(args, **kw):
+            self.assertFalse(any(key in str(args) for key in (WG_PRIVATE, WG_PSK)), "key in argv")
+            self.assertEqual(kw["stderr"], subprocess.DEVNULL)
+            self.assertTrue(kw["check"])
+            calls.append(args)
+            out = ""
+            if args[:3] == ("ip", "link", "add"):
+                write(settings.WG_FLAGS, "0x0")
+            elif args[:3] == ("ip", "link", "set"):
+                write(settings.WG_FLAGS, "0x1")
+            elif args[:3] == ("ip", "link", "delete"):
+                os.remove(settings.WG_FLAGS)
+            elif args == (settings.WG_CMD, "setconf", "wg-radio", "/proc/self/fd/0"):
+                inputs.append(kw["input"])
+                if fail:
+                    raise subprocess.CalledProcessError(1, args, stderr=WG_PRIVATE)
+            elif args == (settings.WG_CMD, "show", "wg-radio", "latest-handshakes"):
+                out = f"{WG_PUBLIC}\t1234567890\n"
+            elif args == (settings.WG_CMD, "show", "wg-radio", "fwmark"):
+                out = "0xca6c" if (settings.WG_CMD, "set", "wg-radio", "fwmark", "51820") in calls else "off"
+            return subprocess.CompletedProcess(args, 0, stdout=out)
+
+        with mock.patch.object(subprocess, "run", fake_run):
+            self.get("/wireguard", 200)
+            self.assertFalse(self.json_get("/api/wireguard")["enabled"])
+            self.assertEqual(apps.hide_secrets(WG_PRIVATE + " " + WG_PSK), "(hidden) (hidden)")
+            post("forget")
+            post("on", 400)
+            wireguard.boot()
+            self.assertFalse(calls)
+            for bad, line, field in (
+                (WG_CONFIG.replace(f"PrivateKey = {WG_PRIVATE}", ""), 1, "PrivateKey"),
+                (WG_CONFIG.replace(f"PublicKey = {WG_PUBLIC}", ""), 4, "PublicKey"),
+                (WG_CONFIG.replace(WG_PRIVATE, ""), 2, "PrivateKey"),
+                (WG_CONFIG.replace(WG_PRIVATE, WG_PRIVATE[:-2]), 2, "PrivateKey"),
+                (WG_CONFIG.replace("Address", "PostUp"), 3, "unsupported"),
+            ):
+                msg = post("save", 400, config=bad)["msg"]
+                self.assertIn(f"Line {line} ", msg)
+                self.assertIn(field, msg)
+            self.assertFalse(os.path.exists(settings.WG_CONF))
+            self.assertFalse(post("save", config=WG_CONFIG)["enabled"])
+            self.assertEqual(os.stat(settings.WG_CONF).st_mode & 0o777, 0o600)
+            with mock.patch.object(settings, "WG_CMD", self.root + "/missing"):
+                post("on", 409)
+            post("save", 400, config="[Interface]\n")
+            wireguard.boot()
+            self.assertFalse(calls, "saving or booting while off ran a network command")
+
+            expected = WG_CONFIG.replace("Address = 10.77.0.2/32\n", "")
+            fail = True
+            post("on", 500)
+            self.assertFalse(os.path.exists(settings.WG_FLAGS))
+            self.assertFalse(os.path.exists(settings.WG_ENABLED))
+            fail = False
+            state = post("on")
+            self.assertTrue(state["enabled"] and state["up"])
+            self.assertEqual(state["handshake"], 1234567890)
+            self.assertTrue(inputs == [expected, expected], "setconf got the wrong configuration")
+            self.assertIn(("ip", "address", "add", "10.77.0.2/32", "dev", "wg-radio"), calls)
+            self.assertIn(("ip", "route", "add", "10.77.0.0/24", "dev", "wg-radio"), calls)
+            post("save", 409, config=WG_CONFIG)
+            os.remove(settings.WG_FLAGS)  # reboot, only the saved files survive
+            wireguard.boot()
+            self.assertTrue(len(inputs) == 3 and inputs[-1] == expected, "boot used the wrong configuration")
+            self.assertTrue(self.json_get("/api/wireguard")["up"])
+            self.assertFalse(post("off")["up"])
+            self.assertFalse(any(args[:2] == ("ip", "rule") for args in calls))
+            calls.clear()
+            wireguard.boot()
+            self.assertFalse(calls)
+
+            # Only a default route needs policy rules. Take those same rules back out on Off.
+            post("save", config=WG_CONFIG.replace("10.77.0.0/24", "0.0.0.0/0"))
+            self.assertTrue(post("on")["up"])
+            self.assertIn(("ip", "route", "add", "default", "dev", "wg-radio", "table", "51820"), calls)
+            post("off")
+            rules = [args[3:] for args in calls if args[:3] == ("ip", "rule", "add")]
+            self.assertEqual(len(rules), 2)
+            self.assertEqual(rules[::-1], [args[3:] for args in calls if args[:3] == ("ip", "rule", "del")])
+
     def test_backup_download(self):
         st, data = self.get("/api/backup/download?parts=settings,memories,cluster,tci,qso,cw,voice,bootpic,apps", 200)
         with tarfile.open(fileobj=io.BytesIO(data)) as tf:   # the Zello channels in it, its account and key not
             names = tf.getnames()
+        self.assertFalse(any("gma.conf" in name for name in names))
         self.assertIn("zello/channels.txt", names)
         self.assertFalse([n for n in names if "account" in n or n.endswith(".pem")], names)
         if hasattr(settings, "SVX_DIR"):                      # SVXConnect's settings in it, its key and certificate not

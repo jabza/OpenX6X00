@@ -11,6 +11,10 @@
  *    {"cmd":"disp_set","text":"apps_show_all","val":1}   all of them back
  *    {"cmd":"eth_get"}                                -> {"t":"eth", ...}
  *    {"cmd":"eth_set","dhcp":0|1,"ip":..,"mask":..,"gw":..,"dns":..}
+ *    {"cmd":"wifi_get"}                               -> {"t":"wifi","profiles":[{"uuid":...,"name":...,...}]}
+ *    {"cmd":"hotspot_get"}                            -> {"t":"hotspot","state":"off","reason":""}
+ *    {"cmd":"hotspot_set","on":true|false}
+ *    {"cmd":"wifi_set","uuid":...,"dhcp":0|1,"ip":..,"mask":..,"gw":..,"dns":..}
  *    {"cmd":"band_use","lo":hz,"hi":hz}               -> {"t":"band_use","use":0|1|2} (none, receive, transmit)
  *    {"cmd":"digi_lists"}                             -> {"t":"digi_lists","plan":p,"region":r,"lists":{"6":[[hz,own]...],..}}
  *    {"cmd":"calling_marks_get"}                      -> {"t":"calling_marks","plan":name,"region":r,"rows":[{"hz":hz,"label":text},...],...}
@@ -30,6 +34,7 @@
  *                                                        language, APP > Weather > Notices and Weather units
  *                                                        (METEO_UNITS_*). For the web Flights page (which leaves
  *                                                        "Country" aside) and the web Weather page
+ *    {"cmd":"readiness_get"}                          -> live station, clock, audio, mode and TX checks for Remote
  *    {"cmd":"station_get"}                            -> {"t":"station","callsign":"IU1ABC","qth":"JN45ma",
  *                                                        "qth_used":..,"src":"GPS"|"Phone"|"Locator"|"","tx":0|1}:
  *                                                        saved identity and the locator of station_position()
@@ -42,6 +47,8 @@
  */
 
 #include "cfg_socket.h"
+#include "settings_window.h"
+#include "key_bindings.h"
 #include "custom_markers.h"
 
 #include "cfg/settings_manager.h"
@@ -57,6 +64,8 @@
 extern "C" {
     #include "band_plan.h"
     #include "cJSON.h"
+    #include "channel_list.h"
+    #include "clock_sync.h"
     #include "control_owner.h"
     #include "countries.h"
     #include "digi_freqs.h"
@@ -96,6 +105,7 @@ static const struct {
     Parameter<int32_t> *p;
     int32_t             min, max;
 } disp_ints[] = {
+    {"wf_show", &cfg_sm.p_wf_show, 0, 1},
     {"wf_mode", &cfg_sm.p_wf_mode, 0, 1},
     {"wf_3d", &cfg_sm.p_wf_3d, 0, 1},             /* live, waterfall_view.c reads them at each draw */
     {"wf_3d_colors", &cfg_sm.p_wf_3d_colors, 0, 2},
@@ -124,6 +134,7 @@ static const struct {
     {"filter_color", &cfg_sm.p_filter_color, 0, 8},
     {"filter_shade", &cfg_sm.p_filter_shade, 0, 4},
     {"filter_shade_where", &cfg_sm.p_filter_shade_where, 0, 1},
+    {"vfo_line_width", &cfg_sm.p_vfo_line_width, 0, 2},
     {"spectrum_line_color", &cfg_sm.p_spectrum_line_color, -1, 0xffffff},
     {"spectrum_fill_color", &cfg_sm.p_spectrum_fill_color, -1, 0xffffff},
     {"spectrum_fill_gradient", &cfg_sm.p_spectrum_fill_gradient, 0, 1},
@@ -160,13 +171,16 @@ static const struct {
     {"freq_step_lo", &cfg_sm.p_freq_step_lo, 0, FREQ_STEPS_N - 1},  /* Main screen: Tuning steps, read at each FST */
     {"freq_step_hi", &cfg_sm.p_freq_step_hi, 0, FREQ_STEPS_N - 1},
     {"power_display", &cfg_sm.p_power_display, 0, 3},  /* Main screen: live, clock.c reads it */
+    {"ext_volt_warn", &cfg_sm.p_ext_volt_warn, 0, 255},
     {"callsign_show", &cfg_sm.p_callsign_show, 0, 1},  /* Main screen (#292): live, main_call.c follows it */
     {"freq_one_dot", &cfg_sm.p_freq_one_dot, 0, 1},    /* Main screen (#344): live, freq_strip.c follows it */
     {"cw_tune_place", &cfg_sm.p_cw_tune_place, 0, 1},  /* Main screen (#308): live, freq_strip.c follows it */
+    {"cw_tune_position", &cfg_sm.p_cw_tune_position, 0, 2},
     {"tx_outside_bands", &cfg_sm.p_tx_outside_bands, 0, 1},   /* TX Cal (#121): live, radio.c, info_bar.c and
                                                                  * freq_strip.c follow it */
     {"tx_ranges", &cfg_sm.p_tx_ranges, TX_RANGES_BANDS, TX_RANGES_OWN},  /* TX Cal (#247): the same; Own list reads
                                                                            * its file first (disp_apply) */
+    {"rx_only", &cfg_sm.p_rx_only, 0, 1},              /* TX Cal: live, as TX outside ham bands */
     {"wspr_hop", &cfg_sm.p_wspr_hop, 0, 1},             /* WSPR band hopping (#190), the web Digital modes page: */
     {"wspr_bands", &cfg_sm.p_wspr_bands, 0, WSPR_HOP_MAX},   /* live, dialog_wspr.c reads them at each cycle */
 #ifdef BOARD_X6200
@@ -213,7 +227,7 @@ static bool closeup_shown(const char *name) {
 /* LVGL thread */
 static void disp_apply(void *arg) {
     disp_set_t *d = (disp_set_t *)arg;
-    bool        tx = !strcmp(d->name, "tx_ranges") || !strcmp(d->name, "tx_outside_bands");
+    bool        tx = !strcmp(d->name, "tx_ranges") || !strcmp(d->name, "tx_outside_bands") || !strcmp(d->name, "rx_only");
 
     if (!strcmp(d->name, "tx_ranges") && d->val == TX_RANGES_OWN) {
         cfg_tx_ranges_load();       /* the file as it is now, as Settings does (#247) */
@@ -355,13 +369,13 @@ static int tx_own_fields(char *buf, size_t size) {
 
 /* LVGL thread, the socket's thread waiting: the hidden apps' set (a text setting is not read from another thread) */
 static void apps_hidden_cb(void *arg) {
-    *(uint32_t *)arg = apps_hidden_parse(cfg_sm.p_apps_hidden.get().c_str());
+    *(uint64_t *)arg = apps_hidden_parse(cfg_sm.p_apps_hidden.get().c_str());
 }
 
 /* ',"apps":[["modes","Modes",0],...]': the apps that can be hidden, in the APP grid's order, 1 for a hidden one.
  * Nothing when it would not fit whole or the GUI thread does not answer: the page then shows no Apps card */
 static int apps_fields(char *buf, size_t size) {
-    uint32_t hidden = 0;
+    uint64_t hidden = 0;
     size_t   need = 16;
     int      l;
 
@@ -428,7 +442,7 @@ static int eth_get(char *buf, size_t size) {
     return l;
 }
 
-static const char *eth_set(cJSON *req, eth_cfg_t *cfg) {
+static const char *ip_settings(cJSON *req, eth_cfg_t *cfg) {
     cJSON *dhcp = cJSON_GetObjectItemCaseSensitive(req, "dhcp");
 
     memset(cfg, 0, sizeof(*cfg));
@@ -450,6 +464,82 @@ static const char *eth_set(cJSON *req, eth_cfg_t *cfg) {
 
 static void eth_apply_cb(void *arg) {
     eth_apply((eth_cfg_t *)arg);
+}
+
+/* Changing mode can disconnect the browser. The password stays on the radio. */
+static const char *hotspot_request(cJSON *req, char *out, size_t size, int *len) {
+    struct Job {
+        bool set, on;
+        hotspot_state_t state;
+        const char *reason;
+    } job = {};
+    if (req) {
+        cJSON *on = cJSON_GetObjectItemCaseSensitive(req, "on");
+        if (!cJSON_IsBool(on)) return "Invalid hotspot switch";
+        job.set = true;
+        job.on = cJSON_IsTrue(on);
+    }
+    if (!scheduler_call([](void *arg) {
+            auto &j = *static_cast<Job *>(arg);
+            if (j.set) {
+                j.reason = wifi_hotspot_set(j.on);
+            } else {
+                j.state = wifi_hotspot()->state;
+                if (j.state == HOTSPOT_OFF) j.reason = wifi_hotspot_unavailable();
+            }
+        }, &job))
+        return "Busy, try again";
+    if (job.set) return job.reason;
+    static const char *states[] = {"off", "starting", "on", "stopping"};
+    *len = snprintf(out, size, "{\"t\":\"hotspot\",\"state\":\"%s\",\"reason\":\"%s\"}\n",
+                    states[job.state], job.reason ? job.reason : "");
+    return NULL;
+}
+
+/* Read NetworkManager on the GUI thread. The list can exceed OUT_SIZE and names need JSON escaping. */
+static const char *wifi_get(std::string &reply) {
+    std::vector<wifi_profile_t> profiles;
+    if (!scheduler_call([](void *arg) { *static_cast<std::vector<wifi_profile_t> *>(arg) = wifi_profiles(); }, &profiles))
+        return "Busy, try again";
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON *rows = cJSON_AddArrayToObject(root, "profiles");
+    bool ok = rows && cJSON_AddStringToObject(root, "t", "wifi");
+    for (const auto &profile : profiles) {
+        if (!ok) break;
+        cJSON *row = cJSON_CreateObject();
+        ok = row && cJSON_AddItemToArray(rows, row) &&
+             cJSON_AddStringToObject(row, "uuid", profile.uuid.c_str()) &&
+             cJSON_AddStringToObject(row, "name", profile.name.c_str()) &&
+             cJSON_AddBoolToObject(row, "active", profile.active) &&
+             cJSON_AddBoolToObject(row, "dhcp", profile.cfg.dhcp);
+        for (int i = 0; ok && i < ETH_FIELDS; i++)
+            ok = cJSON_AddStringToObject(row, eth_keys[i], profile.cfg.field[i]);
+    }
+    char *text = ok ? cJSON_PrintUnformatted(root) : NULL;
+    cJSON_Delete(root);
+    if (!text) return "No memory";
+    reply = text;
+    free(text);
+    reply += '\n';
+    return NULL;
+}
+
+static const char *wifi_set(cJSON *req) {
+    struct Job {
+        const char *uuid;
+        eth_cfg_t cfg;
+        const char *err;
+    } job = {};
+    job.uuid = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(req, "uuid"));
+    if (!job.uuid || !*job.uuid) return "Select a saved WiFi network";
+    if (const char *err = ip_settings(req, &job.cfg)) return err;
+    if (!scheduler_call([](void *arg) {
+            auto &j = *static_cast<Job *>(arg);
+            j.err = wifi_apply_ip(j.uuid, &j.cfg);
+        }, &job))
+        return "Busy, try again";
+    return job.err;
 }
 
 /* What the radio can do somewhere in [lo, hi] Hz (band_use: HF, the transverters that are on, the X6200's receive
@@ -670,8 +760,127 @@ static const char *station(cJSON *req, bool set, char *out, size_t size, int *l)
     return NULL;
 }
 
+/* One read of the operator's settings on the GUI thread. Query ntpd only on the socket thread. */
+static void readiness_cb(void *arg) {
+    cJSON      *o = (cJSON *)arg;
+    const char *app = main_screen_digital_app();
+    int         mic = radio_get_mic();
+    int32_t     hz;
+    char        why[128];
+
+    cJSON_AddStringToObject(o, "callsign", params.callsign.x);
+    cJSON_AddStringToObject(o, "grid", station_qth());
+    cJSON_AddStringToObject(o, "mic", mic == radio_mic_handle ? "Hand" : mic == radio_mic_builtin ? "Built-in" : "Auto");
+    cJSON_AddStringToObject(o, "app", app ? app : "");
+    cJSON_AddStringToObject(o, "mode", channels_mode_name((radio_mode_t)cfg_sm.cp_cur_mode.get()));
+    cJSON_AddBoolToObject(o, "train", cfg_sm.p_key_train.get());
+    const char *no = NULL;
+    if (radio_no_data()) no = "no data from the base";
+    else if (ctl_transmitting()) no = "radio transmitting";
+    else if (radio_is_listen_only()) no = "web SDR selected";
+    else if (radio_key_refused(&hz)) {
+        no = cfg_tx_refusal_text(hz, why, sizeof(why));
+        if (!no) no = "QO-100 with two IFs";    /* the X6200's base would key the dial, allowed or not (#394) */
+    }
+    cJSON_AddStringToObject(o, "refusal", no ? no : "");
+}
+
+static const char *readiness_get(char *out, size_t size, int *l) {
+    cJSON *o = cJSON_CreateObject();
+    if (!o) return "No memory";
+    if (!scheduler_call(readiness_cb, o)) {
+        cJSON_Delete(o);
+        return "Busy, try again";
+    }
+    clock_by_t keeper = clock_sync_keeper(NULL), by;
+    char       name[64];
+    time_t     when;
+    double     step;
+
+    cJSON_AddStringToObject(o, "t", "readiness");
+    cJSON_AddStringToObject(o, "clock", keeper == CLOCK_BY_NONE ? "" : clock_sync_by_name(keeper));
+    if (clock_sync_last(&by, name, sizeof(name), &when, &step)) {
+        cJSON_AddStringToObject(o, "last_by", clock_sync_by_name(by));
+        cJSON_AddNumberToObject(o, "last_sync", when);
+    }
+    char *text = cJSON_PrintUnformatted(o);
+    cJSON_Delete(o);
+    if (!text) return "No memory";
+    *l = snprintf(out, size, "%s\n", text);
+    free(text);
+    return NULL;
+}
+
+/* Only the radio knows which mic keys exist and which actions each list offers.
+ * Read and write on the GUI thread so a reply includes any edit just made. */
+struct keys_job {
+    const char *cmd;
+    cJSON *req;
+    const char *error;
+    std::string &reply;
+};
+
+static void keys_request(void *arg) {
+    auto &j = *static_cast<keys_job *>(arg);
+    if (!strcmp(j.cmd, "keys_reset")) {
+        settings_keys_reset();
+        return;
+    }
+    if (!strcmp(j.cmd, "keys_set")) {
+        cJSON *name = cJSON_GetObjectItemCaseSensitive(j.req, "name");
+        cJSON *val = cJSON_GetObjectItemCaseSensitive(j.req, "val");
+        j.error = "Invalid key or action";
+        if (!cJSON_IsString(name) || !cJSON_IsNumber(val) || val->valuedouble != val->valueint) return;
+        if (!strcmp(name->valuestring, "mic_updown")) {
+            if (val->valueint != 0 && val->valueint != 1) return;
+            cfg_sm.p_mic_updown.set(val->valueint);
+        } else if (!key_assign(key_by_name(name->valuestring), val->valueint)) {
+            return;
+        }
+        settings_keys_refresh();
+        j.error = nullptr;
+        return;
+    }
+
+    static const char *sections[] = {"short", "main", "long", "mic"};
+    cJSON *root = cJSON_CreateObject();
+    cJSON *rows = cJSON_AddArrayToObject(root, "rows");
+    bool ok = rows && cJSON_AddStringToObject(root, "t", "keys") &&
+              cJSON_AddNumberToObject(root, "default", KEY_DEFAULT) &&
+              cJSON_AddNumberToObject(root, "mic_updown", cfg_sm.p_mic_updown.get());
+    for (size_t i = 0; ok && i < key_binding_count; i++) {
+        const auto &b = key_bindings[i];
+        cJSON *row = cJSON_CreateObject();
+        ok = row && cJSON_AddItemToArray(rows, row) &&
+             cJSON_AddStringToObject(row, "name", b.name) && cJSON_AddStringToObject(row, "label", b.label) &&
+             cJSON_AddStringToObject(row, "section", sections[b.section]) && cJSON_AddNumberToObject(row, "val", *b.value);
+    }
+    for (auto section : {KEYS_SHORT, KEYS_MIC}) {
+        size_t n;
+        const auto *list = key_actions(section, &n);
+        cJSON *actions = cJSON_AddArrayToObject(root, section == KEYS_MIC ? "mic" : "front");
+        for (size_t i = 0; ok && i < n; i++) {
+            cJSON *a = cJSON_CreateObject();
+            ok = a && cJSON_AddItemToArray(actions, a) && cJSON_AddNumberToObject(a, "val", list[i].action) &&
+                 cJSON_AddStringToObject(a, "label", list[i].label);
+        }
+    }
+    char *text = ok ? cJSON_PrintUnformatted(root) : nullptr;
+    cJSON_Delete(root);
+    if (!text) {
+        j.error = "No memory";
+        return;
+    }
+    j.reply = text;
+    free(text);
+    j.reply += '\n';
+}
+
 /* The answer to one request line */
-static int handle_line(const char *line, char *out, size_t size) {
+static std::string handle_line(const char *line) {
+    char out[OUT_SIZE];
+    const size_t size = sizeof(out);
+    std::string reply;
     cJSON      *req  = cJSON_ParseWithOpts(line, NULL, true);
     cJSON      *name = cJSON_GetObjectItemCaseSensitive(req, "cmd");
     const char *err  = NULL;
@@ -688,6 +897,10 @@ static int handle_line(const char *line, char *out, size_t size) {
             err = "Busy, try again";
         else if (!(err = job.error))
             l = strlen(out);
+    } else if (!strcmp(name->valuestring, "keys_get") || !strcmp(name->valuestring, "keys_set") ||
+               !strcmp(name->valuestring, "keys_reset")) {
+        keys_job job{name->valuestring, req, nullptr, reply};
+        err = scheduler_call(keys_request, &job) ? job.error : "Busy, try again";
     } else if (!strcmp(name->valuestring, "disp_get")) {
         l = disp_get(out, size);
     } else if (!strcmp(name->valuestring, "disp_set")) {
@@ -698,8 +911,16 @@ static int handle_line(const char *line, char *out, size_t size) {
         l = eth_get(out, size);
     } else if (!strcmp(name->valuestring, "eth_set")) {
         eth_cfg_t cfg;
-        if (!(err = eth_set(req, &cfg)) && !scheduler_put(eth_apply_cb, &cfg, sizeof(cfg)))
+        if (!(err = ip_settings(req, &cfg)) && !scheduler_put(eth_apply_cb, &cfg, sizeof(cfg)))
             err = "Busy, try again";
+    } else if (!strcmp(name->valuestring, "hotspot_get")) {
+        err = hotspot_request(NULL, out, size, &l);
+    } else if (!strcmp(name->valuestring, "hotspot_set")) {
+        err = hotspot_request(req, out, size, &l);
+    } else if (!strcmp(name->valuestring, "wifi_get")) {
+        err = wifi_get(reply);
+    } else if (!strcmp(name->valuestring, "wifi_set")) {
+        err = wifi_set(req);
     } else if (!strcmp(name->valuestring, "band_use")) {
         err = band_use_get(req, out, size, &l);
     } else if (!strcmp(name->valuestring, "digi_lists")) {
@@ -710,6 +931,8 @@ static int handle_line(const char *line, char *out, size_t size) {
         err = tune(req);
     } else if (!strcmp(name->valuestring, "pos_get")) {
         err = pos_get(out, size, &l);
+    } else if (!strcmp(name->valuestring, "readiness_get")) {
+        err = readiness_get(out, size, &l);
     } else if (!strcmp(name->valuestring, "station_get")) {
         err = station(req, false, out, size, &l);
     } else if (!strcmp(name->valuestring, "station_pos")) {
@@ -727,13 +950,15 @@ static int handle_line(const char *line, char *out, size_t size) {
     }
     cJSON_Delete(req);
     if (err)
-        return snprintf(out, size, "{\"t\":\"err\",\"err\":\"%s\"}\n", err);
-    return l ? l : snprintf(out, size, "{\"t\":\"ok\"}\n");
+        l = snprintf(out, size, "{\"t\":\"err\",\"err\":\"%s\"}\n", err);
+    if (l) return l > 0 && l < (int)size ? std::string(out, l) : "";
+    if (!reply.empty()) return reply;
+    return "{\"t\":\"ok\"}\n";
 }
 
 /* One request per connection: a line in, a line out, the socket closes */
 static void serve(int fd) {
-    char   in[IN_SIZE], out[OUT_SIZE];   /* disp_get: every option, the themes' names, the band plan, the own list */
+    char   in[IN_SIZE];
     size_t n = 0;
     struct timeval tv = {3, 0};
 
@@ -751,9 +976,12 @@ static void serve(int fd) {
     char *nl = strchr(in, '\n');
     if (nl) {
         *nl  = 0;
-        int l = handle_line(in, out, sizeof(out));
-        if (l > 0 && l < (int)sizeof(out))
-            send(fd, out, l, MSG_NOSIGNAL);
+        std::string reply = handle_line(in);
+        for (size_t sent = 0; sent < reply.size();) {
+            ssize_t n = send(fd, reply.data() + sent, reply.size() - sent, MSG_NOSIGNAL);
+            if (n <= 0) break;
+            sent += n;
+        }
     }
     close(fd);
 }

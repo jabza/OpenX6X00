@@ -9,6 +9,7 @@
 #pragma once
 
 #include "lvgl/lvgl.h"
+#include "clock_zones.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,7 +24,10 @@ typedef enum {
 
 lv_obj_t * clock_init(lv_obj_t * parent);
 void clock_update_power(float ext, float bat, uint8_t cap, bool charge);
+/* The same of a reading that does not count yet (bat_watch.h): shown dimmed, never red, until the first that does */
+void clock_update_power_early(float ext, float bat, uint8_t cap, bool charge);
 float clock_battery_volts(void);
+bool clock_ext_low(float ext);   /* colour the external voltage when shown */
 void clock_power_get(float *ext, float *bat, uint8_t *cap, bool *charge);
 /* Battery time left or to full from bat_est.c, -1 none; approx shows "~" */
 void clock_update_estimate(int minutes, bool approx);
@@ -40,22 +44,13 @@ const char *clock_hm(const struct tm *tm, char *buf, size_t size);
 const char *clock_hms(time_t when, char *buf, size_t size);
 
 void clock_tz_init();
-void clock_tz_set(const char *posix);
+/* The zone's place in clock_zones: used from now on and kept */
+void clock_tz_set(size_t zone);
 /* A time zone was chosen once (Settings, the first-start guide): its file is there. A new card and a factory reset
  * have none, the clock then on UTC */
 bool clock_tz_chosen(void);
 
-/* The time zones offered (Settings > General > DATE / TIME, the first-start guide): a name and its POSIX TZ string for
- * clock_tz_set(). UTC first, then west to east; the strings differ, as the zone in use is found by its string */
-typedef struct {
-    const char *label;
-    const char *posix;
-} clock_zone_t;
-
-extern const clock_zone_t clock_zones[];
-extern const size_t       clock_zones_n;
-
-/* The zone in use (TZ) in clock_zones, 0 (UTC) when it is none of them */
+/* The zone in use, its place in clock_zones; 0 (UTC) when it is none of them */
 size_t clock_zone_now(void);
 
 /* The date and time fields (Settings > General > DATE / TIME, the first-start guide): day, month, year, hour, minute,

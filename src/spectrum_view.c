@@ -13,6 +13,7 @@
 #include "spectrum_view.h"
 
 #include "cfg/cfg_api.h"
+#include "cfg/scope_zoom.h"
 #include "filter_shade.h"
 #include "navtex_window.h"
 #include "wefax_window.h"
@@ -27,6 +28,7 @@
 #include "screen_light.h"
 #include "gui_styles.h"
 #include "lcd_panel.h"
+#include "matrix_code.h"
 #include "theme.h"
 #include "util.h"
 #include "waterfall_view.h"
@@ -39,7 +41,6 @@
 #include <string.h>
 
 #define POINTS      BOARD_DISP_W         /* points of the trace, one a pixel across the screen */
-#define SPAN_HZ     100000      /* shown at zoom 1 */
 #define TX_MIN      S4          /* the scale in TX, and the automatic one before the DSP sets it */
 #define TX_MAX      S9_20
 #define KEPT_SETTLE 8           /* traces after a retune not kept (kept_settle()) */
@@ -83,7 +84,7 @@ static int32_t          if_shift;
 static int32_t          notch_on;
 static int32_t          notch_hz;           /* with the sideband's sign */
 static int32_t          notch_half;
-static bool             vfo_line_on = true;
+static bool             vfo_line_cw;        /* CW or CW-R: the VFO line thin */
 
 /* Direct mode (DRM planes, spectrum shown): the trace is drawn on the primary plane
  * under the GUI, like the waterfall, and LVGL draws only the markers over it, again
@@ -92,14 +93,15 @@ static bool             vfo_line_on = true;
 static bool             direct;
 static uint32_t        *strip;
 static int32_t          strip_h;
-static int32_t          drawn_markers[17];
+static int32_t          drawn_markers[18];
 
 /* Pixels from the centre of a view w wide for hz, rounded either way from 0 (half up, a VFO
  * tuned below the centre of the Fixed view had its trace a pixel to the right) */
 static lv_coord_t hz_px(int32_t hz, lv_coord_t w) {
-    int32_t v = hz * zoom * w;
+    int32_t span = zoom_span_hz(zoom);
+    int32_t v = hz * w;
 
-    return (v + (v < 0 ? -SPAN_HZ / 2 : SPAN_HZ / 2)) / SPAN_HZ;
+    return (v + (v < 0 ? -span / 2 : span / 2)) / span;
 }
 
 /* Where the VFO is: the markers follow it (and the fixed waterfall view). In CW and CW-R from the oscillator the
@@ -149,7 +151,7 @@ static void levels(float *min, float *max) {
  * Centered mode: none kept. Before each refresh */
 static void keep_trace(void) {
     int32_t view = param_i_get(cfg_wf_mode) ? vfo_hz - if_shift - waterfall_view_shift() : 0;
-    int32_t span = SPAN_HZ / zoom;
+    int32_t span = zoom_span_hz(zoom);
 
     if (view != kept_view && view && kept_view && zoom == kept_zoom && abs(view - kept_view) < span) {
         int32_t n = LV_CLAMP(-POINTS, lround((view - kept_at) * POINTS / span), POINTS);
@@ -236,7 +238,8 @@ static lv_color_t fill_color(void) {
 /* The fill fading from its colour at the trace to the background at the bottom, the trace drawn
  * over it (after R1CBU's gradient fill, OpenX6100) */
 static bool fill_grad(void) {
-    return params.spectrum_filled.x && (param_i_get(cfg_spectrum_fill_gradient) || theme_shape.deck) &&   /* deck: always */
+    return params.spectrum_filled.x &&
+           (param_i_get(cfg_spectrum_fill_gradient) || theme_shape.deck || theme_shape.matrix) &&   /* those: always */
            !theme_shape.mono;                                                                           /* 1bit: bars */
 }
 
@@ -292,8 +295,10 @@ static void shade(lv_draw_ctx_t *ctx, const lv_draw_rect_dsc_t *dsc, lv_coord_t 
 /* Two decoder tones (audio Hz) as lines, on the passband's side */
 static void tone_lines(lv_draw_ctx_t *ctx, const lv_draw_line_dsc_t *dsc, lv_coord_t vfo_x, lv_coord_t top, lv_coord_t h,
                        lv_coord_t w, int32_t span, int32_t lo, int32_t hi) {
-    vline(ctx, dsc, vfo_x + w * (pass_lo > 0 ? lo : -lo) / span, top, h);
-    vline(ctx, dsc, vfo_x + w * (pass_hi > 0 ? hi : -hi) / span, top, h);
+    int side = filter_side(pass_lo, pass_hi);
+
+    vline(ctx, dsc, vfo_x + side * w * lo / span, top, h);
+    vline(ctx, dsc, vfo_x + side * w * hi / span, top, h);
 }
 
 /* The fill by level of the LVGL drawing: the columns written into the draw buffer, as direct_hole_cb writes its hole
@@ -316,6 +321,25 @@ static void level_columns(lv_draw_ctx_t *ctx, lv_coord_t x0, lv_coord_t top, lv_
             px->full = level_tab[y - top];
         }
     }
+}
+
+/* Matrix: its rain behind the trace (matrix_code.c). One for each way of drawing, each its own thread's; LVGL's is the
+ * main spectrum's or the walkie's bandscope, one of them is on the screen */
+static matrix_rain_t rain_lv, rain_direct;
+
+/* In the LVGL drawing: into the draw buffer, as level_columns writes there; inside the frame, if any */
+static void rain_columns(lv_draw_ctx_t *ctx, lv_obj_t *o) {
+    lv_coord_t         bw = lv_obj_get_style_border_width(o, LV_PART_MAIN);
+    lv_area_t          in = {o->coords.x1 + bw, o->coords.y1 + bw, o->coords.x2 - bw, o->coords.y2 - bw}, clip;
+    matrix_rain_view_t v = {.w = lv_obj_get_width(o), .h = lv_obj_get_height(o), .tx = data_tx,
+                            .out = (uint32_t *)ctx->buf, .x0 = o->coords.x1 - ctx->buf_area->x1,
+                            .y0 = o->coords.y1 - ctx->buf_area->y1, .dx = 1, .dy = lv_area_get_width(ctx->buf_area),
+                            .ground = lv_color_to32(lv_obj_get_style_bg_color(o, LV_PART_MAIN)) & 0xffffff};
+
+    if (!_lv_area_intersect(&clip, ctx->clip_area, ctx->buf_area) || !_lv_area_intersect(&clip, &clip, &in)) return;
+    lv_area_move(&clip, -o->coords.x1, -o->coords.y1);
+    v.clip = clip;
+    matrix_rain_draw(&rain_lv, &v);
 }
 
 /* The trace and its peaks: a line through the points, or a column under each when filled */
@@ -352,6 +376,7 @@ static void trace_draw(lv_draw_ctx_t *ctx, lv_obj_t *o, lv_coord_t shift, const 
     grad_dsc.bg_grad.stops[0].color = fill;
     grad_dsc.bg_grad.stops[1].color = bg;
 
+    if (theme_shape.matrix && !theme_shape.mono) rain_columns(ctx, o);   /* first: behind it all */
     if (lvl) level_columns(ctx, x0, top, w, h, min, max);   /* first: the peaks and the trace over it */
     for (int i = 0; i < POINTS; i++) {
         lv_coord_t x = x0 + i * w / POINTS;
@@ -433,7 +458,7 @@ void spectrum_draw_cb(lv_event_t *e) {
     lv_coord_t         shift = trace_px(w);
     lv_coord_t         vfo_x = o->coords.x1 + markers_px(w) + w / 2;
     lv_coord_t         dial_x = o->coords.x1 + dial_px(w) + w / 2;
-    int32_t            span = SPAN_HZ / zoom;
+    int32_t            span = zoom_span_hz(zoom);
     lv_draw_line_dsc_t line;
     lv_draw_rect_dsc_t band;
 
@@ -510,18 +535,17 @@ void spectrum_draw_cb(lv_event_t *e) {
         tone_lines(ctx, &line, vfo_x, top, h, w, span, 1075, 1925);
     }
 
-    /* The VFO line as the waterfall's, red while recording; none in CW */
-    line.width = 3;
+    /* The VFO line as the waterfall's (theme_vfo_line_w()), red while recording: thin in CW, where 3 px hid the
+     * signal tuned in and there was none (half a line down the screen, the waterfall's alone) */
+    line.width = theme_vfo_line_w(vfo_line_cw, param_i_get(cfg_vfo_line_width));
     line.color = recorder_is_on() ? TC(err_strong) : TC(vfo_line);
-    if (vfo_line_on && theme_shape.mono) {     /* 1bit: 1 px ink in a paper halo, readable over the bars */
+    if (theme_shape.mono && !vfo_line_cw) {     /* 1bit: 1 px ink in a paper halo, readable over the bars */
         line.color = TC(panel);
         vline(ctx, &line, dial_x, top, h);
         line.width = 1;
         line.color = TC(vfo_line);
-        vline(ctx, &line, dial_x, top, h);
-    } else if (vfo_line_on) {
-        vline(ctx, &line, dial_x, top, h);
     }
+    vline(ctx, &line, dial_x, top, h);
     if (o == obj && param_i_get(cfg_channel_marks)) spot_marks_spectrum(ctx, &o->coords, span);
 }
 
@@ -630,9 +654,9 @@ static void markers_check(void) {
     int32_t now[sizeof(drawn_markers) / sizeof(drawn_markers[0])] = {
         markers_px(POINTS), pass_lo, pass_hi, notch_on, notch_hz, notch_half,
         rtty_get_state(), params.rtty_center, params.rtty_shift,
-        dialog_navtex_is_active() | dialog_wefax_is_active() << 1, vfo_line_on, recorder_is_on(),
+        dialog_navtex_is_active() | dialog_wefax_is_active() << 1, vfo_line_cw, recorder_is_on(),
         zoom, param_i_get(cfg_filter_shade), param_i_get(cfg_filter_color), param_i_get(cfg_filter_shade_where),
-        dial_px(POINTS)
+        dial_px(POINTS), param_i_get(cfg_vfo_line_width)
     };
 
     if (memcmp(now, drawn_markers, sizeof(now))) {
@@ -700,6 +724,13 @@ static void direct_render(void) {
     int        from, to;
 
     pthread_mutex_lock(&data_mux);
+    if (theme_shape.matrix && !theme_shape.mono) {   /* behind it all; landscape x is the strip's row POINTS - 1 - x */
+        matrix_rain_view_t v = {.w = POINTS, .h = h, .tx = data_tx, .ground = bg & 0xffffff,
+                                .clip = {0, 0, POINTS - 1, h - 1}, .out = strip + (size_t)(POINTS - 1) * h, .dx = -h,
+                                .dy = 1};
+
+        matrix_rain_draw(&rain_direct, &v);
+    }
     if (params.spectrum_peak.x && !data_tx) {
         polyline(peak_db, 0, POINTS, min, max, shift, theme_shape.mono ? line : TC(off).full, false);
     }
@@ -785,7 +816,7 @@ static void on_notch_change(Subject *subj, void *user_data) {
 static void on_mode_change(Subject *subj, void *user_data) {
     radio_mode_t mode = subject_i_get((SubjectInt *)subj);
 
-    vfo_line_on = mode != radio_mode_cw && mode != radio_mode_cwr;
+    vfo_line_cw = mode == radio_mode_cw || mode == radio_mode_cwr;
 }
 
 static void on_lo_offset_change(Subject *subj, void *user_data) {
@@ -872,7 +903,7 @@ lv_obj_t *spectrum_init(lv_obj_t *parent) {
 /* The peaks follow the base when it moves: whole points, the rest added to the next move */
 static void shift_peaks(int32_t df) {
     uint64_t now = get_time();
-    uint16_t bin_hz = SPAN_HZ / POINTS / zoom;
+    uint16_t bin_hz = zoom_span_hz(zoom) / POINTS;
     int32_t  n;
 
     df += peak_rest_hz;
@@ -929,7 +960,7 @@ void spectrum_data(float *db, uint16_t size, bool tx, uint32_t base_freq, uint8_
 
 int32_t spectrum_span(float *vfo_at) {
     *vfo_at = 0.5f + (float)lo_px(false, POINTS) / POINTS;
-    return SPAN_HZ / zoom;
+    return zoom_span_hz(zoom);
 }
 
 void spectrum_min_max_reset() {

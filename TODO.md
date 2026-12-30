@@ -1,5 +1,70 @@
 # To do
 
+## X6100: NFM without the rattle in its middle, and its squelch, on a radio (#734, #727)
+
+On Xiegu's base 1.1.9 the LO is kept 12.5 kHz under the dial in NFM, by the base's IF shift (src/cfg/fm_shift.h,
+`SettingsManager::fm_look`): the receiver's own 0 Hz was in the middle of the FM channel. On every base of Xiegu's for
+the X6100 the GUI mutes FM at SQL's level, from its S-meter (src/fm_squelch.h, `radio_fm_squelch`). Host tests:
+tools/cursor_tune (the shift, on the real settings), tools/radio_wr12 (`make fm`, what radio.c sends), tools/hw_x6100
+(the base's registers), tools/scope_span (no reading of a TX for the squelch); the PC build with
+`HOST_STUB_IF_SHIFT=1`. Nothing has run on a radio. That the base leaves FM open is from #727 and from Xiegu's app,
+which has no register for an FM squelch either, not from the base itself. The bench X6100 has V1.1.8, which has no IF
+shift: V1.1.9 goes on it first. Before a release that has it:
+
+- **Transmitting first, V1.1.9, a dummy load, the lowest power, a second receiver**: NFM on 29.600 with the hand mic,
+  the PTT key and CAT, on VFO A and on B: on the frequency shown, not 12.5 kHz beside it, and nothing else there. Then
+  split, and a TX shift of -100 kHz: on the TX frequency shown.
+- **Receiving, V1.1.9, no antenna**: 27.415, 27.060 and 29.600 in NFM: noise alone, the S-meter at rest. The IF shift
+  turned to 0 there (MFK 2:4): the rattle is back. Xiegu's own system with its Center mode ON: the same rattle, OFF:
+  none. With an antenna: a station on the frequency shown, the line on it on the waterfall.
+- **The squelch, V1.1.8 and V1.1.9**: without an antenna SQL turned up until it is quiet, and the SQL at which that is.
+  A station opens it at once, its flutter does not chop it. No burst of noise after an over. VOL turned, the spoken
+  menus and a voice message played back with it closed; SQL 0 and a change to USB: heard at once.
+- **Where V1.1.9 transmits in split with an IF shift**: USB, a shift of 1 kHz set by hand, VFO B 5 kHz up: on the TX
+  frequency shown, or 1 kHz off. On it, NFM can have its shift in split and with a repeater's TX shift too
+  (`fm_lo_apart`).
+- **Around it**: USB, NFM and back, a BAND key, the VFO key, a zoom in, an SWR scan started in NFM, a restart: the
+  frequency shown is the one heard, no loud click, and an IF shift set in USB is back there.
+- **The patched base from r8 on, and an X6200**: NFM as before, the line in the middle, the squelch the base's.
+
+## QO-100: the satellite's frequencies on the screen, the converters' IF at the base, on a radio (#394)
+
+With Settings > General > QO-100 on and the dial on the RX converter's IF, the screen and the log have the satellite's
+frequencies (src/qo100.h, `radio_sat`). With two IFs the radio transmits elsewhere than on its dial: the X6100's base
+through its split, the X6200's by the GUI moving the VFO for what it keys, the WR12 in its bypass meanwhile. Host test:
+tools/radio_wr12 (`make qo100`); the PC build. Nothing has run on a radio. Before a release that has it, all of it into
+a dummy load, a second receiver on the frequency named, no converter connected until the last point:
+
+- **Off, the default**: 6 m, a TX shift, split and the log as before.
+- **One IF, 50.500 both ways, both radios**: dial 50.700 (10489.700 on the screen). PTT, the hand mic, CW and FT8 go out
+  on 50.700 at the PWR set. At 51.001 all of them are refused, the hand mic at 0 W.
+- **X6100, RX 50.500 and TX 28.500**: the same four on 28.700, split with VFO B 5 kHz up on 28.705, A/B in the middle of
+  it. Nothing on 50.700 at any moment, the first instant of the hand mic's PTT after a turn of the knob included.
+- **X6200, RX 50.500 and TX 28.500, then RX 739.500 with a WR12 and TX 51.000**: the PTT key on its side, CAT, FT8 and a
+  voice message on the TX IF. The hand mic, VOX and the KEY jack at 0 W, nothing on the RX IF. With the WR12: how long
+  from the key to the carrier, and the WR12 in its bypass before it and back out after, ten times in a row.
+- **With converters and a dish**: the lower beacon on 10489.500, a QSO in SSB and one in FT8, the two log lines.
+
+## X6100: the waterfall's Cursor, on a radio (#243)
+
+With Settings > Display > WATERFALL > Cursor on, the main dial's steps go into the base's IF shift and the LO stays,
+until the line would be more than 40 % of the span from it (src/cfg/cursor_tune.h, `SettingsManager::cursor_move`).
+Host tests: tools/cursor_tune (the dial on the real settings) and tools/radio_wr12 (`cursor_x6100`, what radio.c sends
+the base); the PC build with `HOST_STUB_IF_SHIFT=1`. Nothing has run on a radio. The bench X6100 has V1.1.8, which has no
+IF shift: V1.1.9 or the patched base goes on it first. Before a release that has it, transmitting included:
+
+- **Cursor off, the default**: the dial, the waterfall in Centered and in Fixed, and an IF shift set with the MFK, all as
+  before. On V1.1.8 and on an X6200 the row is not there.
+- **Cursor on, an antenna, V1.1.9 and the patched base**: a carrier on a known frequency (a time station) in CW and USB,
+  tuned over the whole span in steps of 10, 100 and 500 Hz. Zero beat at the same reading as with Cursor off; no click
+  and no gap at a step, at every 100 Hz with steps of 10 Hz, and where the LO moves; the birdies stand still until then.
+  The patched base cuts the shift it receives with to 100 Hz, V1.1.9's own is not known.
+- **Transmitting into a dummy load, the line near each end of the span**: a second receiver hears USB, CW and FT8 on the
+  frequency shown, and split on the other VFO's. The power as with Cursor off, and after the over the same signal at
+  the same place.
+- **Around it**: A/B, a BAND key, the dial over 7.040 and 14.070 with the mode from the band plan, a zoom in and Cursor
+  off with the line far out, a restart. The frequency shown is the one heard, each time.
+
 ## X6200: the digital modes' level comes down on base 1.2.4-rfg8, on a radio
 
 1.2.4-rfg8 takes the host's audio 8 dB louder. One FT8 transmission on it at 1.0 W, from the default level (0 dB), read

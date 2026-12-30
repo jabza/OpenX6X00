@@ -13,6 +13,7 @@
  */
 
 #include "dialog_field.h"
+#include "log_power.h"
 #include "voice.h"
 #include "adif.h"
 #include "band_plan.h"
@@ -21,6 +22,7 @@
 #include "buttons.h"
 #include "cb.h"
 #include "cfg/cfg_api.h"
+#include "cfg/digital_modes.h"
 #include "cluster/client.h"
 #include "cluster/spots.h"
 #include "cw_encoder.h"
@@ -32,10 +34,12 @@
 #include "field/qsy.h"
 #include "field/rbn.h"
 #include "field/refs.h"
+#include "field/sotamat.h"
 #include "ft8_udp.h"
 #include "jtty_tx.h"
 #include "olivia_tx.h"
 #include "psk_tx.h"
+#include "feld_hell.h"
 #include "rtty.h"
 #include "clock.h"
 #include "gps.h"
@@ -57,6 +61,7 @@
 #include "styles.h"
 #include "textarea_window.h"
 #include "theme.h"
+#include "tx_player.h"
 #include "util.h"
 #include "vol.h"
 
@@ -93,9 +98,8 @@
 #define WWFF_KEY    FIELD_DIR "/wwff.conf"
 #define LOGS_DIR    FIELD_DIR "/logs"
 #define HELPER      "x6100-field"
-#define WAVELOG_CONF FIELD_DIR "/wavelog.conf"   /* written by the web page (Wavelog) */
-#define WAVELOG_SYNC "x6100-wavelog sync 2>/dev/null"
-#define WAVELOG_RETRY (5 * 60 * 1000)   /* ms: the next try while QSOs wait for the network */
+#define UPLOAD_RETRY (5 * 60 * 1000)   /* ms: the next try while QSOs wait for the network */
+
 #define QRZ_AUTO_CONF FIELD_DIR "/qrz_auto.conf"   /* written by the web page (Field Ops): enabled=, gen= */
 #define QRZ_OUTBOX   FIELD_DIR "/qrz.outbox"       /* the upload notes x6100-qrz reads (flog.h) */
 #define QRZ_SYNC     "x6100-qrz sync%s 2>/dev/null"
@@ -135,6 +139,7 @@ static struct {
     bool        active;
     time_t      start;
     char        log[160];
+    char        spot[40], upload[64];   /* last spot and manual QRZ upload, without helper output */
 } st = {.prog = 'S'};
 static bool st_loaded;
 
@@ -175,6 +180,8 @@ static void prog_info_update(void);
 static void refresh(void);
 static bool map_here(void);
 static bool        kbd_open;
+static char        sm_text[SOTAMAT_LEN + 1];  /* this activation only */
+static lv_obj_t   *sm_box, *sm_message, *sm_freq, *sm_status;
 
 /* Reference screen */
 static lv_obj_t *info_ref, *info_name, *info_lines, *info_dot, *info_state;
@@ -360,6 +367,7 @@ static void state_save(void) {
     fprintf(f, "screen=%d\nhome=%s\nprog=%c\nactive=%d\nstart=%lld\nlog=%s\n", st.screen, tile_name(st.home_sel),
             st.prog,
             st.active, (long long)st.start, st.log);
+    fprintf(f, "spot=%s\nupload=%s\n", st.spot, st.upload);
     if (st.have_ref) {
         char pos[48] = "\t";     /* a castle with no position in the list: both empty, as in refs.tsv */
         if (!isnan(st.ref.lat) && !isnan(st.ref.lon))
@@ -398,6 +406,10 @@ static void state_load(void) {
             st.start = (time_t)atoll(v);
         else if (!strcmp(line, "log"))
             snprintf(st.log, sizeof(st.log), "%s", v);
+        else if (!strcmp(line, "spot"))
+            snprintf(st.spot, sizeof(st.spot), "%s", !strcmp(v, "Sending") ? "Unconfirmed" : v);
+        else if (!strcmp(line, "upload"))
+            snprintf(st.upload, sizeof(st.upload), "%s", !strcmp(v, "Sending") ? "Unconfirmed" : v);
         else if (!strcmp(line, "ref"))
             st.have_ref = field_ref_parse(v, &st.ref);
     }
@@ -455,7 +467,9 @@ static bool ref_text_ok(const char *r) {
 /* The mode of a QSO logged here: the digital app open (PSK31, Olivia, JTTY, RTTY...), else the radio's mode and
  * frequency; "" in USB-D or LSB-D with no app, away from FT8 and FT4 (field_qso_mode) */
 static const char *adif_mode(void) {
-    return field_qso_mode(main_screen_digital_app(), cparam_i_get(cfg_cur_mode), cparam_i_get(cfg_fg_freq));
+    /* On QO-100 (#394) the dial is its converter's IF: none of FT8's own frequencies */
+    return field_qso_mode(main_screen_digital_app(), cparam_i_get(cfg_cur_mode),
+                          radio_sat(NULL) ? 0 : cparam_i_get(cfg_fg_freq));
 }
 
 /* The mode on the screen and in a spot: the log's, DATA for a data mode it does not know */
@@ -471,18 +485,35 @@ static bool is_cw(void) {
 }
 
 /* Manual log from the panel or an activation. Only an open app knows its offset.
- * A mode inferred from a familiar dial frequency has no known offset. */
+ * A mode inferred from a familiar dial frequency has no known offset. On QO-100
+ * (#394) where the radio transmits, for log_where. */
 static int32_t log_frequency(void) {
-    const char *app = main_screen_digital_app();
+    const char *app  = main_screen_digital_app();
+    int32_t     dial = radio_tx_freq();
 
-    if (!app || is_cw()) return cparam_i_get(cfg_fg_freq);
-    int32_t dial = radio_tx_freq();
+    if (!app || is_cw()) return radio_sat(NULL) ? dial : cparam_i_get(cfg_fg_freq);
     if (!strcmp(app, "RTTY")) return rtty_log_freq();
     if (!strcmp(app, "PSK31") || !strcmp(app, "PSK63")) return dial + psk_tx_get_center();
     if (!strcmp(app, "Olivia") || !strcmp(app, "Contestia")) return dial + olivia_tx_get_center();
     if (!strcmp(app, "JTTY")) return dial + jtty_tx_get_freq();
+    if (!strcmp(app, "Feld Hell")) return dial + HELL_TONE_HZ;
     if (!strcmp(app, "FT8") || !strcmp(app, "FT4") || !strcmp(app, "FT2")) return dial + params.ft8_tx_freq.x;
-    return cparam_i_get(cfg_fg_freq);
+    return radio_sat(NULL) ? dial : cparam_i_get(cfg_fg_freq);
+}
+
+/* The QSO's frequency, on QO-100 (#394) the uplink, the downlink and the satellite's name */
+static void log_where(field_qso_t *q) {
+    radio_qso_t at = radio_qso(log_frequency());
+
+    q->tx_pwr     = log_power(radio_digi_cap() ? tx_player_power() : param_f_get(cfg_pwr));
+    q->freq_hz    = at.tx_hz;
+    q->freq_rx_hz = at.rx_hz;
+    snprintf(q->sat, sizeof(q->sat), "%s", at.sat);
+}
+
+/* What a spot says, kHz: on QO-100 the downlink, where the others listen */
+static double spot_khz(void) {
+    return radio_shown_hz(cparam_i_get(cfg_fg_freq)) / 1000.0;
 }
 
 /* The best position: radio GPS, else the phone's (the Panel page's GPS button), else the QTH locator. src: "GPS",
@@ -555,32 +586,37 @@ static int act_count(void) {
     return n;
 }
 
-static void freq_text(char *buf, size_t size, int32_t hz) {
-    snprintf(buf, size, "%d.%03d.%03d", hz / 1000000, hz / 1000 % 1000, hz % 1000);
+static void freq_text(char *buf, size_t size, int64_t hz) {
+    snprintf(buf, size, "%d.%03d.%03d", (int)(hz / 1000000), (int)(hz / 1000 % 1000), (int)(hz % 1000));
 }
 
 /* x6100-field jobs */
 
+static void update_done(const char *line);
 typedef void (*job_done_t)(const char *line);
 
 typedef struct {
     job_done_t done;
+    time_t     start;
     char       line[160];
 } job_result_t;
 
 typedef struct {
     job_done_t done;
+    time_t     start;
     char       cmd[400];
 } job_t;
 
 static void job_result_cb(void *arg) {
     job_result_t *r = arg;
-    r->done(r->line);
+    /* A spot or QRZ result from a previous activation must not follow us into the next. */
+    if (r->done == update_done || r->start == st.start)
+        r->done(r->line);
 }
 
 static void *job_thread(void *arg) {
     job_t       *j = arg;
-    job_result_t r = {.done = j->done, .line = "error no answer"};
+    job_result_t r = {.done = j->done, .start = j->start, .line = "error no answer"};
     FILE        *p = popen(j->cmd, "r");
 
     if (p) {
@@ -606,8 +642,9 @@ static bool job_start(job_done_t done, const char *fmt, ...) {
         msg_update_text_fmt("Field: wait, still busy");
         return false;
     }
-    j       = calloc(1, sizeof(*j));
-    j->done = done;
+    j        = calloc(1, sizeof(*j));
+    j->done  = done;
+    j->start = st.start;
     va_start(ap, fmt);
     vsnprintf(j->cmd, sizeof(j->cmd), fmt, ap);
     va_end(ap);
@@ -621,98 +658,137 @@ static bool job_start(job_done_t done, const char *fmt, ...) {
     return true;
 }
 
-/* Wavelog live upload: x6100-wavelog sends the new QSOs of the logs to the user's Wavelog (web page,
- * Operating > Wavelog), after each QSO, a minute after the start and every 5 minutes while some wait for
- * the network. A thread of its own, apart from the x6100-field jobs: a QSO logged during a list update
- * still goes. Switched off on the web page, nothing runs */
+/* Wavelog, eQSL and GMA read the day and activation logs. Each enabled service has its own worker
+ * and retry timer so a slow server never holds up another upload or the GUI. */
+typedef struct {
+    const char *name, *conf, *cmd;
+    unsigned    delay;
+    atomic_bool busy, again, loud;
+    lv_timer_t *timer;
+} log_upload_t;
 
-static atomic_bool wl_busy, wl_again, wl_loud;
-static lv_timer_t *wl_timer;
+static log_upload_t wavelog = {.name = "Wavelog", .conf = FIELD_DIR "/wavelog.conf",
+                               .cmd = "x6100-wavelog sync 2>/dev/null"};
+static log_upload_t eqsl = {.name = "eQSL", .conf = FIELD_DIR "/eqsl.conf",
+                            .cmd = "x6100-eqsl sync 2>/dev/null", .delay = 3};
+#ifdef HOST_BUILD
+#define GMA_LIVE BOARD_DATA "/run/x6100-gma.live"
+#else
+#define GMA_LIVE "/run/x6100-gma.live"
+#endif
+static log_upload_t gma = {.name = "GMA", .conf = GMA_LIVE,
+                           .cmd = "x6100-gma sync 2>/dev/null", .delay = 3};
 
-static void wavelog_kick(bool loud);
+typedef struct {
+    log_upload_t *upload;
+    bool          loud;
+    char          line[160];
+} upload_result_t;
 
-static void wavelog_retry_cb(lv_timer_t *t) {
-    wl_timer = NULL;    /* one shot: LVGL deletes it after this call */
-    wavelog_kick(false);
+static void upload_kick(log_upload_t *upload, bool loud);
+
+static void upload_retry_cb(lv_timer_t *t) {
+    log_upload_t *upload = t->user_data;
+    upload->timer = NULL;    /* one shot: LVGL deletes it after this call */
+    upload_kick(upload, false);
 }
 
-/* x6100-wavelog's line: "ok", "ok <n> <message>", "retry <n> <message>", "error <message>" or "off". What
- * was sent is always shown; a retry or an error only on the QSO that met it, not at every try */
-static void wavelog_done_cb(void *arg) {
-    const char *line  = arg, *text = strchr(line, ' ');
-    bool        sent  = !strncmp(line, "ok ", 3), retry = !strncmp(line, "retry ", 6);
-    bool        loud  = atomic_exchange(&wl_loud, false);
+/* "ok", "ok <n> <message>", "retry <n> <message>", "error <message>" or "off". What
+ * was sent is always shown; a retry or an error only on the QSO that met it. */
+static void upload_done_cb(void *arg) {
+    upload_result_t *result = arg;
+    log_upload_t    *upload = result->upload;
+    const char      *line = result->line, *text = strchr(line, ' ');
+    bool             sent = !strncmp(line, "ok ", 3), retry = !strncmp(line, "retry ", 6);
 
     if (text && (sent || retry))
         text = strchr(text + 1, ' ');   /* past the count */
-    if (text && (sent || loud))
+    if (text && (sent || result->loud))
         msg_schedule_long_text_fmt("%s", text + 1);
-    if (retry && !wl_timer) {
-        wl_timer = lv_timer_create(wavelog_retry_cb, WAVELOG_RETRY, NULL);
-        lv_timer_set_repeat_count(wl_timer, 1);
+    if (retry && !upload->timer) {
+        upload->timer = lv_timer_create(upload_retry_cb, UPLOAD_RETRY, upload);
+        lv_timer_set_repeat_count(upload->timer, 1);
     }
 }
 
-static void *wavelog_thread(void *arg) {
-    char  line[160];
-    FILE *p;
+static void *upload_thread(void *arg) {
+    log_upload_t *upload = arg;
+    upload_result_t result = {.upload = upload};
 
     do {    /* a QSO logged while the helper runs: once more, it reads the logs again */
-        atomic_store(&wl_again, false);
-        snprintf(line, sizeof(line), "error Wavelog: no answer");
-        if ((p = popen(WAVELOG_SYNC, "r"))) {
-            if (!fgets(line, sizeof(line), p))
-                snprintf(line, sizeof(line), "error Wavelog: no answer");
+        if (upload->delay)
+            sleep(upload->delay);
+        atomic_store(&upload->again, false);
+        result.loud = atomic_exchange(&upload->loud, false);
+        FILE *p = popen(upload->cmd, "r");
+        if (!p || !fgets(result.line, sizeof(result.line), p))
+            snprintf(result.line, sizeof(result.line), "error %s: no answer", upload->name);
+        if (p)
             pclose(p);
-        }
-    } while (atomic_load(&wl_again));
-    line[strcspn(line, "\r\n")] = 0;
-    atomic_store(&wl_busy, false);
-    scheduler_put(wavelog_done_cb, line, sizeof(line));
-    if (atomic_load(&wl_again))     /* asked for between the last run and now */
-        wavelog_kick(false);
+        result.line[strcspn(result.line, "\r\n")] = 0;
+        scheduler_put(upload_done_cb, &result, sizeof(result));
+    } while (atomic_load(&upload->again));
+    atomic_store(&upload->busy, false);
+    if (atomic_load(&upload->again))     /* asked for between the last run and now */
+        upload_kick(upload, false);
     return NULL;
 }
 
-/* enabled=1 in wavelog.conf: switched on on the web page */
-static bool wavelog_on(void) {
-    char  line[256];
-    bool  on = false;
-    FILE *f  = fopen(WAVELOG_CONF, "r");
+/* Any thread: loud for a QSO just logged, quiet for the retries */
+static void upload_kick(log_upload_t *upload, bool loud) {
+    pthread_t t;
+    bool      idle = false;
+    char      line[256];
+    bool      on = false;
+    FILE     *f = fopen(upload->conf, "r");
 
     if (!f)
-        return false;
+        return;
     while (!on && fgets(line, sizeof(line), f))
         on = !strncmp(line, "enabled=1", 9);
     fclose(f);
-    return on;
-}
-
-/* Any thread: loud for a QSO just logged, quiet for the retries */
-static void wavelog_kick(bool loud) {
-    pthread_t t;
-    bool      idle = false;
-
-    if (!wavelog_on())   /* not set up or off: no Python after every QSO */
+    if (!on)   /* off: no Python after every QSO */
         return;
     if (loud)
-        atomic_store(&wl_loud, true);
-    atomic_store(&wl_again, true);
-    if (!atomic_compare_exchange_strong(&wl_busy, &idle, true))
+        atomic_store(&upload->loud, true);
+    atomic_store(&upload->again, true);
+    if (!atomic_compare_exchange_strong(&upload->busy, &idle, true))
         return;
-    if (pthread_create(&t, NULL, wavelog_thread, NULL) != 0) {
-        atomic_store(&wl_busy, false);
+    if (pthread_create(&t, NULL, upload_thread, upload) != 0) {
+        atomic_store(&upload->busy, false);
         return;
     }
     pthread_detach(t);
 }
 
-static void wavelog_start_cb(lv_timer_t *t) {
-    wavelog_kick(false);    /* what waited at the last switch off */
+static void upload_logs(bool loud) {
+    upload_kick(&wavelog, loud);
+    upload_kick(&eqsl, loud);
+    upload_kick(&gma, loud);
 }
 
-void dialog_field_wavelog_start(void) {
-    lv_timer_set_repeat_count(lv_timer_create(wavelog_start_cb, 60000, NULL), 1);
+static void uploads_start_cb(lv_timer_t *t) {
+    upload_logs(false);    /* what waited at the last switch off */
+}
+
+/* Save atomically replaces the live switch in /run. Resume a paused queue even if
+ * the operator logs no more contacts. The normal worker owns subsequent retries. */
+static void gma_switch_cb(lv_timer_t *t) {
+    static ino_t seen;
+    struct stat  sb;
+
+    if (stat(GMA_LIVE, &sb) != 0) {
+        seen = 0;
+    } else if (seen != sb.st_ino) {
+        seen = sb.st_ino;
+        upload_kick(&gma, false);
+    }
+}
+
+void dialog_field_uploads_start(void) {
+    unlink(GMA_LIVE);   /* a GUI restart also ends live logging */
+    lv_timer_create(gma_switch_cb, 5000, NULL);
+    lv_timer_set_repeat_count(lv_timer_create(uploads_start_cb, 60000, NULL), 1);
 }
 
 /* QRZ Logbook automatic upload (#64): x6100-qrz sends the QSOs logged here to the QRZ.com logbook of their station
@@ -1270,6 +1346,15 @@ static button_data_t b_ref2   = {.type = BTN_TEXT_FN, .label_fn = ref2_label, .p
 static button_data_t b_ref3   = {.type = BTN_TEXT, .label = "(3:3)", .press = page_cb, .hold = page_back_cb};
 static button_data_t b_act1   = {.type = BTN_TEXT, .label = "(1:2)", .press = page_cb, .hold = page_back_cb};
 static button_data_t b_act2   = {.type = BTN_TEXT, .label = "(2:2)", .press = page_cb, .hold = page_back_cb};
+static void sm_text_cb(button_data_t *b);
+static void sm_band_cb(button_data_t *b);
+static void sm_prev_cb(button_data_t *b);
+static void sm_send_cb(button_data_t *b);
+static void sm_page(bool open);
+static button_data_t b_act3   = {.type = BTN_TEXT, .label = "(3:3)", .press = page_cb, .hold = page_back_cb};
+static button_data_t b_smtext = {.type = BTN_TEXT, .label = "SOTAmat\nText", .press = sm_text_cb};
+static button_data_t b_smband = {.type = BTN_TEXT, .label = "FT8\nBand", .press = sm_band_cb, .hold = sm_prev_cb};
+static button_data_t b_smsend = {.type = BTN_TEXT, .label = "Send 3x", .press = sm_send_cb};
 static button_data_t b_act    = {.type = BTN_TEXT_FN, .label_fn = activate_label, .press = activate_cb};
 static const char *spot_label(void);
 static button_data_t b_spot   = {.type = BTN_TEXT_FN, .label_fn = spot_label, .press = spot_cb};
@@ -1299,6 +1384,7 @@ static buttons_page_t page_ref2  = {.items = {&b_ref2, &b_update, &b_reccq, &b_c
 static buttons_page_t page_ref3  = {.items = {&b_ref3, &b_view, &b_zout, &b_zin, &b_back}};
 static buttons_page_t page_act1  = {.items = {&b_act1, &b_cq, &b_log, &b_spot, &b_back}};
 static buttons_page_t page_act2  = {.items = {&b_act2, &b_act, &b_band, &b_reccq, &b_back}};   /* b_book: LOG hidden */
+static buttons_page_t page_act3  = {.items = {&b_act3, &b_smtext, &b_smband, &b_smsend, &b_back}};
 static buttons_page_t page_bands = {.items = {&b_bands, &b_beacon, &b_tune, NULL, &b_back}};
 static buttons_page_t page_log   = {.items = {&b_logpg, &b_log, &b_qrz, &b_qrzprof, &b_back}};
 
@@ -1355,15 +1441,26 @@ static const char *ref2_label(void) {
     return map_here() ? "(2:3)" : "(2:2)";
 }
 
+static bool has_sotamat(void) {
+    return st.prog == 'S' || st.prog == 'P';
+}
+
+static void change_page(buttons_page_t *page) {
+    if (kbd_open) return;
+    if (sm_box || page == &page_act3) sm_page(page == &page_act3);
+    buttons_unload_page();
+    buttons_load_page(page);
+}
+
 static void page_cb(button_data_t *b) {
     buttons_page_t *next = b == &b_ref1   ? &page_ref2
                            : b == &b_ref2 ? (map_here() ? &page_ref3 : &page_ref1)
                            : b == &b_ref3 ? &page_ref1
                            : b == &b_act1 ? &page_act2
+                           : b == &b_act2 ? (has_sotamat() ? &page_act3 : &page_act1)
                                           : &page_act1;
 
-    buttons_unload_page();
-    buttons_load_page(next);
+    change_page(next);
 }
 
 /* Held: the page before (#317) */
@@ -1371,11 +1468,11 @@ static void page_back_cb(button_data_t *b) {
     buttons_page_t *prev = b == &b_ref1   ? (map_here() ? &page_ref3 : &page_ref2)
                            : b == &b_ref2 ? &page_ref1
                            : b == &b_ref3 ? &page_ref2
-                           : b == &b_act1 ? &page_act2
+                           : b == &b_act1 ? (has_sotamat() ? &page_act3 : &page_act2)
+                           : b == &b_act3 ? &page_act2
                                           : &page_act1;
 
-    buttons_unload_page();
-    buttons_load_page(prev);
+    change_page(prev);
 }
 
 static void view_cb(button_data_t *b) {
@@ -1413,6 +1510,7 @@ static void exit_cb(button_data_t *b) {
 }
 
 static void back_cb(button_data_t *b) {
+    if (sm_box && kbd_open) return;
     show(SCR_HOME);
 }
 
@@ -1885,8 +1983,8 @@ static void build_ref(void) {
 /* A program: the activation */
 
 static void act_update(void) {
-    char buf[64];
-    int  hz = cparam_i_get(cfg_fg_freq);
+    char    buf[64];
+    int64_t hz = radio_shown_hz(cparam_i_get(cfg_fg_freq));
 
     if (!act_freq)
         return;
@@ -1894,7 +1992,7 @@ static void act_update(void) {
     lv_label_set_text(act_band, band[0] ? band : "--");
     freq_text(buf, sizeof(buf), hz);
     lv_label_set_text(act_freq, buf);
-    lv_label_set_text(act_mode, shown_mode());
+    lv_label_set_text(act_mode, sotamat_active() ? "FT8" : shown_mode());
 
     /* S-meter: 9 S units of 6 dB, then +10 .. +40 */
     int db = meter_get_raw_db();
@@ -1995,6 +2093,8 @@ static void build_act(void) {
     act_update();
     lv_label_set_text(status, is_cw() ? "CQ calls in CW.  Log QSO: call [rst sent [rst rcvd]]"
                                       : "CQ sends your voice CQ (Rec CQ: page 2).  Log QSO: call [rst...]");
+    b_act1.label = has_sotamat() ? "(1:3)" : "(1:2)";
+    b_act2.label = has_sotamat() ? "(2:3)" : "(2:2)";
     buttons_load_page(&page_act1);
 }
 
@@ -2959,6 +3059,7 @@ static void chips_layout(void) {
 }
 
 static void show(screen_t s) {
+    if (sm_box) sm_page(false);
     units_take();       /* what is built from here on in the units of now */
     if (st.screen != s)
         sel = 0;
@@ -2997,7 +3098,7 @@ static void show(screen_t s) {
 }
 
 static void refresh(void) {
-    if (dialog.run)
+    if (dialog.run && !sm_box)   /* an updated log must not dismiss the SOTAmat page */
         show(st.screen);
 }
 
@@ -3018,7 +3119,7 @@ static bool wwff_key(void) {
 /* The spot on the program's site (POTA, WWBOTA, HOTA, WWFF); qrt: the activation ended. False for a programme
  * with no site of its own (progs[].site) */
 static bool spot_job(bool qrt) {
-    double      khz = cparam_i_get(cfg_fg_freq) / 1000.0;
+    double      khz = spot_khz();
     const char *m   = shown_mode();
     const char *cmd = st.ref.type == 'P' ? "pota-spot" : st.ref.type == 'H' ? "hota-spot" : st.ref.type == 'F' ? "wwff-spot" : NULL;
 
@@ -3038,7 +3139,8 @@ static bool spot_job(bool qrt) {
 static void qsy_cb(lv_timer_t *t) {
     bool moved;
 
-    if (!st.active || !prog_of(st.ref.type)->site || !qsy.spot_at) {
+    /* The three FT8 slots are not a move of the activation. */
+    if (sotamat_active() || !st.active || !prog_of(st.ref.type)->site || !qsy.spot_at) {
         return;
     }
     moved = abs(cparam_i_get(cfg_fg_freq) - spot_hz) >= 1000 || strcmp(shown_mode(), spot_mode);
@@ -3067,7 +3169,9 @@ static bool activation_start(void) {
         msg_update_text_fmt("Set your callsign in Settings");
         return false;
     }
+    sm_text[0] = 0;
     st.active = true;
+    st.spot[0] = st.upload[0] = 0;
     st.start  = time(NULL);
     spotted   = false;
     wwbota_id[0] = 0;
@@ -3127,6 +3231,13 @@ static void activate_cb(button_data_t *b) {
     activation_end();
 }
 
+static void spot_result(const char *result) {
+    if (st.active) {
+        snprintf(st.spot, sizeof(st.spot), "%s", result);
+        state_save();
+    }
+}
+
 static void spot_done(const char *line) {
     if (!strncmp(line, "ok", 2) && (!line[2] || line[2] == ' ')) {
         spotted = st.active;
@@ -3136,6 +3247,7 @@ static void spot_done(const char *line) {
                      line + 3);   /* it goes on a command line */
         line = "ok";
     }
+    spot_result(!strcmp(line, "ok") ? "Posted" : "Unconfirmed");
     msg_update_text_fmt("%s spot: %s", prog_name_of(st.ref.type), line);
 }
 
@@ -3154,6 +3266,7 @@ static void spot_to(bool cluster) {
     }
     if (cb_callsign(my_call())) {
         /* 26AT101 (cb.h): the programmes' sites and the DX clusters are for amateur calls */
+        spot_result("No spot with a CB callsign");
         msg_update_text_fmt("No spot with a CB callsign: amateur programmes only");
         return;
     }
@@ -3171,9 +3284,10 @@ static void spot_to(bool cluster) {
         const char *p = prog_name_of(st.ref.type);
         snprintf(comment, sizeof(comment), "%s %s %s", prog_of(st.ref.type)->spot ? prog_of(st.ref.type)->spot : p,
                  st.ref.ref, shown_mode());
-        if (cluster_client_send_spot(cparam_i_get(cfg_fg_freq) / 1000.0, my_call(), comment))
-            msg_update_text_fmt("%s spot on the DX clusters: %s %.1f %s", p, st.ref.ref,
-                                cparam_i_get(cfg_fg_freq) / 1000.0, shown_mode());
+        bool queued = cluster_client_send_spot(spot_khz(), my_call(), comment);
+        spot_result(queued ? "DX cluster queued" : "DX cluster unavailable");
+        if (queued)
+            msg_update_text_fmt("%s spot on the DX clusters: %s %.1f %s", p, st.ref.ref, spot_khz(), shown_mode());
         else
             msg_update_text_fmt("DX cluster not running: no %s spot", p);
         return;
@@ -3185,15 +3299,19 @@ static void spot_to(bool cluster) {
     qsy.spot_at = time(NULL);
     snprintf(comment, sizeof(comment), "%s %s %s", p, st.ref.ref, shown_mode());
     if (cluster)
-        cluster_client_send_spot(cparam_i_get(cfg_fg_freq) / 1000.0, my_call(), comment);   /* the DX clusters too */
+        cluster_client_send_spot(spot_khz(), my_call(), comment);   /* the DX clusters too */
     if ((st.ref.type == 'H' && !hota_key()) || (st.ref.type == 'F' && !wwff_key())) {
         /* cqhota.app and the WWFF Spotline take spots with the activator's own key only */
+        spot_result("No programme key");
         msg_update_text_fmt(cluster ? "%s spot on the DX clusters only: no %s key (web page, Field Ops)"
                                     : "No %s spot: no %s key (web page, Field Ops)", p, p);
         return;
     }
-    if (spot_job(false))
-        msg_update_text_fmt("%s spot: %s %.1f %s...", p, st.ref.ref, cparam_i_get(cfg_fg_freq) / 1000.0, shown_mode());
+    if (spot_job(false)) {
+        spot_result("Sending");
+        msg_update_text_fmt("%s spot: %s %.1f %s...", p, st.ref.ref, spot_khz(), shown_mode());
+    } else
+        spot_result("Not sent");
 }
 
 static void spot(void) {
@@ -3205,8 +3323,8 @@ static void spot_cb(button_data_t *b) {
         spot_armed    = true;
         spot_armed_at = time(NULL);
         buttons_refresh(&b_spot);
-        msg_update_text_fmt("Press Spot again to post %s %.1f %s", st.have_ref ? st.ref.ref : "",
-                            cparam_i_get(cfg_fg_freq) / 1000.0, shown_mode());
+        msg_update_text_fmt("Press Spot again to post %s %.1f %s", st.have_ref ? st.ref.ref : "", spot_khz(),
+                            shown_mode());
         return;
     }
     spot_armed = false;
@@ -3264,7 +3382,7 @@ static void udp_log(const field_qso_t *q, const field_station_t *sta) {
     char rec[1024], pwr[16];
 
     field_adif_record(rec, sizeof(rec), q, sta);
-    snprintf(pwr, sizeof(pwr), "%g", param_f_get(cfg_pwr));
+    snprintf(pwr, sizeof(pwr), "%g", q->tx_pwr);
     ft8_udp_log_record(q->t, q->call, q->grid, (uint64_t)q->freq_hz, q->mode, q->rst_s, q->rst_r, pwr, q->name,
                        sta->call, sta->grid, rec);
 }
@@ -3272,7 +3390,7 @@ static void udp_log(const field_qso_t *q, const field_station_t *sta) {
 /* The day's log, LOGS_DIR/YYYYMMDD.adi (UTC date of the QSO): every QSO outside Field Ops. udp: over WSJT-X UDP too */
 static bool day_log_add(const field_qso_t *q, const char *me, bool udp) {
     field_station_t sta = {0};
-    char            path[64];
+    char            path[sizeof(LOGS_DIR) + 32];
     struct tm       tm;
 
     snprintf(sta.call, sizeof(sta.call), "%s", me);
@@ -3283,17 +3401,11 @@ static bool day_log_add(const field_qso_t *q, const char *me, bool udp) {
         msg_schedule_text_ms(9000, "QSO not saved: %s", field_log_error(errno));   /* long: it scrolls */
         return false;
     }
-    wavelog_kick(true);
+    upload_logs(true);
     qrz_kick(true);
     if (udp)
         udp_log(q, &sta);
     return true;
-}
-
-/* The phone's logger outside Field Ops (QSOs in voice and so on): the day's log, on the radio's frequency, in the
- * mode of the digital app open or else the radio's (adif_mode) */
-bool dialog_field_qso_log(const char *text) {
-    return dialog_field_qso_log_ref(text, NULL);
 }
 
 /* 'A' for a GMA mountain, which only the list tells from a SOTA summit (DA/NI-001), a lighthouse (CEM-001) or a park
@@ -3306,10 +3418,11 @@ static char gma_ref(const char *ref) {
 }
 
 bool dialog_field_qso_log_ref(const char *text, const char *their_ref) {
-    field_qso_t     q   = {.t = time(NULL), .freq_hz = log_frequency()};
+    field_qso_t     q   = {.t = time(NULL)};
     const char     *rst = is_cw() ? "599" : "59";
     char            call[32] = "", rs[8] = "", rr[8] = "";
 
+    log_where(&q);
     parse_log_text(text, call, sizeof(call), rs, rr, &q);
     if (their_ref && field_ref_prog(their_ref)) {   /* a shape the log files under a programme, nothing else */
         snprintf(q.their_ref, sizeof(q.their_ref), "%s", their_ref);
@@ -3339,8 +3452,8 @@ bool dialog_field_qso_log_ref(const char *text, const char *their_ref) {
 /* Digital QSOs go through the same formatter as ft_log.adi (adif.c). */
 bool dialog_field_day_log(const qso_log_record_t *r) {
     field_qso_t q = adif_field_qso(r);
-    /* The FT8 window sends its FT8, FT4 and FT2 QSOs over UDP itself */
-    bool        udp = r->mode != MODE_FT8 && r->mode != MODE_FT4 && r->mode != MODE_FT2;
+    /* The FT8 window sends its FT8, FT4 and FT2 QSOs over UDP itself, all but a satellite's (#394) */
+    bool        udp = r->sat[0] || (r->mode != MODE_FT8 && r->mode != MODE_FT4 && r->mode != MODE_FT2);
 
     ensure_state();     /* the radio restarted in the middle of an activation, Field Ops not opened since */
     /* An activation going on: the QSO counts for it and goes in its log, as the voice QSOs
@@ -3353,14 +3466,14 @@ bool dialog_field_day_log(const qso_log_record_t *r) {
 /* A QSO in the log: false when the call is not a callsign */
 /* more: name, QTH, grid and country of the other station (the phone's QRZ lookup), or NULL */
 static bool log_add(const char *call_in, const char *rst_s, const char *rst_r, const field_qso_t *more) {
-    field_qso_t     q   = {.t = time(NULL), .freq_hz = log_frequency()};
-    field_station_t sta;
+    field_qso_t     q   = {.t = time(NULL)};
     const char     *rst = is_cw() ? "599" : "59";
     char            call[32];
 
     snprintf(call, sizeof(call), "%s", call_in);
     if (!st.active || !ref_ok(call))
         return false;
+    log_where(&q);
     for (char *p = call; *p; p++)
         *p = toupper((unsigned char)*p);
     snprintf(q.call, sizeof(q.call), "%s", call);
@@ -3379,6 +3492,24 @@ static bool log_add(const char *call_in, const char *rst_s, const char *rst_r, c
     return activation_log_add(&q, true);
 }
 
+/* The Panel binds logq (and its receipt) to the activation it shows. Check on the GUI thread
+ * immediately before writing. Older clients without a prefix still target the day log. */
+bool dialog_field_qso_log(const char *text) {
+    if (*text != '@')
+        return dialog_field_qso_log_ref(text, NULL);
+    ensure_state();
+    if (!st.active)
+        return text[1] == '|' && dialog_field_qso_log_ref(text + 2, NULL);
+
+    char prefix[64], call[32] = "", rs[8] = "", rr[8] = "";
+    field_qso_t more = {0};
+    snprintf(prefix, sizeof(prefix), "@%lld:%c:%s|", (long long)st.start, st.ref.type, st.ref.ref);
+    if (!st.have_ref || !st.log[0] || strncmp(text, prefix, strlen(prefix)))
+        return false;
+    parse_log_text(text + strlen(prefix), call, sizeof(call), rs, rr, &more);
+    return log_add(call, rs, rr, &more);
+}
+
 /* Into the activation's log, with the reference of the activation; the screen follows. udp: over WSJT-X UDP too */
 static bool activation_log_add(const field_qso_t *q, bool udp) {
     field_station_t sta;
@@ -3391,7 +3522,7 @@ static bool activation_log_add(const field_qso_t *q, bool udp) {
         msg_schedule_text_ms(9000, "QSO not saved: %s", field_log_error(errno));   /* long: it scrolls */
         return false;
     }
-    wavelog_kick(true);
+    upload_logs(true);
     qrz_kick(true);
     if (udp)
         udp_log(q, &sta);
@@ -3514,6 +3645,130 @@ static bool log_ok(void) {
 static bool kbd_cancel(void) {
     kbd_end();
     return true;
+}
+
+/* SOTA and POTA activation, page 3. Cover just the CQ box so the dial and
+ * the activation stay visible. The preset is separate from the spot in the text. */
+static cfg_digital_preset_t sm_presets[48];
+static int sm_count, sm_index;
+static int32_t sm_hz = 14074000;
+
+static void sm_ready(void) {
+    lv_label_set_text(sm_message, sm_text[0] ? sm_text : "Enter 13 characters");
+    if (!sm_count) {
+        lv_label_set_text(sm_status, "No FT8 frequencies configured");
+        return;
+    }
+    sm_hz = sm_presets[sm_index].freq;
+    lv_label_set_text_fmt(sm_freq, "FT8  %s   %.4f MHz   USB-D", field_band(sm_hz), sm_hz / 1e6);
+    lv_label_set_text_fmt(sm_status, "%.1f W    Check the clock before sending", tx_player_power());
+}
+
+static void sm_buttons(void) {
+    bool active = sotamat_active();
+    buttons_disabled(&b_smtext, active);
+    buttons_disabled(&b_smband, active || !sm_count);
+    b_smsend.label = active ? "Stop" : "Send 3x";
+    buttons_disabled(&b_smsend, !sm_count);
+    buttons_mark(&b_smsend, active);
+}
+
+static void sm_page(bool open) {
+    if (!open) {
+        sotamat_finish(true);
+        lv_obj_del(sm_box);
+        sm_box = NULL;
+        return;
+    }
+    sm_count = cfg_digital_list(CFG_DIG_TYPE_FT8, sm_presets, ARRAY_SIZE(sm_presets));
+    sm_index = 0;
+    for (int i = 1; i < sm_count; i++)
+        if (abs(sm_presets[i].freq - sm_hz) < abs(sm_presets[sm_index].freq - sm_hz)) sm_index = i;
+
+    sm_box = panel(body, 21, 111, 558, body_h - STATUS_H - 130);
+    lv_obj_set_style_border_color(sm_box, prog_accent(), 0);
+    lv_label_set_text(label(sm_box, VF(24), prog_accent(), 14, 8, 526), "SOTAmat message from the phone app");
+    sm_message = label(sm_box, VF(40), TC(text), 14, 44, 526);
+    sm_freq = label(sm_box, VF(28), TC(text), 14, 104, 526);
+    sm_status = label(sm_box, VF(22), TC(text_dim), 14, 154, 526);
+    sm_ready();
+    sm_buttons();
+}
+
+static bool sm_text_ok(void) {
+    const char *text = textarea_window_get();
+    const char *why = sotamat_check(text);
+    if (why) {
+        msg_update_text_fmt("%s", why);
+        return false;
+    }
+    memcpy(sm_text, text, sizeof(sm_text));
+    kbd_end();
+    sm_ready();
+    return true;
+}
+
+static void sm_text_cb(button_data_t *b) {
+    if (kbd_open || sotamat_active()) return;
+    kbd_open = true;
+    lv_group_remove_obj(dialog.obj);
+    textarea_window_open_w_label(sm_text_ok, kbd_cancel, "SOTAmat: ");
+    textarea_window_set(sm_text);  /* leave room for a 14th character so it can be refused */
+}
+
+static void sm_band_step(int dir) {
+    if (kbd_open || sotamat_active() || !sm_count) return;
+    sm_index = (sm_index + sm_count + dir) % sm_count;
+    sm_ready();
+}
+
+static void sm_band_cb(button_data_t *b) {
+    sm_band_step(1);
+}
+
+static void sm_prev_cb(button_data_t *b) {
+    sm_band_step(-1);
+}
+
+static void sm_poll(bool stop) {
+    bool done = sotamat_finish(stop);
+    int sent = sotamat_sent();
+
+    if (done) {
+        sm_buttons();
+        lv_label_set_text_fmt(sm_status, "%s   %d / %d sent", sent == SOTAMAT_SENDS ? "Finished" : "Stopped",
+                              sent, SOTAMAT_SENDS);
+    } else {
+        lv_label_set_text_fmt(sm_status, "%s   %d / %d sent   %.1f W", radio_get_modem() ? "TX" : "Waiting",
+                              sent, SOTAMAT_SENDS, tx_player_power());
+    }
+}
+
+void dialog_field_stop_sotamat(void) {
+    if (sotamat_active()) {
+        sm_poll(true);
+        act_update();
+    }
+}
+
+static void sm_send_cb(button_data_t *b) {
+    if (kbd_open || !sm_count) return;
+    if (sotamat_active()) {
+        dialog_field_stop_sotamat();
+        return;
+    }
+    if (dialog_msg_voice_get_state() != MSG_VOICE_OFF || cw_encoder_state() != CW_ENCODER_IDLE) {
+        msg_update_text_fmt("Stop voice or CW first");
+        return;
+    }
+    const char *why = sotamat_start(sm_text, sm_hz);
+    if (why) {
+        msg_update_text_fmt("%s", why);
+        return;
+    }
+    sm_buttons();
+    sm_poll(false);
+    act_update();
 }
 
 static void log_cb(button_data_t *b) {
@@ -3904,7 +4159,7 @@ void dialog_field_test_beacon(int band) {
         msg_update_text_fmt("Test beacon: the radio is transmitting");
         return;
     }
-    if (radio_no_data()) {      /* none from the base (#152): before the dial moves, as QRSS3 */
+    if (radio_no_data()) {      /* none from the base (#152): before the dial moves, as QRSS */
         msg_update_text_fmt("Test beacon on %s: no data from the base", field_band_name(band));
         return;
     }
@@ -3990,17 +4245,22 @@ static void qrz_done(const char *line) {
     char reason[80] = "";
 
     if (sscanf(line, "ok %d %d %d %79[^\n]", &sent, &dup, &bad, reason) >= 2) {
+        snprintf(st.upload, sizeof(st.upload), "%d sent, %d already there, %d refused", sent, dup, bad);
         msg_update_text_fmt("QRZ: %d sent, %d already there%s", sent, dup, bad ? ", some refused" : "");
         if (bad)    /* QRZ took the others; the first reason it gave */
             msg_schedule_text_ms(6000, "QRZ refused %d: %s", bad, reason);
     }
     else if (!strcmp(line, "error no QRZ key")) {
         /* the message holds 127 characters: the notice goes in two steps */
+        strcpy(st.upload, "No QRZ profile");
         msg_update_text_fmt("No QRZ profile: add it on the web page, Field Ops");
         msg_schedule_text_ms(8000, "Uploading needs a QRZ.com Logbook API key, which QRZ.com only gives with a paid "
                                    "QRZ.com subscription (XML level or higher).");
-    } else
+    } else {
+        strcpy(st.upload, "Unconfirmed");
         msg_update_text_fmt("QRZ: %s", line);
+    }
+    state_save();
 }
 
 static void qrz_cb(button_data_t *b) {
@@ -4008,8 +4268,11 @@ static void qrz_cb(button_data_t *b) {
         msg_update_text_fmt("No log to upload");
         return;
     }
-    if (job_start(qrz_done, HELPER " qrz-upload '%s'", st.log))
+    if (job_start(qrz_done, HELPER " qrz-upload '%s'", st.log)) {
+        strcpy(st.upload, "Sending");
+        state_save();
         msg_update_text_fmt("Uploading the log to QRZ...");
+    }
 }
 
 /* The QRZ Logbook profiles (qrz.conf, written on the web page: call1/key1 .. call3/key3, active=N;
@@ -4326,6 +4589,7 @@ static void timer_cb(lv_timer_t *t) {
     }
     maps_tick(now);
     maps_badge(head_maps);
+    if (sotamat_active()) sm_poll(false);
     msg_voice_poll(false);
     log_watch();
     chips_update();   /* the app or the radio's own keys may change them too */
@@ -4416,6 +4680,7 @@ static void construct_cb(lv_obj_t *parent) {
 
 static void destruct_cb(void) {
     cq_level_adj = false;
+    if (sm_box) sm_page(false);
     msg_voice_poll(true);   /* never leaves a recording open or the radio keyed */
     if (kbd_open) {
         textarea_window_close();

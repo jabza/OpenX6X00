@@ -144,6 +144,12 @@ extern "C" {
     X(finder_band,       0xf87171, 0xff5050, 0x830000, 0xff5050) /* app waterfalls: passband */ \
     X(finder_cursor,     0x34d399, 0x50ff50, 0x008300, 0x50ff50) \
     \
+    /* the 3D waterfall (waterfall_view.c) */ \
+    X(d3_grid,           0x2c3848, 0x2c3848, 0x2c3848, 0x2c3848) /* the lines on its floor */ \
+    X(d3_wall,           0x222c3a, 0x222c3a, 0x222c3a, 0x222c3a) /* and on its walls */ \
+    X(d3_trace,          0xff4020, 0xff4020, 0xff4020, 0xff4020) /* 3D colours Strength: the newest trace */ \
+    X(d3_ramp,           0x000000, 0x000000, 0x000000, 0x000000) /* and the traces in this colour by brightness; black: from blue to red */ \
+    \
     /* the screensaver (screen_saver.c): on black in every theme, the film's green */ \
     X(saver_bg,          0x000000, 0x000000, 0x000000, 0x000000) /* its ground */ \
     X(saver,             0x00ff40, 0x00ff40, 0x00ff40, 0x00ff40) /* Matrix rain: the trail, fading into the ground */ \
@@ -201,6 +207,11 @@ typedef struct {
     bool    btn_caps;       /* that text in capitals, a unit after a number kept ("FILTER HIGH 2950 Hz") */
     bool    rule;           /* accent line under the top bar and over the active button (Holo) */
     bool    codec;          /* Codec: the S-meter as a SIGNAL bar of segments, the scale under it (smeter.c) */
+    bool    matrix;         /* Matrix: its boxes drawn as a monitor's glass, the SIGNAL bar in blocks, the screensaver's
+                             * rain behind the spectrum (matrix_code.c) */
+    /* A backdrop of the theme's own behind the 3D waterfall's traces (Matrix: its rain); see d3_backdrop in
+     * waterfall_view.c. Called by the thread that draws the 3D picture */
+    void (*backdrop)(uint32_t *out, int dx, int dy, int w, int h, uint32_t ground, int16_t *lo, int16_t *hi);
     bool    vision;         /* VISION: big type for weak eyes, a low top bar, a tall frequency strip, the S-meter on a row of its own */
 #define VISION_FONT_STEPS 3 /* VISION: every font this many sizes up, apps and Settings too (fonts_scale) */
     bool    ops_room;       /* Ops Room (a theme's "ops_room": true): the clock as the activity timer in 7-segment
@@ -218,6 +229,15 @@ typedef struct {
 } theme_shape_t;
 
 extern theme_shape_t theme_shape;
+
+/* The VFO line's width in px, one rule for the spectrum and the waterfall, so it is one line down the screen: 1, 3 or
+ * 5 px as Settings > Display > MAIN SCREEN > VFO line width has it (choice 0 to 2; 3 px unless changed), and always
+ * 1 px in CW, where the signal tuned in is under it. It was 3 px on the spectrum and none in CW (the line stopped
+ * halfway up the screen), and on the waterfall 3 to 7 px with the zoom, in CW too. The 1bit theme draws its own, 1 px
+ * of ink in a 3 px halo */
+static inline int theme_vfo_line_w(bool cw, int32_t choice) {
+    return cw ? 1 : choice <= 0 ? 1 : choice == 1 ? 3 : 5;
+}
 extern bool theme_amber;          /* Amber Trey (theme_amber.inc): its display (lcd_panel.c) */
 #define THEME_AMBER_NAME "Amber Trey"
 

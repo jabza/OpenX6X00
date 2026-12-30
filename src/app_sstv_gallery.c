@@ -258,6 +258,11 @@ static void gallery_show(void)
     lv_obj_set_style_pad_left(list, 12, LV_PART_ITEMS);
     lv_obj_set_style_text_color(list, TC(text_mute), LV_PART_ITEMS | LV_STATE_EDITED);
     lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, LV_PART_ITEMS | LV_STATE_EDITED);
+    if (theme_shape.matrix) {       /* as CHANNELS (dialog_channels.c) */
+        lv_obj_set_style_text_color(list, TC(sel_text), LV_PART_ITEMS | LV_STATE_EDITED);
+        lv_obj_set_style_bg_color(list, TC(sel_bg), LV_PART_ITEMS | LV_STATE_EDITED);
+        lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_EDITED);
+    }
     list_fill();
     lv_obj_add_event_cb(list, list_pressed_cb, LV_EVENT_PRESSED, NULL);
     focus(list);

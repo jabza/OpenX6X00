@@ -37,12 +37,14 @@ int main(void) {
             /* text() of button_bar.cpp holds 32 bytes; CW's edges have four digits at most (key tone 1200) */
             check(snprintf(label, sizeof(label), "%s:\n%i-%i Hz", p[i].name, (int)p[i].low, (int)p[i].high) < 29, m, i,
                   "a label too long");
-            /* a width as the name says the edges' width */
+            /* a name says what the preset is for, not its width again ("1.8 kHz", as up to v0.3.17.5): the second
+             * line has the edges. Short enough for a button, and once in a mode */
             float w;
             char  unit[4];
-            if (sscanf(p[i].name, "%f %3s", &w, unit) == 2)
-                check((int)(w * (strcmp(unit, "kHz") ? 1 : 1000) + 0.5f) == p[i].high - p[i].low, m, i,
-                      "the name's width is not the edges'");
+            check(p[i].name[0] && strlen(p[i].name) <= 10, m, i, "no name, or one too long for the button");
+            check(!(sscanf(p[i].name, "%f %3s", &w, unit) == 2 && (!strcmp(unit, "Hz") || !strcmp(unit, "kHz"))), m, i,
+                  "a width for a name");
+            for (int k = 0; k < i; k++) check(strcmp(p[i].name, p[k].name) != 0, m, i, "a name twice in one mode");
         }
     }
     check(filter_presets(radio_mode_lsb) == filter_presets(radio_mode_usb), 0, 0, "LSB and USB keep one filter");

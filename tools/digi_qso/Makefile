@@ -8,7 +8,7 @@ FILES := build/rtty_freq.inc build/rtty_send.inc build/digi_qso.inc build/psk.in
          $(SRC)/rtty_macro.c $(SRC)/rtty_tx.c $(SRC)/cw_parse.c $(SRC)/qth/qth.c $(SRC)/adif.c $(SRC)/field/flog.c $(SRC)/field/refs.c
 
 test: build/digi_qso_test
-	rm -f build/qso_log.db build/day.adi build/activation.adi
+	rm -f build/qso_log.db build/day.adi build/activation.adi build/state
 	./build/digi_qso_test
 
 # RTTY's logged frequency and the sideband it takes, PSK save callback and Field Ops log selection.
@@ -21,9 +21,13 @@ build/psk.inc: $(SRC)/dialog_psk.c
 	awk '/^static void log_press_cb\(.*;$$/; /^static button_data_t btn_log =/,/^};$$/; \
 	     /^static buttons_page_t page_6 =/,/^};$$/; /^static void log_press_cb\(.*\)$$/,/^}$$/' $< > $@
 
-build/day.inc: $(SRC)/dialog_field.c
+build/day.inc: $(SRC)/dialog_field.c Makefile
 	mkdir -p build
-	awk '/^static int32_t log_frequency\(/,/^}$$/; /^static char gma_ref\(/,/^}$$/; /^bool dialog_field_qso_log_ref\(/,/^}$$/; /^(void|bool) dialog_field_day_log\(/,/^}$$/' $< > $@
+	awk '/^typedef enum .* screen_t;|^#define PROG_LETTERS/; /Kept on the SD card/,/^static bool st_loaded;/; \
+	     /^static void (state_load|ensure_state|parse_log_text)\(/,/^}$$/; /^static bool (ref_ok|log_add)\(/,/^}$$/; \
+	     /^static bool activation_log_add\(.* {$$/,/^}$$/; \
+	     /^static int32_t log_frequency\(/,/^}$$/; /^static void log_where\(/,/^}$$/; /^static char gma_ref\(/,/^}$$/; \
+	     /^bool dialog_field_qso_log(_ref)?\(/,/^}$$/; /^(void|bool) dialog_field_day_log\(/,/^}$$/' $< > $@
 
 # The screen and radio headers pull in LVGL, liquid and ft8lib.
 build/%.inc: $(SRC)/%.c

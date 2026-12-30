@@ -89,6 +89,8 @@ lv_res_t lv_async_call_cancel(lv_async_cb_t, void *);
         function(screen, "void main_screen_toggle_split(") +
         function(buttons, "static void agc_hold(") +
         function(radio, "static int32_t vfo_freq(bool in_use) {") +
+        function(radio, "static int32_t tx_vfo_freq(void) {") +
+        function(radio, "static qo100_t sat_conv(void) {") +
         function(radio, "int32_t radio_tx_freq(void) {"))
     (d / "group_picker.inc").write_text(
         section(settings, "static void band_key_group_cb(", "static uint8_t make_station("))
@@ -144,8 +146,10 @@ def compile_tests(d, board):
     objects = []
     for path in ["src/cfg/memory.cpp", d / "band_keep_live.c", d / "plan.c", "src/cfg/ham_bands.c", "src/cfg/tx_ranges.c", "src/cfg/smeter_att.c",
                  "src/cfg/lo_offset.c", "src/cfg/apps_list.c", "src/cfg/kbd_devices.c", "src/boot_cw.c", "src/cw_decoder/morse_code.c",
+                 "src/qo100.c",
                  "src/cfg/db.cpp", "src/cfg/storage_policy.cpp", "src/cfg/pending_writes.cpp",
-                 "src/cfg/subject.cpp", "src/cfg/parameter_api.cpp", "src/cfg/settings_manager.cpp", "src/cfg/settings_manager_api.cpp"]:
+                 "src/cfg/subject.cpp", "src/cfg/parameter_api.cpp", "src/cfg/settings_manager.cpp", "src/cfg/settings_manager_api.cpp",
+                 "src/cfg/digital_modes.cpp"]:
         obj = d / (Path(path).stem + ".o")
         compiler = [*cc, "-std=gnu11"] if str(path).endswith(".c") else [*cxx, "-std=c++20"]
         run(*compiler, *common, *cflags, "-c", path, "-o", obj)
@@ -160,7 +164,8 @@ def check_legacy(d):
     out = run(d / "legacy", capture=True)
     assert "same=1" in out and "state again=1" in out and "same as on A=1" in out, out
     assert "B=30000000 A=29500000 band=10m" in out, out
-    assert "80m, 60m, 40m CW, 40m SSB, 30m, 20m CW, 20m SSB, 17m, 15m, 12m, CB A, CB B, CB C, CB D, 10m, 6m" in out, out
+    # One stop a band: 40 m, 20 m and CB are in parts in the list, and were two, two and four stops up to v0.3.17.5
+    assert "80m, 60m, 40m SSB, 30m, 20m SSB, 17m, 15m, 12m, CB A, 10m, 6m, 160m" in out, out
     for line in out.splitlines():
         if "dial outside the band chosen:" in line:
             assert line.endswith(": 0"), line
@@ -222,7 +227,7 @@ def main():
             prepare(d)
             compile_tests(d, board)
             check_legacy(d)
-            for case in ("walk", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
+            for case in ("walk", "round", "apps", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
                          "outside", "occupied", "dial", "dial_regions", "controls", "rows", "dial_plans",
                          "kept", "kept_stay", "cat_vfo", "edges", "save", "reload", "restore"):
                 run(d / "keys", case, d / "test.db")

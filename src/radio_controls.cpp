@@ -100,7 +100,6 @@ static const struct {
     {CTRL_DNF_AUTO, &cfg_sm.p_dnf_auto, "DNF auto: %s", "Off", "On"},
     {CTRL_NB, &cfg_sm.p_nb, "NB: %s", "Off", "On"},
     {CTRL_NR, &cfg_sm.p_nr, "NR: %s", "Off", "On"},
-    {CTRL_CW_DECODER, &cfg_sm.p_cw_decoder, "CW decoder: %s", "Off", "On"},
     {CTRL_CW_TUNE, &cfg_sm.p_cw_tune, "CW tune: %s", "Off", "On"},
     {CTRL_WF_MODE, &cfg_sm.p_wf_mode, "Waterfall: %s", "Centered", "Fixed"},
     {CTRL_WF_3D, &cfg_sm.p_wf_3d, "Waterfall 3D: %s", "Off", "On"},
@@ -158,7 +157,7 @@ static bool from_table(cfg_ctrl_t ctrl, int32_t diff, char *buf, size_t size) {
             if (diff) {
                 int32_t step = s.step ? s.step : s.ctrl == CTRL_FILTER_BW ? filter_bw_step() : filter_high_step();
 
-                s.p->set(align(v + diff * step, step));
+                cfg_sm.filter_turn(*s.p, diff, step);
                 v = s.p->get();
             }
             snprintf(buf, size, s.fmt, v);
@@ -212,13 +211,16 @@ bool controls_encoder_update(cfg_ctrl_t ctrl, int32_t diff, std::string &msg) {
             snprintf(buf, size, "Volume: %i", radio_change_vol(diff));
             break;
 
-        case CTRL_SPECTRUM_FACTOR:      /* zoom x1 x2 x4 x8: a step doubles or halves it */
+        case CTRL_SPECTRUM_FACTOR:
             i = cfg_sm.p_mode_zoom.get();
             if (diff) {
-                cfg_sm.p_mode_zoom.set(diff > 0 ? i << diff : i >> -diff);
+                cfg_sm.p_mode_zoom.set(zoom_step(i, diff));
                 i = cfg_sm.p_mode_zoom.get();
             }
-            snprintf(buf, size, "Zoom: x%i", i);
+            if (zoom_wide(i))
+                snprintf(buf, size, "Zoom: %i kHz", zoom_span_hz(i) / 1000);
+            else
+                snprintf(buf, size, "Zoom: x%i", i);
             break;
 
         case CTRL_COMP:
@@ -233,6 +235,11 @@ bool controls_encoder_update(cfg_ctrl_t ctrl, int32_t diff, std::string &msg) {
         case CTRL_IAMBIC_MODE:  /* A, B, Ultimatic where the base has it */
             i = cycle(cfg_sm.cp_iambic_mode, iambic_modes(), diff);
             snprintf(buf, size, "Iambic mode: %s", params_iambic_mode_str_ger((radio_iambic_mode_t)i));
+            break;
+
+        case CTRL_CW_DECODER:   /* Off, DeepCW, classic */
+            cycle(cfg_sm.cp_cw_reader, CW_READER_COUNT, diff);
+            snprintf(buf, size, "CW decoder: %s", controls_cw_decoder_text());
             break;
 
         case CTRL_RTTY_RATE:
@@ -326,7 +333,8 @@ bool controls_encoder_update(cfg_ctrl_t ctrl, int32_t diff, std::string &msg) {
 
         case CTRL_IF_SHIFT:
             if (if_shift_supported()) {
-                snprintf(buf, size, "IF shift: %i Hz", turn(cfg_sm.p_band_if_shift, diff, 100));
+                cfg_sm.if_shift_set(align(cfg_sm.p_band_if_shift.get() + diff * 100, 100));
+                snprintf(buf, size, "IF shift: %i Hz", cfg_sm.p_band_if_shift.get());
             } else {
                 msg_update_text_fmt("IF shift is not supported");
                 return false;
@@ -416,8 +424,15 @@ void controls_cycle_key_iambic_mode(button_data_t *data) {
     cfg_sm.cp_iambic_mode.set((cfg_sm.cp_iambic_mode.get() + 1) % iambic_modes());
 }
 
-void controls_toggle_cw_decoder(button_data_t *data) {
-    flip(cfg_sm.p_cw_decoder);
+void controls_cycle_cw_decoder(button_data_t *data) {
+    cycle(cfg_sm.cp_cw_reader, CW_READER_COUNT, 1);
+    if (cfg_sm.cp_cw_reader.get() == CW_READER_DEEP && !cw_reads_deep()) {
+        msg_update_text_fmt("DeepCW is not on this card: Classic");
+    }
+}
+
+const char *controls_cw_decoder_text(void) {
+    return cfg_sm.cp_cw_reader.get() == CW_READER_OFF ? "Off" : cw_reads_deep() ? "DeepCW" : "Classic";
 }
 
 void controls_toggle_cw_tuner(button_data_t *data) {
@@ -456,13 +471,13 @@ void controls_toggle_wf_3d(button_data_t *data) {
     flip(cfg_sm.p_wf_3d);
 }
 
-/* Span +/- buttons: wider span = lower zoom (1/2/4/8) */
+/* Span +/- buttons follow the MFK. */
 void controls_span_wider(button_data_t *data) {
-    cfg_sm.p_mode_zoom.set(cfg_sm.p_mode_zoom.get() >> 1);
+    cfg_sm.p_mode_zoom.set(zoom_step(cfg_sm.p_mode_zoom.get(), -1));
 }
 
 void controls_span_narrower(button_data_t *data) {
-    cfg_sm.p_mode_zoom.set(cfg_sm.p_mode_zoom.get() << 1);
+    cfg_sm.p_mode_zoom.set(zoom_step(cfg_sm.p_mode_zoom.get(), 1));
 }
 
 /* CW ZAP: tune so that the signal the decoder hears sits on the key tone, to 10 Hz. A tone above the key tone

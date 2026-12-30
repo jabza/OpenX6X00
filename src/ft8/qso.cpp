@@ -79,12 +79,13 @@ bool Candidate::heard_near(float freq_hz) {
     return freq_hz > 0.0f && _freq_hz > 0.0f && std::fabs(freq_hz - _freq_hz) <= FREE_TEXT_HZ;
 }
 
-std::string Candidate::callsign() {
+const std::string &Candidate::callsign() const {
     return _remote_callsign;
 }
 
-bool Candidate::is_finished() {
-    return (_last_rx_type == FTX_MSG_TYPE_73) || (_last_rx_type == FTX_MSG_TYPE_RR73);
+bool Candidate::signing_off() {
+    return _last_rx_type == FTX_MSG_TYPE_R_REPORT || _last_rx_type == FTX_MSG_TYPE_73 ||
+           _last_rx_type == FTX_MSG_TYPE_RR73;
 }
 
 /* Ended (logged, nothing begun since), and a slot of ours since its station's last message: our
@@ -96,7 +97,7 @@ bool Candidate::is_over() {
 
 /* One more slot without its message: true once our last try (RR73 and 73 go once) had its answer slot, and a slot spare */
 bool Candidate::quiet_slot(int max_repeats) {
-    int tries = (_last_rx_type == FTX_MSG_TYPE_R_REPORT || is_finished()) ? 1 : max_repeats;
+    int tries = signing_off() ? 1 : max_repeats;
     return tries > 0 && ++_quiet_slots > 2 * tries + 1;
 }
 
@@ -625,16 +626,18 @@ bool FTxQsoProcessor::take_ahead(std::string call) {
 
 /* Check the actual opening message before taking over a QSO. Even two valid calls
  * can fail together (/P with /R), or the encoder can fall back to free text. */
-bool FTxQsoProcessor::start_call(const char *call, ftx_tx_msg_t *tx_msg) {
+bool FTxQsoProcessor::can_call(const char *call) {
     if (_hound || !ftx_call_valid(call) || !ftx_call_valid(_local_callsign.c_str()) || _local_callsign == call)
         return false;
 
     auto text = make_answer_text(FTX_MSG_TYPE_CQ, call, _local_callsign, DEFAULT_SNR, _local_qth, _local_std, false);
     ftx_message_t msg;
-    if (ftx_encode_text(&msg, NULL, text.c_str()) != FTX_MESSAGE_RC_OK ||
-        ftx_message_get_type(&msg) != (_local_std ? FTX_MESSAGE_TYPE_STANDARD : FTX_MESSAGE_TYPE_NONSTD_CALL))
-        return false;
+    return ftx_encode_text(&msg, NULL, text.c_str()) == FTX_MESSAGE_RC_OK &&
+           ftx_message_get_type(&msg) == (_local_std ? FTX_MESSAGE_TYPE_STANDARD : FTX_MESSAGE_TYPE_NONSTD_CALL);
+}
 
+bool FTxQsoProcessor::start_call(const char *call, ftx_tx_msg_t *tx_msg) {
+    if (!can_call(call)) return false;
     ftx_msg_meta_t meta = {};
     meta.type = FTX_MSG_TYPE_CQ;
     meta.local_snr = DEFAULT_SNR;
@@ -645,7 +648,7 @@ bool FTxQsoProcessor::start_call(const char *call, ftx_tx_msg_t *tx_msg) {
 
 /* A row pressed. One with no call in it (free text, a call we know only as "<...>") is nobody's: its answer had no
  * call to go to, " Q1QQQ JO21" went out as free text and "... Q1QQQ JO21" did not encode at all (#228) */
-void FTxQsoProcessor::start_qso(ftx_msg_meta_t *meta, ftx_tx_msg_t *tx_msg) {
+void FTxQsoProcessor::start_qso(const ftx_msg_meta_t *meta, ftx_tx_msg_t *tx_msg) {
     if (!meta->call_de[0] || is_unknown_call(meta->call_de)) return;
     auto type = meta->type;
     if (!meta->to_me) {
@@ -762,6 +765,14 @@ bool FTxQsoProcessor::has_current() {
     return _cur_candidate != NULL;
 }
 
+const char *FTxQsoProcessor::exchange_call() {
+    return _cur_candidate && !_cur_candidate->signing_off() ? _cur_candidate->callsign().c_str() : nullptr;
+}
+
+bool FTxQsoProcessor::ready_for_cq() {
+    return !_cur_candidate || _cur_candidate->is_over();
+}
+
 /* With a non-standard call of ours (KF0QGT/6Y) the answers are WSJT-X's: those without a report go as type 4,
  * "<W1ABC> KF0QGT/6Y" and "<W1ABC> KF0QGT/6Y RR73", our call in plain text, so that a station that has not heard us
  * learns it; there is no grid. The reports go as type 1, our call as a hash: "W1ABC <KF0QGT/6Y> -05" on the air.
@@ -870,8 +881,12 @@ void ftx_qso_processor_add_rx_text(FTxQsoProcessor *p, const char *text, const i
     p->add_rx_text(text, snr, meta, tx_msg);
 }
 
-void ftx_qso_processor_start_qso(FTxQsoProcessor *p, ftx_msg_meta_t *meta, ftx_tx_msg_t *tx_msg) {
+void ftx_qso_processor_start_qso(FTxQsoProcessor *p, const ftx_msg_meta_t *meta, ftx_tx_msg_t *tx_msg) {
     p->start_qso(meta, tx_msg);
+}
+
+bool ftx_qso_processor_can_call(FTxQsoProcessor *p, const char *call) {
+    return p->can_call(call);
 }
 
 bool ftx_qso_processor_start_call(FTxQsoProcessor *p, const char *call, ftx_tx_msg_t *tx_msg) {
@@ -889,4 +904,12 @@ bool ftx_qso_processor_force_save_qso(FTxQsoProcessor *p) {
 bool ftx_qso_processor_has_current(FTxQsoProcessor *p) {
     if (!p) return false;
     return p->has_current();
+}
+
+bool ftx_qso_processor_ready_for_cq(FTxQsoProcessor *p) {
+    return p->ready_for_cq();
+}
+
+const char *ftx_qso_processor_exchange_call(FTxQsoProcessor *p) {
+    return p->exchange_call();
 }

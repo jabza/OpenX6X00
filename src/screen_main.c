@@ -10,6 +10,8 @@
  */
 
 #include "screen_main.h"
+#include "sdr.h"
+#include "sdr_ui.h"
 #include "board.h"
 #include "voice.h"
 #include "voice_focus.h"
@@ -24,6 +26,7 @@
 #include "waterfall_view.h"
 #include "util.h"
 #include "radio.h"
+#include "qo100.h"
 #include "gui_events.h"
 #include "msg_box.h"
 #include "msg_note.h"
@@ -53,7 +56,9 @@
 #include "cw_encoder.h"
 #include "charger_step.h"
 #include "dial_lock.h"
+#include "key_bindings.h"
 #include "dialog_cw_kbd.h"
+#include "dialog_cw_console.h"
 #include "winlink.h"
 #include "winlink_mail.h"
 #include "voice_messages.h"
@@ -76,11 +81,15 @@
 #include "ops_room.h"
 #include "dialog_snake.h"
 #include "qth_entry.h"
+#include "channel_save.h"
+#include "text_popup.h"
 #include "recorder_window.h"
 #include "wifi_window.h"
 #include "dialog_psk.h"
+#include "dialog_hell.h"
 #include "dialog_olivia.h"
 #include "dialog_jtty.h"
+#include "dialog_ale.h"
 #include "app_sstv.h"
 #include "dialog_cluster.h"
 #include "cluster/client.h"
@@ -108,6 +117,7 @@
 #include "button_bar.h"
 #include "recorder.h"
 #include "cfg/cfg_api.h"
+#include "cfg/scope_zoom.h"
 #include "walkie.h"
 #include "cfg/memory.h"
 #include "knob_info.h"
@@ -120,7 +130,9 @@
 #include "dialog_hfdl.h"
 #include "dialog_zello.h"
 #include "dialog_meteo.h"
+#include "dialog_swl.h"
 #include "dialog_svx.h"
+#include "dialog_dv.h"
 #include "dialog_dmr.h"
 #include "voice_net.h"
 #include "first_start.h"
@@ -211,13 +223,14 @@ static void freq_lock_update(void) {
     freq_strip_set_lock(dial.user);
 }
 
-/* The user's lock, and the setting that brings it back at the next start: written here only, so with the user's
- * lock alone */
-static void set_user_lock(bool lock) {
-    dial.user = lock;
-    if (param_i_get(cfg_dial_lock) != dial_lock_saved(&dial))
-        param_i_set(cfg_dial_lock, dial_lock_saved(&dial));
+/* A band, mode or VFO change can bring back a different user lock. */
+static void on_dial_lock(Subject *subj, void *data) {
+    dial.user = cparam_i_get(cfg_dial_lock);
     freq_lock_update();
+}
+
+static void set_user_lock(bool lock) {
+    cparam_i_set(cfg_dial_lock, lock);
 }
 
 static bool toggle_freq_lock(void) {
@@ -508,6 +521,21 @@ static void swl_save_channel(void) {
     }
 }
 
+/* "Save channel" (FST held, unless Settings > Keys gave it something else): the same, but the name asked first, the
+ * station's offered. With a window open, or a text box of RTTY's or the marker's, there is no place for the keyboard,
+ * and the walkie screen (its Step held) is worked with a thumb: saved at once then, as "SWL: save channel" does */
+static void channel_save(void) {
+    broadcast_match_t   first[BROADCAST_MAX_MATCHES];
+    int                 local;
+
+    if (dialog_type_is_run(dialog_channel_save)) return;    /* held again with the name open: that one goes on */
+    if (dialog_is_run() || textarea_window_is_open() || walkie_on()) {
+        swl_save_channel();
+        return;
+    }
+    channel_save_start(obj, swl_find(cparam_i_get(cfg_fg_freq), first, &local) > 0 ? first[0].station : NULL);
+}
+
 /* Memories 1-9 are the hand mic's (long press on a digit); the backup one keeps the radio
  * as it was while an app moves it, and says nothing */
 void mem_load(uint16_t id) {
@@ -552,6 +580,21 @@ static void voice_mode_now(char *out, size_t size) {
 
 static void say_band(void);
 
+/* What is said after it there: ", uplink 2400.245 on VFO A", or ", no TX" where the radio may not; "" elsewhere */
+static const char *uplink_text(char *out, size_t size) {
+    radio_sat_t s;
+    char        f[32];
+
+    out[0] = '\0';
+    if (radio_sat(&s) && s.tx_ok) {
+        voice_freq_text(s.up, f, sizeof(f));
+        snprintf(out, size, ", uplink %s on VFO %c", f, s.tx_b ? 'B' : 'A');
+    } else if (radio_sat(NULL)) {
+        snprintf(out, size, ", no TX");
+    }
+    return out;
+}
+
 /* The power key's tap with speech on: the open window's text, or on the main screen where the radio is ("14.074, U S B,
  * VFO A, 20 meters, 10:42, battery 80 percent"). A blind operator has no use for the screen off/on it does otherwise */
 static void say_screen(void) {
@@ -566,16 +609,16 @@ static void say_screen(void) {
         return;
     }
 
-    char        f[32], m[32], t[16], bat[48] = "", band[32] = "";
+    char        f[32], m[32], t[16], bat[48] = "", band[32] = "", up[64];
     const char *l = info_params_vfo_label_get();
-    const char *bn = ft8_udp_band_name(cparam_i_get(cfg_fg_freq));
+    const char *bn = radio_sat(NULL) ? NULL : ft8_udp_band_name(cparam_i_get(cfg_fg_freq));
     time_t      now = time(NULL);
     struct tm   tm;
     float       ext, volts;
     uint8_t     cap;
     bool        charge;
 
-    voice_freq_text(cparam_i_get(cfg_fg_freq), f, sizeof(f));
+    voice_freq_text(radio_shown_hz(cparam_i_get(cfg_fg_freq)), f, sizeof(f));
     voice_mode_text(channels_mode_name(cparam_i_get(cfg_cur_mode)), m, sizeof(m));
     localtime_r(&now, &tm);
     clock_hm(&tm, t, sizeof(t));
@@ -587,18 +630,21 @@ static void say_screen(void) {
         size_t n = strlen(bn);
 
         if (bn[n - 1] == 'm') snprintf(band, sizeof(band), ", %.*s meters", (int)(n - 1), bn);
+    } else if (radio_sat(NULL)) {
+        snprintf(band, sizeof(band), ", " QO100_NAME);
     }
     char ipt[80], addr[96] = "";
 
     voice_ip_text(ipt, sizeof(ipt));
     if (ipt[0]) snprintf(addr, sizeof(addr), ", WiFi address %s", ipt);
-    voice_say_text_fmt("%s, %s, %s%s%s, %s%s%s%s%s%s", f, m, strncmp(l, "SPL-", 4) == 0 ? "Split " : "VFO ", l + 4,
-                       band, t, bat, subject_i_get(freq_lock) ? ", dial locked" : "", addr, tail[0] ? ". " : "", tail);
+    voice_say_text_fmt("%s, %s, %s%s%s%s, %s%s%s%s%s%s", f, m, strncmp(l, "SPL-", 4) == 0 ? "Split " : "VFO ", l + 4,
+                       band, uplink_text(up, sizeof(up)), t, bat, subject_i_get(freq_lock) ? ", dial locked" : "", addr,
+                       tail[0] ? ". " : "", tail);
 }
 
 /* "VFO-B" said "VFO B, 14.074", "SPL-A" "Split A, ..." */
 static void say_vfo(void) {
-    char        vfo[32], f[32];
+    char        vfo[32], f[32], up[64];
     const char *l = info_params_vfo_label_get();
 
     if (strncmp(l, "SPL-", 4) == 0) {
@@ -608,8 +654,8 @@ static void say_vfo(void) {
     } else {
         snprintf(vfo, sizeof(vfo), "%s", l);
     }
-    voice_freq_text(cparam_i_get(cfg_fg_freq), f, sizeof(f));
-    voice_say_text_fmt("%s, %s", vfo, f);
+    voice_freq_text(radio_shown_hz(cparam_i_get(cfg_fg_freq)), f, sizeof(f));
+    voice_say_text_fmt("%s, %s%s", vfo, f, uplink_text(up, sizeof(up)));
 }
 
 static void tiny_vfo(void) {
@@ -674,11 +720,10 @@ static bool toggle_cparam(ComputedParamInt *p) {
 /* Band up/down, unless an app holds the band; the app hears of it anyway */
 /* Spoken feedback: "20 meters, 14.074, U S B", the band the radio is on now */
 static void say_band(void) {
-        int32_t     freq = cparam_i_get(cfg_fg_freq);
-        const char *band = ft8_udp_band_name(freq);
+        const char *band = radio_sat(NULL) ? QO100_NAME : ft8_udp_band_name(cparam_i_get(cfg_fg_freq));
         char        f[32], m[32], b[32];
 
-        voice_freq_text(freq, f, sizeof(f));
+        voice_freq_text(radio_shown_hz(cparam_i_get(cfg_fg_freq)), f, sizeof(f));
         voice_mode_now(m, sizeof(m));
         b[0] = '\0';
         if (band && band[0]) {
@@ -718,15 +763,22 @@ static const char *app_name(press_action_t a) {
         case ACTION_APP_JS8:        return "JS8";
         case ACTION_APP_SSTV:       return "SSTV";
         case ACTION_APP_CLUSTER:    return "Cluster";
+        case ACTION_APP_XOTA:       return "xOTA Hunter";
         case ACTION_APP_CWTRAINER:  return "CW Trainer";
         case ACTION_APP_WSPR:       return "WSPR";
         case ACTION_APP_CW_KBD:     return "CW Keyboard";
+        case ACTION_APP_CW_CONSOLE: return "CW Console";
         case ACTION_APP_FIELD:      return "Field Ops";
         case ACTION_APP_BANDS:      return "Bands";
         case ACTION_APP_SNAKE:      return "Snake";
         case ACTION_APP_PSK:        return dialog_psk_is_63() ? "PSK63" : "PSK31";
         case ACTION_APP_OLIVIA:     return dialog_olivia_is_contestia() ? "Contestia" : "Olivia";
         case ACTION_APP_JTTY:       return "JTTY";
+        case ACTION_APP_HELL:       return "Feld Hell";
+        case ACTION_APP_ALE:        return "ALE";
+        case ACTION_APP_DV:         return "D-Star/Fusion";
+        case ACTION_APP_ALLSTAR:    return "AllStarLink";
+        case ACTION_APP_ECHOLINK:   return "EchoLink";
         case ACTION_APP_CHANNELS:   return "Channels";
         case ACTION_APP_BIRDIE:     return "Birdie Cal";
         case ACTION_APP_PROPAGATION: return "Propagation";
@@ -741,6 +793,7 @@ static const char *app_name(press_action_t a) {
         case ACTION_APP_FLIGHTS:    return "Flights";
         case ACTION_APP_AERO:       return "HF Air Band";
         case ACTION_APP_CB:         return "CB";
+        case ACTION_APP_SWL:        return "SWL list";
         case ACTION_APP_BROADCASTS: return "Broadcasts";
         case ACTION_APP_METEO:      return "Weather";
         case ACTION_APP_MAIL:       return "Mail";
@@ -770,7 +823,8 @@ static void close_apps(void) {
 /* As the GEN key: the app closes, the GEN buttons come back */
 void main_screen_close_app(void) {
     close_apps();
-    buttons_load_page_group(buttons_group_gen);
+    if (buttons_home_custom()) buttons_load_home();
+    else buttons_load_page_group(buttons_group_gen);
 }
 
 /* The same before a window opens: RTTY's buttons go with it, or that window brought them back as it closed, RTTY off */
@@ -822,7 +876,15 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
             dialog_app_memory("JTTY");
             radio_set_digi_cap(true);
             break;
+        case ACTION_APP_HELL:
+            dialog_app_memory("Hell");
+            radio_set_digi_cap(true);
+            break;
         case ACTION_APP_RTTY:
+        case ACTION_APP_DV:
+        case ACTION_APP_ALLSTAR:
+        case ACTION_APP_ECHOLINK:
+        case ACTION_APP_ALE:    /* it goes to the channel of its list nearest to the dial */
             radio_set_digi_cap(true);
             break;
         default:
@@ -843,15 +905,22 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
         {ACTION_APP_WIFI, &dialog_wifi},
         {ACTION_APP_SSTV, &dialog_sstv},
         {ACTION_APP_CLUSTER, &dialog_cluster},
+        {ACTION_APP_XOTA, &dialog_xota},
         {ACTION_APP_CWTRAINER, &dialog_cw_trainer},
         {ACTION_APP_WSPR, &dialog_wspr},
         {ACTION_APP_CW_KBD, &dialog_cw_kbd},
+        {ACTION_APP_CW_CONSOLE, &dialog_cw_console},
         {ACTION_APP_FIELD, &dialog_field},
         {ACTION_APP_BANDS, &dialog_bands},
         {ACTION_APP_SNAKE, &dialog_snake},
         {ACTION_APP_PSK, &dialog_psk},
         {ACTION_APP_OLIVIA, &dialog_olivia},
         {ACTION_APP_JTTY, &dialog_jtty},
+        {ACTION_APP_HELL, &dialog_hell},
+        {ACTION_APP_ALE, &dialog_ale},
+        {ACTION_APP_DV, &dialog_dv},
+        {ACTION_APP_ALLSTAR, &dialog_allstar},
+        {ACTION_APP_ECHOLINK, &dialog_echolink},
         {ACTION_APP_WEFAX, &dialog_wefax},
         {ACTION_APP_NAVTEX, &dialog_navtex},
         {ACTION_APP_JS8, &dialog_js8},
@@ -869,6 +938,7 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
         {ACTION_APP_FLIGHTS, &dialog_flights},
         {ACTION_APP_AERO, &dialog_aero},
         {ACTION_APP_CB, &dialog_cb},
+        {ACTION_APP_SWL, &dialog_swl},
         {ACTION_APP_BROADCASTS, &dialog_broadcasts},
         {ACTION_APP_METEO, &dialog_meteo},
         {ACTION_APP_MAIL, &dialog_winlink_mail},
@@ -898,7 +968,8 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
             break;
         }
     }
-    freq_strip_set_app(app_name(app_action));
+    if (app_action == ACTION_APP_BROADCASTS) freq_strip_set_app_alone(app_name(app_action));
+    else freq_strip_set_app(app_name(app_action));
 }
 
 void main_screen_start_app(press_action_t app_action) {
@@ -912,11 +983,11 @@ void main_screen_start_rtty_at(int32_t freq, int32_t mode) {
 
 static void wf_full_toggle(bool say);
 
-/* What a long press (or a hand mic F key) was given in Settings */
+/* What a key was given in Settings */
 void main_screen_action(press_action_t action) {
     switch (action) {
         case ACTION_NONE:
-            if (voice_auto_active()) voice_say_text_fmt("No long press action set");
+            if (voice_auto_active()) voice_say_text_fmt("No action set");
             break;
         case ACTION_SCREENSHOT:     screenshot_take(); break;
         case ACTION_RECORDER:       recorder_set_on(!recorder_is_on()); break;
@@ -943,6 +1014,7 @@ void main_screen_action(press_action_t action) {
         /* The X6100 mic's GENE and NW on any key: the X6200's mic has neither (#155) */
         case ACTION_SWL_PANEL:      swl_gene(); break;
         case ACTION_SWL_SAVE:       swl_save_channel(); break;
+        case ACTION_CHANNEL_SAVE:   channel_save(); break;
 
         case ACTION_APP_QTH:        /* over an open app, that app closed first; open already, its text stays */
             if (dialog_type_is_run(dialog_qth)) break;
@@ -962,6 +1034,10 @@ void main_screen_action(press_action_t action) {
                 action == ACTION_APP_SCAN || action == ACTION_APP_IRADIO || action == ACTION_APP_ZELLO ||
                 action == ACTION_APP_FLIGHTS || action == ACTION_APP_AERO || action == ACTION_APP_CB ||
                 action == ACTION_APP_METEO || action == ACTION_APP_MAIL || action == ACTION_APP_HFDL ||
+                action == ACTION_APP_XOTA || action == ACTION_APP_CW_CONSOLE || action == ACTION_APP_SWL ||
+                action == ACTION_APP_HELL || action == ACTION_APP_ALE || action == ACTION_APP_DV ||
+                action == ACTION_APP_ALLSTAR || action == ACTION_APP_ECHOLINK ||
+                action == ACTION_APP_FREEDV || action == ACTION_APP_SVX || action == ACTION_APP_DMR ||
                 action == ACTION_APP_BROADCASTS) {
                 main_screen_start_app(action);
             }
@@ -1083,7 +1159,9 @@ static bool page_key(keypad_key_t key, bool tap, bool hold, bool step) {
         if (page_keys[i].key != key) {
             continue;
         }
-        if (tap && key == KEYPAD_APP && params.icon_menus.x) {
+        if (tap && key == KEYPAD_GEN && buttons_home_custom() && (dialog_is_run() || rtty_get_state() != RTTY_OFF)) {
+            main_screen_close_app();
+        } else if (tap && key == KEYPAD_APP && params.icon_menus.x) {
             /* The APP grid: APP again closes it, the button pages stay as they are */
             if (dialog_type_is_run(dialog_apps)) {
                 dialog_destruct();
@@ -1118,7 +1196,8 @@ static bool ptt_key(keypad_state_t state) {
     }
     if (state == KEYPAD_PRESS) {
         dialog_msg_voice_ptt_pressed();
-        cw_encoder_ptt_pressed();   /* a beacon or QRSS3 lets go of the key first */
+        cw_encoder_ptt_pressed();   /* a beacon or QRSS lets go of the key first */
+        dialog_ale_ptt_pressed();   /* and an ALE call of the radio */
         ok = radio_set_ptt(true);
         if (cw_mode()) {
             radio_set_morse_key(true);
@@ -1472,11 +1551,13 @@ static bool mic_ptt_begin(const char *src, bt_tx_t by) {
 static bool side_ptt_key(keypad_state_t state) {
     char src[128];
 
+    if (state == KEYPAD_PRESS) dialog_field_stop_sotamat();
     if (state != KEYPAD_PRESS || cw_mode() || !btaudio_mic_source(src, sizeof(src))) {
         return ptt_key(state);
     }
     dialog_msg_voice_ptt_pressed();
     cw_encoder_ptt_pressed();
+    dialog_ale_ptt_pressed();
     return mic_ptt_begin(src, BT_TX_SIDE);
 }
 
@@ -1523,6 +1604,8 @@ static void btn_poll_cb(lv_timer_t *t) {
         case BT_BUTTON_NONE:
             return;
     }
+    dialog_field_stop_sotamat();
+    dialog_ale_ptt_pressed();   /* an ALE call of the radio's own gives way to it */
     if (radio_get_ptt() || radio_get_modem()) {
         return;     /* on the air already another way */
     }
@@ -1597,6 +1680,10 @@ static void hide_cb(lv_timer_t *t) {
         hide_arm();         /* the app's buttons stay: counted again, for when it closes */
         return;
     }
+    /* A full-screen view may have hidden them already. Leave an ongoing VOL press alone. */
+    if (!buttons_hidden() && !keypad_vol_down()) {
+        vol_return_to_volume();
+    }
     buttons_hide(true);
 }
 
@@ -1638,6 +1725,28 @@ static void on_buttons_hide_change(Subject *subj, void *user_data) {
     main_screen_buttons_wake();
 }
 
+/* BAND normally acts immediately and repeats. A replacement gets just the
+ * first press, even if it opens an app which then owns BAND. Keep the native
+ * steps for an app that already owns the keys when the press starts. */
+static bool assigned_press(const event_keypad_t *ev) {
+    static bool band_override[2];
+    bool band = ev->key == KEYPAD_BAND_UP || ev->key == KEYPAD_BAND_DOWN;
+    bool *taken = &band_override[ev->key == KEYPAD_BAND_UP];
+
+    if (band) {
+        if (ev->state != KEYPAD_PRESS) return *taken;
+        *taken = false;
+        if (band_lock) return false;
+    } else if (ev->state != KEYPAD_RELEASE || (ev->key >= KEYPAD_F1 && ev->key <= KEYPAD_F5)) {
+        return false;   /* holds and page buttons have their own handlers */
+    }
+    const key_action_t *a = key_override(ev->key);
+    if (!a || walkie_on()) return false;
+    if (band) *taken = true;
+    main_screen_action(a->action);
+    return true;
+}
+
 /* Front keys. Most act on the release (a press) or on the long press, not both; BAND UP and DOWN on the press */
 static void front_key_cb(lv_event_t *e) {
     event_keypad_t *ev   = lv_event_get_param(e);
@@ -1645,6 +1754,9 @@ static void front_key_cb(lv_event_t *e) {
     bool            hold = ev->state == KEYPAD_LONG;
     bool            woke;
     bool            step;
+
+    if (sdr_ui_open() && ev->key != KEYPAD_POWER && ev->key != KEYPAD_LOCK &&
+        !(ev->key == KEYPAD_PTT && !sdr_selected())) return;
 
     /* The full-screen waterfall (#302): F1-F5 bring the normal screen back on the press, which does nothing more,
      * as with the buttons hidden; a key of the buttons on its tap, as its long press may be the one that goes back
@@ -1687,7 +1799,7 @@ static void front_key_cb(lv_event_t *e) {
     if (!step && (ev->state == KEYPAD_RELEASE || ev->state == KEYPAD_LONG_RELEASE)) {
         woke_group = KEYPAD_UNKNOWN;
     }
-    if (page_key(ev->key, tap, hold, step)) {
+    if (page_key(ev->key, tap, hold, step) || assigned_press(ev)) {
         return;
     }
     switch (ev->key) {
@@ -1738,7 +1850,7 @@ static void front_key_cb(lv_event_t *e) {
             }
             break;
 
-        case KEYPAD_FST:    /* long: what Settings > Keys gives it, the step back down unless changed */
+        case KEYPAD_FST:    /* long: what Settings > Keys gives it, Save channel unless changed */
             if (tap) {
                 step_freq_step(true);
             } else if (hold) {
@@ -1821,7 +1933,7 @@ static hkey_t      mic_vol_key;
 static void rx_vol_step(int16_t df) {
     uint16_t vol = radio_change_vol(df);
 
-    if (!knobs_visible() || vol_get_ctrl() != CTRL_VOL) {
+    if (sdr_ui_open() || !knobs_visible() || vol_get_ctrl() != CTRL_VOL) {
         msg_update_text_fmt("Volume: %i", vol);
     }
 }
@@ -1862,6 +1974,7 @@ static void mic_key_cb(lv_event_t *e) {
     bool            updown = ev->key == HKEY_UP || ev->key == HKEY_DOWN;
     bool            tune   = updown && param_i_get(cfg_mic_updown) == MIC_UPDOWN_TUNE;
 
+    if (sdr_ui_open()) return;
     /* A key: the buttons back (Hide buttons). Not UP/DOWN on Tune, the main knob's detents, which leave them as the
      * knob does; held, the band, they come back */
     if (!tune || hold) {
@@ -1935,7 +2048,7 @@ static void mic_key_cb(lv_event_t *e) {
                 char f[32];
 
                 channel_overlay_show(dialog_channels_last_recalled_name());
-                voice_freq_text(cparam_i_get(cfg_fg_freq), f, sizeof(f));
+                voice_freq_text(radio_shown_hz(cparam_i_get(cfg_fg_freq)), f, sizeof(f));
                 voice_say_text_fmt("Channel %s, %s", dialog_channels_last_recalled_name(), f);
             } else if (ud.what == MIC_UD_CHANNEL) {
                 voice_say_text_fmt("No channels");
@@ -1949,7 +2062,7 @@ static void mic_key_cb(lv_event_t *e) {
             if (dialog_is_run()) break;
 
             bool app_open = dialog_wefax->run || dialog_navtex->run || dialog_freedv->run || dialog_sstv->run || dialog_js8->run ||
-                            dialog_psk->run || dialog_olivia->run || dialog_jtty->run;
+                            dialog_psk->run || dialog_olivia->run || dialog_jtty->run || dialog_hell->run || dialog_ale->run;
 
             if (!app_open && tap) dialog_construct(dialog_channels, obj);
             break;
@@ -2089,6 +2202,10 @@ static uint16_t freq_accel(uint16_t dt) {
 static int32_t snap_hz;
 static int     snap_hold;
 
+static bool receiving(void) {
+    return !on_air && radio_get_state() == RADIO_RX && !radio_get_ptt();
+}
+
 /* diff steps of the tuning step, dt ms per detent (0: a key, no acceleration) */
 static void plan_mode(int32_t old, int32_t freq);
 
@@ -2114,29 +2231,44 @@ static void freq_shift(int16_t diff, uint16_t dt, bool main_dial) {
     int32_t step = param_i_get(cfg_mode_freq_step);
     int64_t df   = (int64_t)diff * step * (step > 5000 ? 1 : freq_accel(dt));
     if (!df || df < -INT32_MAX || df > INT32_MAX || old + df > INT32_MAX || old + df < INT32_MIN) return;
-    int32_t freq = align_int((int32_t)(old + df), abs((int32_t)df));
+    /* On QO-100 (#394) round as the screen shows it: an RX IF set for the LNB's error is no round number. The band plan
+     * at the IF is not the satellite's */
+    radio_sat_t sat;
+    bool        on_sat = radio_sat(&sat);
+    int32_t     odd    = on_sat ? (int32_t)((sat.down - old) % df) : 0;
+
+    int32_t freq = align_int((int32_t)(old + odd + df), abs((int32_t)df)) - odd;
     bool    snap = slow && spot_marks_crossed(old, freq, &spot);
     if (snap) freq = spot;
 
     /* Only the physical main dial in ordinary receive. A mic or keyboard
      * step can have the same timing. Apps and their own knobs keep control. */
+    bool rx = receiving();
     bool filtered = main_dial && !dialog_is_run() && !walkie_on() && rtty_get_state() == RTTY_OFF &&
-                    !on_air && radio_get_state() == RADIO_RX && !radio_get_ptt() && !radio_no_data() &&
+                    rx && !radio_no_data() && !on_sat &&
                     cfg_main_dial(old, freq, step, !band_lock && !mode_lock && !ab_lock, band_plan_dial_span);
     if (!filtered) {
-        cparam_i_set(cfg_fg_freq, freq);
-        plan_mode(old, freq);
+        if (rx) {
+            cfg_dial_set(freq);
+        } else {
+            cparam_i_set(cfg_fg_freq, freq);    /* Cursor too: the base takes the IF shift and the frequency one after
+                                                 * the other, and would transmit a step off in between */
+        }
+        if (!on_sat) plan_mode(old, freq);
     }
     if (snap && (!filtered || cparam_i_get(cfg_fg_freq) == spot)) {
         snap_hz   = spot;
         snap_hold = hold;
     }
-    voice_say_freq(cparam_i_get(cfg_fg_freq));     /* spoken once the knob rests (voice.cpp) */
+    voice_say_freq(radio_shown_hz(cparam_i_get(cfg_fg_freq)));     /* spoken once the knob rests (voice.cpp) */
 }
 
 /* Settings > General > Mode from band plan: the knob turned into another segment of the band plan
- * sets its mode, CW in a CW segment, the band's sideband in a phone segment. SSB and CW only: the
- * digital modes, AM and FM, and a mode an app holds, stay as they are */
+ * sets its mode, CW in a CW segment, the band's sideband in a phone segment and in a digital one. SSB and
+ * CW only: the digital modes, AM and FM, and a mode an app holds, stay as they are.
+ * The digital part: up to v0.3.17.5 it changed nothing, so tuning up out of the CW part the radio stayed in
+ * CW until the phone part began, on 20 m from 14.070 to 14.112 MHz. It is the sideband there as in the
+ * phone part, LSB or USB and not their -D mode, which the digital apps set themselves */
 static void plan_mode(int32_t old, int32_t freq) {
     int from = band_plan_type(old), to = band_plan_type(freq);
 
@@ -2148,7 +2280,7 @@ static void plan_mode(int32_t old, int32_t freq) {
 
     if (to == BP_CW && ssb) {
         cparam_i_set(cfg_cur_mode, radio_mode_cw);
-    } else if (to == BP_ALL && cw) {
+    } else if ((to == BP_ALL || to == BP_DIG) && cw) {
         cparam_i_set(cfg_cur_mode, cfg_default_mode(freq));
     }
 }
@@ -2156,6 +2288,7 @@ static void plan_mode(int32_t old, int32_t freq) {
 /* diff detents of the main knob, dt ms each (0: a key, one step a detent): the frequency, and the open app's own use
  * of the knob (FT8's TX offset). The hand mic's UP/DOWN on Tune come here too */
 static void knob_turn(int16_t diff, uint16_t dt, bool main_dial) {
+    if (sdr_ui_turn(diff)) return;
     freq_shift(diff, dt, main_dial);
     dialog_rotary(diff);
 }
@@ -2320,6 +2453,7 @@ void main_screen_mfk(int dir) {
 static void spectrum_key_cb(lv_event_t *e) {
     uint32_t key = *(uint32_t *)lv_event_get_param(e);
 
+    if (sdr_ui_key(key)) return;
     voice_trace("spectrum key %u", key);
     bool from_vol = key == KEY_VOL_PRESS;
     if (from_vol) {
@@ -2389,6 +2523,7 @@ static void spectrum_key_cb(lv_event_t *e) {
 
 /* MFK press (the spectrum is pressed): edit or choose */
 static void spectrum_pressed_cb(lv_event_t *e) {
+    if (sdr_ui_open()) return;
     lv_indev_t *indev = lv_indev_get_act();
 
     /* The keyboard Enter that sent the CW field line */
@@ -2402,6 +2537,7 @@ static void spectrum_pressed_cb(lv_event_t *e) {
  * The press already toggled the MFK state; toggle it back to keep browsing.
  * With Knob press: next control the press is watched instead (mfk_held()) */
 static void spectrum_long_pressed_cb(lv_event_t *e) {
+    if (sdr_ui_open()) return;
     if (knob_press_next()) return;
     if (mfk_ctrl == CTRL_CLUSTER) {
         cluster_column_tune();
@@ -2437,7 +2573,7 @@ void main_screen_keys_enable(bool value) {
 /* No app, dialog, list or text box took the keyboard, and the main screen is the one shown: the walkie screen leaves
  * the spectrum focused, and a window opened from there (Settings, the frequency box, the quick log) went unseen */
 bool main_screen_has_keys(void) {
-    return spectrum && lv_group_get_focused(keyboard_group) == spectrum && !dialog_is_run() && !walkie_on();
+    return !sdr_ui_open() && spectrum && lv_group_get_focused(keyboard_group) == spectrum && !dialog_is_run() && !walkie_on();
 }
 
 /* CapsLock+Space (kbd_ptt.h): PTT on the way the PTT key keys it (ptt_key: its refusals, the hold outside the bands,
@@ -2639,50 +2775,65 @@ static int32_t shown_freq(void) {
     return cparam_i_get(cfg_fg_freq);
 }
 
+/* The same as the operator reads it: on QO-100 (#394) the satellite's, the uplink while transmitting */
+static int64_t shown_hz(void) {
+    radio_sat_t s;
+
+    if (!radio_sat(&s)) return shown_freq();
+    return radio_get_state() == RADIO_TX ? s.up : s.down;
+}
+
 /* Settings > Display > big frequency: the new frequency in the middle of the screen */
 static void on_freq_change(Subject *subj, void *user_data) {
-    uint16_t mhz, khz, hz;
+    int64_t f = shown_hz();
+    char    text[24];
 
     if (!params.mag_freq.x) {
         return;
     }
-    split_freq(shown_freq(), &mhz, &khz, &hz);
-    if (mhz < 100) {
-        msg_tiny_set_text_fmt("%i.%03i%s%03i", mhz, khz, freq_strip_dot(), hz);
+    if (f < 100000000) {
+        msg_tiny_set_text_fmt("%s", qo100_text(f, freq_strip_dot(), text, sizeof(text)));
     } else {
-        msg_tiny_set_text_fmt("%i.%03i", mhz, khz);    /* VHF and up: no Hz */
+        msg_tiny_set_text_fmt("%i.%03i", (int)(f / 1000000), (int)(f / 1000 % 1000));    /* VHF and up: no Hz */
     }
 }
 
 /* The span of the waterfall changed: the scale, the spots and the band plan follow. The
  * scale is greyed while the frequency is locked */
 static void on_span_change(Subject *subj, void *user_data) {
-    int32_t  half   = 50000;
-    uint32_t color  = theme_hex(subject_i_get(freq_lock) ? TC_text_soft : TC_text);
-    int32_t  zoom   = param_i_get(cfg_mode_zoom);
+    int32_t  zoom  = waterfall_zoom(param_i_get(cfg_mode_zoom), params.waterfall_zoom.x);
+    int32_t  half  = zoom_span_hz(zoom) / 2;
+    uint32_t color = theme_hex(subject_i_get(freq_lock) ? TC_text_soft : TC_text);
 
-    if (params.waterfall_zoom.x) {
-        half /= zoom;
-    }
+    /* On QO-100 (#394) the scale has the downlink. The IF's band is not the satellite's: neither its plan nor its spots */
+    radio_sat_t sat;
+    bool        on_sat = radio_sat(&sat);
+    int32_t     dial   = on_sat ? cparam_i_get(cfg_fg_freq) : shown_freq();
 
     /* The waterfall is centred on the VFO minus the IF shift */
     /* Fixed waterfall mode: the centre stays put while the VFO moves */
-    int32_t center = shown_freq() - param_i_get(cfg_band_if_shift) - waterfall_view_shift();
+    int32_t center = dial - param_i_get(cfg_band_if_shift) - waterfall_view_shift();
 
+    freq_scale_set_offset(on_sat ? sat.down - dial : 0);
     freq_scale_update(center, half, color);
+    spot_marks_own_only(on_sat);
     spot_marks_update(center, half);
     if (param_i_get(cfg_channel_marks)) lv_obj_invalidate(spectrum);
-    band_plan_update(center, half);
+    band_plan_update(on_sat ? 0 : center, on_sat ? 0 : half);
 }
 
 /* A big IF shift would put the VFO off a zoomed waterfall: zoom out until it is within
- * 40 kHz of the zoomed span */
+ * 40 kHz of the zoomed span. With Cursor a zoom in is kept: the LO goes under the line (#243) */
 static void on_if_shift_zoom(Subject *subj, void *user_data) {
+    if (subj == (Subject *)cfg_mode_zoom && receiving()) {
+        cfg_cursor_fit();
+    }
+
     uint32_t shift = abs(param_i_get(cfg_band_if_shift));
     uint32_t zoom  = param_i_get(cfg_mode_zoom);
     uint32_t fit   = zoom;
 
-    while (fit > 1 && shift * fit >= 40000) {
+    while (!zoom_wide(fit) && fit > 1 && shift * fit >= 40000) {
         fit >>= 1;
     }
     if (fit != zoom) {
@@ -2833,14 +2984,13 @@ static void on_spectrum_layout_change(Subject *subj, void *user_data) {
 /* The tag over the full-screen waterfall: the frequency and the mode; on the air TX before them on the TX colours,
  * and a frame of the TX colour around the screen, as the walkie screen's */
 static void wf_tag_update(void) {
-    uint16_t mhz, khz, hz;
+    char text[24];
 
     if (!wf_full && !text_full) {
         return;
     }
-    split_freq(shown_freq(), &mhz, &khz, &hz);
-    lv_label_set_text_fmt(wf_tag, "%s%i.%03i%s%03i %s", on_air ? "TX " : "", mhz, khz, freq_strip_dot(), hz,
-                          info_params_mode_label_get());
+    lv_label_set_text_fmt(wf_tag, "%s%s %s", on_air ? "TX " : "",
+                          qo100_text(shown_hz(), freq_strip_dot(), text, sizeof(text)), info_params_mode_label_get());
     lv_obj_set_style_bg_color(wf_tag, on_air ? TC(tx_bg) : TC(chip), 0);
     lv_obj_set_style_border_color(wf_tag, on_air ? TC(tx) : TC(bar_border), 0);
     lv_obj_set_style_border_width(wf_tag_box, on_air ? 4 : 0, 0);
@@ -2921,6 +3071,15 @@ static void wf_full_set(bool on) {
     wf_tag_update();
 }
 
+static void on_wf_show_change(Subject *subj, void *user_data) {
+    bool show = param_i_get(cfg_wf_show);
+
+    if (!show) {
+        wf_full_set(false);     /* switched off from the web while full screen */
+    }
+    waterfall_set_visible(show);
+}
+
 /* The decoder's text over the whole screen, or back (see text_full). Only while its panel is on the screen */
 static void text_full_set(bool on) {
     if (on == text_full || !text_full_bg || (on && !panel_shown())) {
@@ -2977,6 +3136,10 @@ static void wf_full_toggle(bool say) {
         }
         return;
     }
+    if (!app && !param_i_get(cfg_wf_show)) {
+        text_full_set(true);    /* skip the waterfall, still allow full-screen decoder text */
+        return;
+    }
     if (!app && rtty_get_state() != RTTY_OFF && panel_shown()) {
         text_full_set(true);
         return;
@@ -3008,12 +3171,14 @@ static void build(void);
 
 lv_obj_t * main_screen() {
     broadcast_db_init();      /* SWL list for the GENE key, copied to /mnt the first time */
+    sdr_load();
     channels_load();    /* creates channels.json with the defaults when missing */
     lv_timer_create(channels_poll_cb, 2000, NULL);
     lv_timer_create(btn_poll_cb, BTN_POLL_MS, NULL);     /* the headset's buttons, Settings > Bluetooth > BUTTON PTT */
 
     /* The user's lock as the radio was switched off with it (#342): LOCK in the frequency strip from the start */
-    dial_lock_start(&dial, param_i_get(cfg_dial_lock));
+    dial_lock_start(&dial, cparam_i_get(cfg_dial_lock));
+    subject_subscribe((Subject *)cfg_dial_lock, on_dial_lock, NULL);
     freq_lock = subject_i_create(dial_lock_on(&dial));
     freq_strip_set_lock(dial.user);
     obj = lv_obj_create(NULL);
@@ -3037,7 +3202,7 @@ lv_obj_t * main_screen() {
     main_call_init();   /* the callsign the layouts show (#292) */
     build();
     channels_on_change(channels_changed);
-    buttons_load_page(&buttons_page_vol_1);
+    buttons_load_home();
     lv_async_call(band_usable_check, NULL);     /* once the radio runs */
     return obj;
 }
@@ -3089,6 +3254,7 @@ static void build(void) {
     subject_subscribe_delayed((Subject*)cfg_cluster_column, on_cluster_column_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_spectrum_show, on_spectrum_layout_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_spectrum_height, on_spectrum_layout_change, NULL);
+    subject_subscribe_delayed_and_notify((Subject*)cfg_wf_show, on_wf_show_change, NULL);
 
     cw_field_init(obj);
     knobs_init(obj);
@@ -3128,6 +3294,8 @@ static void build(void) {
     subject_subscribe_delayed((Subject*)cfg_band_split, on_wf_tag_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_cur_mode, on_wf_tag_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_freq_one_dot, on_wf_tag_change, NULL);     /* 14.074000 (#344) */
+    subject_subscribe_delayed((Subject*)cfg_qo100, on_wf_tag_change, NULL);     /* the satellite's (#394) */
+    subject_subscribe_delayed((Subject*)cfg_qo100_rx_if, on_wf_tag_change, NULL);
 
     /* The order counts: these run in it when several change at once */
     subject_subscribe_delayed((Subject*)freq_lock, on_freq_change, NULL);
@@ -3138,6 +3306,7 @@ static void build(void) {
     subject_subscribe_delayed((Subject*)cfg_fg_freq, on_span_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_band_if_shift, on_span_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_wf_mode, on_span_change, NULL);
+    subject_subscribe_delayed((Subject*)cfg_wf_cursor, on_span_change, NULL);
     subject_subscribe_delayed_and_notify((Subject*)cfg_mode_zoom, on_span_change, NULL);
     /* Fixed mode: these move the view on too (waterfall_view_shift(): Jump at Passband edge, #10) */
     subject_subscribe_delayed((Subject*)cfg_wf_fixed_jump, on_span_change, NULL);
@@ -3146,11 +3315,15 @@ static void build(void) {
     subject_subscribe_delayed((Subject*)cfg_cur_filter_high, on_span_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_cur_mode, on_span_change, NULL);
     subject_subscribe_delayed((Subject*)cfg_key_tone, on_span_change, NULL);
+    subject_subscribe_delayed((Subject*)cfg_qo100, on_span_change, NULL);   /* the scale's frequencies (#394) */
+    subject_subscribe_delayed((Subject*)cfg_qo100_rx_if, on_span_change, NULL);
 
     subject_subscribe_delayed_and_notify((Subject*)cfg_bg_freq, on_freq_change, NULL);
 
     subject_subscribe_delayed((Subject*)cfg_band_if_shift, on_if_shift_zoom, NULL);
     subject_subscribe_delayed((Subject*)cfg_mode_zoom, on_if_shift_zoom, NULL);
+
+    sdr_ui_init(obj);
 
     /* the new buttons counted from now (a theme change) */
     subject_subscribe_delayed_and_notify((Subject*)cfg_buttons_hide, on_buttons_hide_change, NULL);

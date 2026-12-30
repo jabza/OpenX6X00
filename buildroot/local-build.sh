@@ -135,6 +135,12 @@ grep -q "boost fftw-single" $GUI_MK || sed -i "s,^${GUI_VAR}_DEPENDENCIES = \(.*
 grep -q "^BR2_PACKAGE_BOOST=y" $DEFCONFIG || echo "BR2_PACKAGE_BOOST=y" >> $DEFCONFIG
 grep -q "^BR2_PACKAGE_LIBDRM=y" $DEFCONFIG || echo "BR2_PACKAGE_LIBDRM=y" >> $DEFCONFIG
 grep -q "^BR2_PACKAGE_CA_CERTIFICATES=y" $DEFCONFIG || echo "BR2_PACKAGE_CA_CERTIFICATES=y" >> $DEFCONFIG
+# Plain WireGuard on both radios. BusyBox already provides ip link, addr, route and rule.
+grep -q "^BR2_PACKAGE_WIREGUARD_TOOLS=y" $DEFCONFIG || echo "BR2_PACKAGE_WIREGUARD_TOOLS=y" >> $DEFCONFIG
+# NetworkManager's hotspot uses the supplicant for AP mode and dnsmasq for DHCP.
+for o in WPA_SUPPLICANT_AP_SUPPORT DNSMASQ DNSMASQ_DHCP; do
+    grep -q "^BR2_PACKAGE_${o}=y" $DEFCONFIG || echo "BR2_PACKAGE_${o}=y" >> $DEFCONFIG
+done
 # Python's ssl module and the openssl command: HTTPS from the helpers (spots, QRZ, GitHub) and the
 # web server's certificate; the upstream defconfig left both out, HTTPS failed silently
 grep -q "^BR2_PACKAGE_PYTHON3_SSL=y" $DEFCONFIG || echo "BR2_PACKAGE_PYTHON3_SSL=y" >> $DEFCONFIG
@@ -234,6 +240,7 @@ fi
 # PulseAudio 16.1's hands-free fixes (buildroot/pulseaudio), next to the tree's own patches. 0100: each AT command of an
 # RFCOMM read in turn, as PulseAudio 17; a headset that sends two at once (F4OLI's Monster Blaster Micro) never got HFP.
 # 0101: a headset's call button is a D-Bus signal, the radio's PTT with its mic; its mic is not left at 0 once muted
+# 0102: a command that ends with two carriage returns; a BHM-79's button was lost, which could leave the radio on the air
 cp $GUI/buildroot/pulseaudio/*.patch $BR/buildroot/package/pulseaudio/
 grep -q "^default-sample-rate = 44100" $BOARD/rootfs-overlay/etc/pulse/daemon.conf
 rm -f $BOARD/rootfs-overlay/etc/init.d/S01create_data   # S00adata does it, with the repair
@@ -293,7 +300,7 @@ grep -q "cpu-supply" $DTS || printf '\n&cpu0 {\n\tcpu-supply = <&reg_dcdc3>;\n};
 grep -A1 "^&cpu0" $DTS
 
 grep -q "^BR2_ROOTFS_DEVICE_TABLE=" $DEFCONFIG || echo "BR2_ROOTFS_DEVICE_TABLE=\"system/device_table.txt \$(BR2_EXTERNAL_${M}_PATH)/board/$M/linux/device_table.txt\"" >> $DEFCONFIG
-for o in CONFIG_USB_NET_RNDIS_HOST=m CONFIG_IP_ADVANCED_ROUTER=y CONFIG_IP_MULTIPLE_TABLES=y; do
+for o in CONFIG_USB_NET_RNDIS_HOST=m CONFIG_IP_ADVANCED_ROUTER=y CONFIG_IP_MULTIPLE_TABLES=y CONFIG_WIREGUARD=y; do
     grep -q "^$o" $KERNEL_DEFCONFIG || echo "$o" >> $KERNEL_DEFCONFIG
 done
 
@@ -348,6 +355,21 @@ XARA_BIN=$(CC=$XARA_CC bash $GUI/tools/xara/build.sh)
 sed -i "/_CONF_OPTS += -DXARA_BINARY=/d" $GUI_MK
 sed -i "s|^\$(eval \$(cmake-package))|${GUI_VAR}_CONF_OPTS += -DXARA_BINARY=$XARA_BIN\n&|" $GUI_MK
 grep -q "^${GUI_VAR}_CONF_OPTS += -DXARA_BINARY=$XARA_BIN" $GUI_MK
+
+echo "== Data2G, the experimental Winlink modem (tools/data2g/build.sh)"
+(cd $BR/build && make zlib)
+DATA2G_BIN=$(CXX=$BR/build/host/bin/arm-buildroot-linux-gnueabihf-g++ bash $GUI/tools/data2g/build.sh)
+[ -x "$DATA2G_BIN" ]
+sed -i "/_CONF_OPTS += -DDATA2G_BINARY=/d" $GUI_MK
+sed -i "s|^\$(eval \$(cmake-package))|${GUI_VAR}_CONF_OPTS += -DDATA2G_BINARY=$DATA2G_BIN\n&|" $GUI_MK
+grep -q "^${GUI_VAR}_CONF_OPTS += -DDATA2G_BINARY=$DATA2G_BIN" $GUI_MK
+
+# Headless VerityRF uses the pinned Rust toolchain installed above.
+VERITYRF_BIN=$(CC=$XARA_CC bash $GUI/tools/verityrf/build.sh)
+[ -x "$VERITYRF_BIN" ]
+sed -i "/_CONF_OPTS += -DVERITYRF_BINARY=/d" $GUI_MK
+sed -i "s|^\$(eval \$(cmake-package))|${GUI_VAR}_CONF_OPTS += -DVERITYRF_BINARY=$VERITYRF_BIN\n&|" $GUI_MK
+grep -q "^${GUI_VAR}_CONF_OPTS += -DVERITYRF_BINARY=$VERITYRF_BIN" $GUI_MK
 
 echo "== Mercury Current, the opt-in Mercury 1.9.27 (third-party/mercury-current/source.py): its pinned source"
 # Upstream's tarball, kept in $HOME/.cache/openx6x00 with its SHA-256, unpacked and patched there; the GUI's CMake
@@ -423,10 +445,12 @@ if [ $MODEL = x6100 ]; then
     # A U-Boot configured here before its defconfig turned mkeficapsule off is configured again
     grep -qs "^CONFIG_TOOLS_MKEFICAPSULE=y" $BR/build/build/uboot-2026.07/.config && make uboot-dirclean
 fi
-# An X6200 kernel configured here before its defconfig had the temperature sensor's driver is configured again
-if [ $MODEL = x6200 ] && ls $BR/build/build/linux-[0-9]*/.config > /dev/null 2>&1 \
-        && ! grep -qs "^CONFIG_SUN4I_GPADC=y" $BR/build/build/linux-[0-9]*/.config; then
-    make linux-dirclean
+# A kernel configured here before WireGuard or the X6200's temperature sensor needs configuring again.
+if ls $BR/build/build/linux-[0-9]*/.config > /dev/null 2>&1; then
+    if ! grep -qs "^CONFIG_WIREGUARD=y" $BR/build/build/linux-[0-9]*/.config ||
+            { [ $MODEL = x6200 ] && ! grep -qs "^CONFIG_SUN4I_GPADC=y" $BR/build/build/linux-[0-9]*/.config; }; then
+        make linux-dirclean
+    fi
 fi
 # A kernel built here before its board's DTS named the processor's supply (cpu-supply, above) builds its device tree
 # again: buildroot copies the DTS into the kernel's tree at the kernel's build step only, so the card image kept the
@@ -436,6 +460,10 @@ if ls $BR/build/build/linux-[0-9]*/.config > /dev/null 2>&1 && [ -f $BR/build/im
     make linux-rebuild
 fi
 uboot_source
+# Only NetworkManager starts dnsmasq, bound to the hotspot, and stops it on disconnect.
+# Install before the first image build so the standalone service never goes into an image.
+make dnsmasq
+rm -f target/etc/init.d/S80dnsmasq
 make lame mpg123
 make libsndfile-dirclean
 # A package patched after an earlier build here is built again: buildroot applies patches at extraction only
@@ -575,6 +603,8 @@ rm -rf $BR/build/target/usr/sbin/x6200_gui $BR/build/target/usr/share/x6200
 # and the RS theme the GUI installed up to v0.3.5 (cut from an Icom RS-BA1 screenshot: not shipped any more)
 rm -rf $BR/build/target/usr/share/x6100/themes
 make
+grep -q '^CONFIG_WIREGUARD=y' $BR/build/build/linux-[0-9]*/.config
+test -x $BR/build/target/usr/bin/wg
 
 echo "== Update bundle (tools/update/mkbundle.py): what x6100-update installs on a running radio"
 # Signed with $UPDATE_KEY (default: $HOME/.config/openx6x00/update-key.pem, so inside the container

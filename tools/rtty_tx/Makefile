@@ -23,7 +23,7 @@ DEFS   := -DHOST_BUILD=1 -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE -DL
           -DBOARD_DATA='"build/data"' -DBOARD_SHARE='"build/share"' -DKEEP_DIR='"build/sys"' \
           -DPARAMS_KEEP='"build/sys/params-good.db"' -DSPARE_DB='"build/sys/x6100-params.db"'
 GUI    := -O1 -g -pthread $(DEFS) -I $(TOP) -I $(SRC) -I $(SRC)/cfg -I $(DEPS)/include -isystem $(LVGL)
-OBJS   := $(addprefix build/,rtty.o rtty_tx.o util.o params/params.o params/common.o params/db.o params/db_keep.o \
+OBJS   := $(addprefix build/,rtty.o rtty_tx.o util.o params/params.o params/common.o params/db.o params/db_keep.o key_bindings.o \
           params/migrations.o)
 
 all: test

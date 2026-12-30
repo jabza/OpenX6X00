@@ -723,16 +723,22 @@ static void signal_draw(lv_obj_t *o, lv_draw_ctx_t *draw_ctx) {
     a = (lv_area_t){x0, y0 + 24, x1, y0 + 41};
     lv_draw_rect(draw_ctx, &rect, &a);
 
-    /* segments 3 px wide, 1 px apart, lit to the level */
+    /* segments 3 px wide, 1 px apart, lit to the level; Matrix: blocks 5 px wide, 2 apart, as its TX bars, from dim to
+     * bright along the scale, the last lit one pale */
     lv_coord_t lvl = in_tx ? 0 : meter_x70(draw_db, w - 4), peak = in_tx ? 0 : meter_x70(draw_peak, w - 4);
-    lv_coord_t s9 = meter_x70(S9, w - 4);
+    lv_coord_t s9 = meter_x70(S9, w - 4), seg = theme_shape.matrix ? 5 : 3, step = seg + (theme_shape.matrix ? 2 : 1);
 
     lv_draw_rect_dsc_init(&rect);
-    for (lv_coord_t x = 0; x + 3 <= w - 4; x += 4) {
-        bool lit = x < lvl, top = !lit && x <= peak && x + 4 > peak;
+    for (lv_coord_t x = 0; x + seg <= w - 4; x += step) {
+        bool lit = x < lvl, top = !lit && x <= peak && x + step > peak;
 
         rect.bg_color = top ? TC(text_value) : !lit ? TC(track) : x >= s9 ? TC(meter_over) : TC(meter_bar);
-        a = (lv_area_t){x0 + 2 + x, y0 + 26, x0 + 2 + x + 2, y0 + 39};
+        if (theme_shape.matrix && lit && x + step >= lvl) {
+            rect.bg_color = TC(saver_head);
+        } else if (theme_shape.matrix && lit && x < s9) {
+            rect.bg_color = lv_color_mix(TC(meter_bar), TC(meter_weak), (lv_opa_t)(96 + 159 * x / s9));
+        }
+        a = (lv_area_t){x0 + 2 + x, y0 + 26, x0 + 2 + x + seg - 1, y0 + 39};
         lv_draw_rect(draw_ctx, &rect, &a);
     }
 

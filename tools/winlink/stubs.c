@@ -12,6 +12,7 @@
  *    WL_AIR_IN    a UNIX datagram socket this station hears the other on; without it, a tone of WL_TONE Hz
  *                 (default 1000)
  *    WL_AIR_OUT   the other station's WL_AIR_IN: what this one transmits goes there, as the radio sends it
+ *    WL_DIGI_CAP  digital ceiling in W, default 7
  *    WL_PWR_MAX   the top of PWR in W, default BOARD_PWR_MAX (the X6200's 8 W); 5 is the X6200 on its battery
  *    WL_PWR_XVTR  a transverter's TX power limit in force, W (#104), default none; give WL_PWR_MAX the same
  *    WL_NO_DATA   set: the base sends no data (#152, radio_no_data), the radio's TX refused
@@ -179,6 +180,7 @@ bool cfg_band_dial_put(const cfg_band_dial_t *d) {
 bool    cfg_is_valid_hw_freq(int32_t f) { return f >= 100000 && f <= 55000000; }
 /* Why the radio may not transmit (#121): WL_TX_NO's words anywhere, none without it */
 const char *cfg_tx_refusal(int32_t f) { (void)f; return getenv("WL_TX_NO"); }
+float   tx_digital_cap(void) { return getenv("WL_DIGI_CAP") ? (float)atof(getenv("WL_DIGI_CAP")) : 7.0f; }
 float   cfg_pwr_max_get(void) { return getenv("WL_PWR_MAX") ? (float)atof(getenv("WL_PWR_MAX")) : BOARD_PWR_MAX; }
 float   cfg_pwr_xvtr_get(void) { return getenv("WL_PWR_XVTR") ? (float)atof(getenv("WL_PWR_XVTR")) : 0.0f; }
 
@@ -1197,12 +1199,67 @@ static int monitor_steps(const char *path) {
     }
 }
 
+int stub_kiss_port(void) {
+    return atoi(getenv("WL_APRS_PORT"));
+}
+
+/* Start as the APRS page would once Mercury is ready. A file stands for the manual send. */
+static int aprs_steps(void) {
+    aprs_rx_t rx = {0};
+    uint8_t bytes[512], pos[APRS_BEACON_SIZE];
+    const char *trigger = getenv("WL_APRS_TX");
+    char why[96];
+
+    for (int i = 0; ; i++) {
+        const char *no = winlink_aprs_start();
+        if (!no)
+            break;
+        if (i == 200) {
+            fprintf(stderr, "APRS: %s\n", no);
+            return 1;
+        }
+        usleep(50000);
+    }
+    if (!aprs_beacon(pos, "N0AAA-7", 51.25, -1.5))
+        return 1;
+    xit.v = 50;
+    if (winlink_aprs_send(pos, why, sizeof(why)) || !strstr(why, "XIT"))
+        return 1;
+    xit.v = 0;
+    fprintf(stderr, "[stub] APRS ready, XIT refused\n");
+    for (;;) {
+        int n = winlink_aprs_read(bytes, sizeof(bytes));
+        if (n < 0)
+            break;
+        if (aprs_receive(&rx, bytes, n, time(NULL)))
+            fprintf(stderr, "[stub] APRS heard %s %.5f %.5f\n", rx.heard[0].call, rx.heard[0].lat, rx.heard[0].lon);
+        if (trigger && unlink(trigger) == 0) {
+            if (!winlink_aprs_send(pos, why, sizeof(why)))
+                fprintf(stderr, "APRS refused: %s\n", why);
+        }
+        usleep(50000);
+    }
+    winlink_aprs_stop();
+    fprintf(stderr, "[stub] APRS stopped\n");
+    return 0;
+}
+
 int main(void) {
     setvbuf(stderr, NULL, _IOLBF, 0);
     /* the dial's mode as it starts, radio_mode_t; USB-D otherwise. On every band */
     modes_all(getenv("WL_MODE") ? atoi(getenv("WL_MODE")) : radio_mode_usb_dig);
+    if (getenv("WL_MAIL_PAGE")) {
+        winlink_mail_page(true);
+        puts("open");
+        fflush(stdout);
+        getchar();
+        winlink_mail_page(false);
+        return 0;
+    }
     air_init();
     winlink_init();
+    if (getenv("WL_APRS_PORT"))
+        return aprs_steps();
     if (getenv("WL_PRESET"))
         return preset_steps();
     if (getenv("WL_LISTEN"))

@@ -58,7 +58,7 @@ static struct {
     broadcast_match_t *own;         /* the entries of the file's own lines */
     sp_row_t          *rows;
     int               stations_n, lines_n, lines_cap, own_n, rows_n, rows_cap;
-    unsigned          loads;        /* broadcast_db_loads() it is of */
+    unsigned          loads;        /* broadcast_db_revision() it is of */
     int32_t           now;          /* the minute .next is of */
     int32_t           day0;         /* the day dates[] starts with: yesterday */
     int32_t           season_end;   /* the first day of the next season */
@@ -88,7 +88,7 @@ void sp_close(void) {
 }
 
 bool sp_stale(void) {
-    return !s.stations_n || s.loads != broadcast_db_loads();
+    return !s.stations_n || s.loads != broadcast_db_revision();
 }
 
 static char *read_file(void) {
@@ -262,7 +262,7 @@ bool sp_open(void) {
         s.stations[s.lines[i].station].lines++;
     }
     s.now   = -1;
-    s.loads = broadcast_db_loads();
+    s.loads = broadcast_db_revision();
     return true;
 none:
     sp_close();
@@ -460,24 +460,52 @@ int sp_guide(int32_t now, const sp_row_t **rows) {
     return sorted(cmp_guide, rows);
 }
 
-int sp_kinds(int32_t now, const sp_row_t **rows) {
-    unsigned kinds = 0;
-
-    set_now(now);
+/* A row for each station of a kind (-1: of any), by what it does at the minute of set_now() */
+static void kind_rows(int kind) {
     s.rows_n = 0;
     for (int k = 0; k < s.stations_n; k++) {
         const station_t *st = &s.stations[k];
         int32_t         first = st->lines ? first_start(st) : NEVER;
 
-        if (!st->lines) continue;
+        if (!st->lines || (kind >= 0 && st->kind != kind)) continue;
         if (first == NEVER) add_time(k, SP_NO_TIMES, 0);
         else if (round_the_clock(st)) add_time(k, SP_ALL_DAY, 0);
-        else add_time(k, first <= now ? SP_ON : SP_NEXT, first);
+        else add_time(k, first <= s.now ? SP_ON : SP_NEXT, first);
     }
-    for (int r = 0; r < s.rows_n; r++) kinds |= 1u << kind_of(&s.rows[r]);
+}
+
+int sp_kinds(int32_t now, int kind, const sp_row_t **rows) {
+    unsigned kinds = 0;
+
+    set_now(now);
+    kind_rows(kind);
+    for (int r = 0; r < s.rows_n && kind < 0; r++) kinds |= 1u << kind_of(&s.rows[r]);
     for (int w = 0; w < SP_KINDS; w++)
         if (kinds >> w & 1) add_row((sp_row_t){.station = -1, .head = (uint8_t)w});
     return sorted(cmp_kinds, rows);
+}
+
+int sp_groups(int32_t now, const sp_group_t **groups) {
+    static sp_group_t list[SP_KINDS];
+    sp_group_t        all[SP_KINDS] = {0};
+    int               n = 0;
+
+    set_now(now);
+    kind_rows(-1);
+    for (int r = 0; r < s.rows_n; r++) {
+        sp_group_t *g = &all[kind_of(&s.rows[r])];
+
+        g->stations++;
+        g->on += s.rows[r].when == SP_ON || s.rows[r].when == SP_ALL_DAY;
+    }
+    s.rows_n = 0;
+    for (int k = 0; k < SP_KINDS; k++) {
+        if (!all[k].stations) continue;
+        all[k].kind = (uint8_t)k;
+        list[n++]   = all[k];
+    }
+    *groups = list;
+    return n;
 }
 
 int sp_times(int station, int32_t now, const sp_row_t **rows) {
@@ -511,12 +539,12 @@ const char *sp_guide_head(const sp_row_t *r) {
     return _(heads[r->head]);
 }
 
-const char *sp_kind_head(const sp_row_t *r) {
-    static const char *const heads[SP_KINDS] = {
+const char *sp_kind_name(int kind) {
+    static const char *const names[SP_KINDS] = {
         N_("Number stations"), N_("Military"), N_("Markers and beacons"), N_("Jammers"), N_("Time signals"), N_("Other"),
     };
 
-    return _(heads[r->head]);
+    return kind >= 0 && kind < SP_KINDS ? _(names[kind]) : "";
 }
 
 const char *sp_name(int station) {
@@ -529,6 +557,10 @@ const char *sp_text(int station) {
 
 bc_mode_t sp_mode(int station) {
     return s.stations[station].mode;
+}
+
+int sp_kind_of(int station) {
+    return station >= 0 && station < s.stations_n ? s.stations[station].kind : -1;
 }
 
 static const char *itu_of(int station) {

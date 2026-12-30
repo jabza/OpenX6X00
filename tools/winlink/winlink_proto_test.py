@@ -11,7 +11,7 @@ in 10 ms T messages on the wall clock, none ahead of it, the first right after P
 tail, then P 0: played whole. A digital app opened during a key: stopped, the next key
 refused. An SWR trip during a key: the hold on that band and near its frequency, another band keys (#147); one
 counted as a key ends is that key's, one counted seconds later another transmission's, no hold. And the radio
-file the Winlink page reads: Winlink's cap of 7 W, 5 W with the X6200 on its battery. APP > Mail's Connect, step
+file the Winlink page reads: the digital cap and the supply and transverter limits. APP > Mail's Connect, step
 by step (#322), and its Listen (#357): the listen file Pat reads, kept fresh while the app looks each second, gone
 when listening ends, what ends it and what refuses it, a call answered only where it listens, none as it ends, and
 a file a GUI before left behind gone as the GUI starts. And the mode a connection leaves the radio in (#466): the one
@@ -22,6 +22,7 @@ Run from `make` (make test).
 
 import array
 import atexit
+import json
 import os
 import socket
 import struct
@@ -505,6 +506,28 @@ def mode_steps(p, chosen):
     at("chosen-over", 3598500, "LSB", "none began: 80 m's LSB")
 
 
+def mail_modem(tmp):
+    """The actual page lifetime and supervisor, with Winlink off and no radio."""
+    supervisor = os.path.join(HERE, "../../rootfs/usr/sbin/x6100-winlink")
+    env = dict(os.environ, X6100_WINLINK_ROOT=tmp, WL_MAIL_PAGE=os.path.join(tmp, "run/winlink/mail-modem"))
+    for sub in ("run", "usr/bin", "mnt"):
+        os.makedirs(os.path.join(tmp, sub), exist_ok=True)
+    os.symlink("/bin/false", os.path.join(tmp, "usr/bin/x6x00-data2g"))
+
+    def choice(*args):
+        return json.loads(subprocess.check_output([supervisor, "modem", *args], env=env))["modem"]
+
+    with subprocess.Popen([os.path.join(HERE, "winlink_host")], env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as page:
+        check(page.stdout.readline() == b"open\n" and choice() == "ardop", "Mail defaults to ARDOP")
+        check(choice("data2g") == "data2g" and choice() == "data2g", "Mail selected Data2G")
+        status = json.loads(subprocess.check_output([supervisor + "-mail", "status"], env=env))
+        check(status["modem_name"] == "Data2G" and status["transport"] == "varahf", "Pat uses VARA HF")
+        page.communicate(b"leave\n", timeout=5)
+    check(choice() == "ardop" and not os.path.exists(env["WL_MAIL_PAGE"]), "leaving Mail restores ARDOP")
+    check(not os.path.exists(os.path.join(tmp, "mnt/winlink.conf")), "no persistent choice")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="winlink-test-") as tmp, \
          tempfile.TemporaryDirectory(prefix="winlink-test-", dir="/dev/shm") as shm:
@@ -761,6 +784,17 @@ def main():
         finally:
             host.stop()
 
+        for digi, top, expected in (("5", "10", "5.0"), ("10", "10", "10.0"), ("10", "8", "8.0")):
+            host = Host(tmp, f"cap-{digi}-{top}", rig_port=14533, env={"WL_DIGI_CAP": digi, "WL_PWR_MAX": top})
+            try:
+                m = Modem(host.sock)
+                m.send("H", 1)
+                ok, radio = host.wait_radio({"modem": "connected", "cap": expected, "cap_battery": "0"})
+                check(ok, f"Winlink with a {digi} W digital cap on a {top} W supply ({radio})")
+                m.close()
+            finally:
+                host.stop()
+
         print("the X6200 on its battery: PWR no higher than 5 W")
         host = Host(tmp, "b", rig_port=14533, env={"WL_PWR_MAX": "5"})
         try:
@@ -867,6 +901,8 @@ def main():
 
         print("the mode from before Winlink, once a connection is over (#466)")
         mode_steps(modes, chosen)
+    with tempfile.TemporaryDirectory() as tmp:
+        mail_modem(tmp)
     print("PROTO OK")
 
 

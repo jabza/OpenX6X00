@@ -19,6 +19,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -35,6 +36,7 @@
 #include "computed_parameter.h"
 #include "encoder_bind_types.h"
 #include "freq_steps.h"
+#include "scope_zoom.h"
 #include "parameter.h"
 #include "pending_writes.h"
 #include "settings_manager_api.h"
@@ -50,6 +52,9 @@ enum ModeGroup {
     MODE_GROUP_FM = radio_mode_nfm,
     MODE_GROUP_WFM = radio_mode_wfm,    /* its own filter width */
 };
+
+// Who reads CW on the main screen (cp_cw_reader), in the order the Decoder button goes through them
+enum { CW_READER_OFF, CW_READER_DEEP, CW_READER_CLASSIC, CW_READER_COUNT };
 
 // The writes of the S-meter figures the parts of 40 m and 20 m share (#125): each one to every part of the band
 // (SettingsManager::smeter_parts), so a set on 40m SSB, by the slider or by Measure, sets 40m CW too
@@ -234,10 +239,11 @@ class SettingsManager {
         StorageType::GLOBAL, pending_writes_, &global_params_};
     Parameter<int32_t> p_freq_step_hi{"freq_step_hi", FREQ_STEPS_N - 1, 0, FREQ_STEPS_N - 1,
         StorageType::GLOBAL, pending_writes_, &global_params_};
-    // The user's frequency lock (FST held, LOCK, the Panel's LOCK, a key given Frequency lock), kept across a
-    // restart (#342): screen_main.c writes it with each change of the user's lock and starts with it. No row in
-    // Settings. An app's hold of the dial is never in it (dial_lock.h)
+    // Import the old global lock once on the starting band and mode (#111).
     Parameter<int32_t> p_dial_lock{"dial_lock", false, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    // DFL: keep the width when turning either filter edge in SSB and DIG.
+    Parameter<int32_t> p_filter_bw_lock{"filter_bw_lock", false, 0, 1,
         StorageType::GLOBAL, pending_writes_, &global_params_};
     // Birdies (birdie.c): 0 nothing, 1 marked on the waterfall, 2 marked and notched in the passband
     Parameter<int32_t> p_birdie_marks{"birdie_marks", 1, 0, 2,
@@ -307,6 +313,9 @@ class SettingsManager {
     // Where that shade goes (#250): 0 over the passband as up to v0.3.11, 1 outside it, the passband clear
     // (FILTER_SHADE_PASSBAND, FILTER_SHADE_OUTSIDE in filter_shade.h)
     Parameter<int32_t> p_filter_shade_where{"filter_shade_where", 0, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    // The VFO line on the spectrum and the waterfall: 0 1 px wide, 1 3 px (as it was), 2 5 px (theme_vfo_line_w())
+    Parameter<int32_t> p_vfo_line_width{"vfo_line_width", 1, 0, 2,
         StorageType::GLOBAL, pending_writes_, &global_params_};
     // Spectrum trace and fill: 0xRRGGBB, -1 the theme's (the fill: as the trace)
     Parameter<int32_t> p_spectrum_line_color{"spectrum_line_color", -1, -1, 0xffffff,
@@ -385,6 +394,9 @@ class SettingsManager {
         StorageType::GLOBAL, pending_writes_, &global_params_};
 #endif
     Parameter<int32_t> p_smeter_rfg{"smeter_rfg", 60, 0, 200,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    // Main screen only. Walkie has its own mini waterfall.
+    Parameter<int32_t> p_wf_show{"wf_show", true, 0, 1,
         StorageType::GLOBAL, pending_writes_, &global_params_};
     // Waterfall lines/s: 1 = 5, 2 = 7.5 (frames averaged, less noisy),
     // 3 = 15 (default), 4 = 20, 5 = 30
@@ -576,6 +588,13 @@ class SettingsManager {
     // 0 off. One for both: it belongs to the frequency, not to the network
     Parameter<int32_t> p_link_ctcss{"link_ctcss", 0, 0, 2541,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // The SvxLink repeater (node.h, #193): a transmission's longest, and an over's to the reflector, s; the CW ID of
+    // the station's callsign at least this often while it transmits, min, 0 none. Whether it is on is not kept: off at
+    // every start. Where it connects is in /mnt/repeater (node_conf.h)
+    Parameter<int32_t> p_repeater_limit{"repeater_limit", 120, 30, 300,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    Parameter<int32_t> p_repeater_id_min{"repeater_id_min", 60, 0, 120,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
     // The DMR app (dialog_dmr.c): the talkgroup last listened to, which Connect asks for again; 0 none yet
     Parameter<int32_t> p_dmr_tg{"dmr_tg", 0, 0, 16'777'215,
         StorageType::GLOBAL, pending_writes_, &global_params_};
@@ -680,6 +699,15 @@ class SettingsManager {
     // SWR protection: the most SWR a transmission keeps, in tenths (10 = off)
     Parameter<int32_t> p_swr_protect{"swr_protect", 20, 10, 50,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // Load the acknowledgement first. A missing or invalid one must never enable a saved 10 W.
+    Parameter<int32_t> p_digi_10w_confirmed{"digi_10w_confirmed", 0, [](int32_t v) { return v == 1; },
+        StorageType::GLOBAL, pending_writes_, {}, &global_params_};
+    Parameter<int32_t> p_digi_cap{"digi_cap", 7, [this](int32_t v) {
+        return v == 5 || (v == 10 && p_digi_10w_confirmed.get()) ? v : 7;
+    }, StorageType::GLOBAL, pending_writes_, {}, &global_params_};
+    // RX only: on, the radio transmits nowhere, whatever the settings below say (cfg_tx_block)
+    Parameter<int32_t> p_rx_only{"rx_only", false, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
     // TX outside the amateur bands (#121): off, only the amateur bands (ham_bands.c) and a transverter's range
     // transmit; on, wherever the hardware does, for operators licensed there (MARS, CAP...). Receive-only stays so
     Parameter<int32_t> p_tx_outside_bands{"tx_outside_bands", false, 0, 1,
@@ -768,6 +796,10 @@ class SettingsManager {
     // CW keyboard and the main screen CW line: each letter keyed as typed
     Parameter<int32_t> p_cw_live{"cw_live", false, 0, 1,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // CW text read by DeepCW (src/deepcw), not by the classic decoder: on the main screen and in the CW Console,
+    // which had it first (the key)
+    Parameter<int32_t> p_cw_deep{"cw_console_deep", true, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
 
     // AGC
     Parameter<int32_t> p_agc_hang{"agc_hang", false, 0, 1,
@@ -851,6 +883,9 @@ class SettingsManager {
     // charge and, on a supply, the supply's voltage, on battery as 0 (#119) (clock.c)
     Parameter<int32_t> p_power_display{"power_display", 0, 0, 3,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // Low external voltage (#655): tenths of a volt like hw_pack_t.vext, 0 off. Display only.
+    Parameter<int32_t> p_ext_volt_warn{"ext_volt_warn", 0, 0, 255,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
     // Callsign (Settings > Display > MAIN SCREEN, live, #292): the callsign of Settings > General > STATION small on
     // the main screen (main_call.c), and on the boot logo from the next start (bootanim/bootanim.c reads it)
     Parameter<int32_t> p_callsign_show{"callsign_show", 0, 0, 1,
@@ -863,6 +898,9 @@ class SettingsManager {
     // speed on the spectrum (0, as up to v0.3.13) or in the frequency strip, between the band and the frequency (1,
     // freq_strip.c), back on the spectrum while the strip has no room for them
     Parameter<int32_t> p_cw_tune_place{"cw_tune_place", 0, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    // CW bar position on the spectrum (#606): Top, Middle, Bottom. The decoder's WPM stays put.
+    Parameter<int32_t> p_cw_tune_position{"cw_tune_position", 0, 0, 2,
         StorageType::GLOBAL, pending_writes_, &global_params_};
 
     // Text log of the keyboard modes (digi_textlog.c, #55): on by default, and the most the folder keeps, MB
@@ -919,8 +957,28 @@ class SettingsManager {
         StorageType::GLOBAL, pending_writes_, &global_params_};
     Parameter<int32_t> p_wf_fixed_after{"wf_fixed_after", 0, 0, 2,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // Waterfall Cursor (Settings > Display > WATERFALL, #243, only with a base that has an IF shift: cursor_on): the
+    // main dial moves the line and where the radio listens inside the span it receives, the LO staying where it is
+    // until the line would leave that span. Off, the default: the LO follows the dial, whatever Mode is
+    Parameter<int32_t> p_wf_cursor{"wf_cursor", 0, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+
+    // QO-100 (Settings > General > QO-100, #394, qo100.h): on, the screen and the log have the satellite's frequencies
+    // while the dial is on it. The dial stays on the RX converter's IF: where that one gives 10489.500 MHz, Hz, and
+    // where the TX converter sends up on 2400.000 MHz (DX Patrol's Groundstation 2, the defaults: 50.500 both).
+    // Which of them the radio can do: radio_sat_no
+    Parameter<int32_t> p_qo100{"qo100", 0, 0, 1,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    Parameter<int32_t> p_qo100_rx_if{"qo100_rx_if", 50'500'000, HF_MIN_FREQ, WR12_MAX_FREQ,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    Parameter<int32_t> p_qo100_tx_if{"qo100_tx_if", 50'500'000, HF_MIN_FREQ, WR12_MAX_FREQ,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
 
     // --- BAND params (`band_params` table) ---
+    // One bit per exact radio_mode_t, shared by both VFOs. An unvisited band starts unlocked.
+    static_assert(radio_mode_last < 31);
+    Parameter<int32_t> p_band_dial_locks{"dial_locks", 0, {},
+        StorageType::BAND, pending_writes_, [this] { p_band_dial_locks.set_quiet(0); }, &band_params_};
     Parameter<int32_t> p_band_current_vfo{"vfo", (int32_t)RADIO_VFO_A, 0, 1,
         StorageType::BAND, pending_writes_, &band_params_};
     Parameter<int32_t> p_band_if_shift{"if_shift", 0, -40'000, 40'000,
@@ -1041,10 +1099,16 @@ class SettingsManager {
     // p_zoom_step_per_mode is off: their readers and writers never see the difference
     Parameter<int32_t> p_mode_freq_step{"freq_step", 500, [](int32_t v) { return clip(v, 1, 100000); },
         StorageType::MODE, pending_writes_, [this]() { on_mode_freq_step_not_found(); }, &mode_params_};
-    Parameter<int32_t> p_mode_zoom{"spectrum_factor", 1, [](int32_t v) { return clip(v, 1, 8); },
+    Parameter<int32_t> p_mode_zoom{"spectrum_factor", 1, zoom_clamp,
         StorageType::MODE, pending_writes_, [this]() { on_mode_zoom_not_found(); }, &mode_params_};
-    // The step last chosen at the zoom 1, 2, 4 and 8 (100, 50, 25 and 12.5 kHz), 0 none yet (p_step_per_zoom,
+    // The step last chosen at each span button position, 0 none yet (p_step_per_zoom,
     // #132). Bound as the zoom and the step are (zoom_step_scope); a row not there is none, not the last mode's
+#ifdef BOARD_X6200
+    Parameter<int32_t> p_mode_step_192{"step_192", 0, [](int32_t v) { return clip(v, 0, 100000); },
+        StorageType::MODE, pending_writes_, [this]() { p_mode_step_192.set_quiet(0); }, &mode_params_};
+    Parameter<int32_t> p_mode_step_384{"step_384", 0, [](int32_t v) { return clip(v, 0, 100000); },
+        StorageType::MODE, pending_writes_, [this]() { p_mode_step_384.set_quiet(0); }, &mode_params_};
+#endif
     Parameter<int32_t> p_mode_step_z1{"step_z1", 0, [](int32_t v) { return clip(v, 0, 100000); },
         StorageType::MODE, pending_writes_, [this]() { p_mode_step_z1.set_quiet(0); }, &mode_params_};
     Parameter<int32_t> p_mode_step_z2{"step_z2", 0, [](int32_t v) { return clip(v, 0, 100000); },
@@ -1078,6 +1142,7 @@ class SettingsManager {
     // Analogous to cp_fg_freq: p_band_current_vfo selects between the VFO A/B
     // mode params. Constructed with compute/reverse closures in the ctor.
     ComputedParameter<int32_t> cp_cur_mode;
+    ComputedParameter<int32_t> cp_dial_lock;    // the user's lock only, never an app's hold
 
     // Computed parameters for the current VFO's att/pre/agc and the background
     // VFO frequency. Att/pre/agc track the ACTIVE VFO's value; bg_freq returns
@@ -1105,6 +1170,11 @@ class SettingsManager {
     // setting itself stays Ultimatic, for a base that has it. A set goes to the setting. Driven by p_iambic_mode and
     // hw_caps_.
     ComputedParameter<int32_t> cp_iambic_mode;
+
+    // Who reads CW on the main screen (CW_READER_*), what the Decoder button and the knob show and step through: Off
+    // by p_cw_decoder, else DeepCW or the classic decoder by p_cw_deep, the CW Console's too. A set goes to those two;
+    // Off leaves p_cw_deep as it is.
+    ComputedParameter<int32_t> cp_cw_reader;
 
     // Computed current filter params for the active MODE category. The compute
     // fns map the MODE-scoped filter_low/filter_high (and key_tone for CW)
@@ -1183,8 +1253,11 @@ class SettingsManager {
     // The largest TX shift, Hz (p_band_tx_shift)
     static constexpr int32_t TX_SHIFT_MAX = 10'000'000;
 
-    // Explicit BAND step. The hardware recovery path passes no plan and ignores both filters.
+    // Explicit BAND step, round at the ends of the list. The hardware recovery path passes no plan, ignores both
+    // filters and stops at the ends.
     bool band_step(bool up, int (*plan_type)(int32_t));
+    // The plain keys: a band the list has in parts ("40m CW", "40m SSB") is one stop
+    bool band_step_plain(bool up, const std::string &group);
     bool dial_step(int32_t here, int32_t proposed, int32_t step, bool allow_jump, cfg_dial_span_fn span);
     static std::string band_key_group_validate(const std::string &s);
 
@@ -1202,6 +1275,23 @@ class SettingsManager {
     // had last, with independent VFOs: the program may have set it since (CI-V 25 01, 26 01)
     void vfo_select(int32_t vfo);
     void band_follow(int32_t freq);    // the band the active VFO's frequency lies in, implicitly
+
+    // -- Waterfall Cursor (#243, cursor_tune.h) --
+    // It is on, and the base can listen away from its LO
+    bool cursor_on() const { return p_wf_cursor.get() && (hw_caps_ & HW_CAP_IF_SHIFT); }
+    // On before the main dial sets a frequency, off after it: in between the LO keeps the place it had. Every other
+    // change of frequency moves the LO with it, Cursor or not
+    void dial_turn(bool on);
+    // The span got narrower: the LO under the line, if that is out of it now
+    void cursor_fit();
+    // Cursor is off, or gone with the base: the band's own IF shift back, or NFM's
+    void cursor_look();
+    // The IF shift chosen by hand: the band's, saved. With Cursor the one in use only, which the dial moves on from; in
+    // NFM on a base that needs one there (fm_look) too, until the mode or the band changes
+    void if_shift_set(int32_t hz);
+    // The LO, Hz: the dial less the IF shift, both as they are now (cp_fg_freq has a new dial only once every
+    // observer of the VFO heard of it)
+    int32_t cursor_lo() { return fg_freq_get() - p_band_if_shift.get(); }
 
     // The TX shift of the current band, Hz (Settings, the web Bands page): split comes on with a shift, off with 0
     void tx_shift_set(int32_t hz);
@@ -1319,6 +1409,8 @@ class SettingsManager {
     // Only the current mode's; the other modes keep theirs
     void filter_default(int32_t *low, int32_t *high);
     void filter_reset();
+    bool filter_bw_lock_available() const;
+    void filter_turn(ComputedParameter<int32_t> &control, int32_t diff, int32_t step);
 
 #ifdef BOARD_X6200
     // The X6200's attenuator figure for the power the radio is on, battery or a supply: the one the meter adds back
@@ -1361,6 +1453,21 @@ class SettingsManager {
     // VFO frequency changes into a different band, triggers an implicit band
     // switch (the frequency that caused the switch is preserved).
     static void vfo_freq_change_cb(Subject *subj, void *user_data);
+
+    // An IF shift in use for now, never saved (Cursor's, NFM's), and the band's own kept for cursor_end() to put back
+    void shift_lend(int32_t hz);
+
+    // Cursor: the IF shift for the VFO in use with the LO at its place `lo`; the band's own back in its stead
+    void cursor_move(int32_t lo);
+    void cursor_end();
+    static void cursor_cb(Subject *subj, void *user_data);
+
+    // NFM's IF shift (fm_shift.h, #734): whether the LO has to be off the dial now, and the shift as that has it. Looked
+    // at on each change of the mode, the VFO in use, split and the QO-100 settings, and with the dial (band_follow).
+    // again: the shift there is may be another band's or Cursor's, not only when that changed
+    bool fm_lo_apart();
+    void fm_look(bool again);
+    static void fm_cb(Subject *subj, void *user_data);
 
     // Trampoline for the p_band_id observer: an explicit band switch is triggered
     // by setting p_band_id; the observer runs switch_band with implicit=false.
@@ -1410,7 +1517,7 @@ class SettingsManager {
     static void zoom_step_scope_cb(Subject *subj, void *user_data);
 
     // Step per zoom (#132): a new zoom brings back the step last chosen at it; a step chosen, or the option turned
-    // on, is kept for the zoom in use. step_zoom_slot: the zoom's p_mode_step_z*, nullptr for a zoom not 1, 2, 4, 8
+    // on, is kept for the zoom in use. step_zoom_slot: the zoom's p_mode_step_z*, nullptr for intermediate factors
     Parameter<int32_t> *step_zoom_slot(int32_t zoom);
     void step_zoom(Subject *subj);
     // After a mode's zoom, step and zoom's steps are loaded: the step of the zoom in use is the mode's step (#348)
@@ -1493,6 +1600,9 @@ class SettingsManager {
     int32_t tx_lo_offset_compute();
     int32_t iambic_mode_compute();
 
+    int32_t cw_reader_compute();
+    void    cw_reader_reverse(int32_t v);
+
     // reverse fns for cp_cur_filter_{low,high,bw}: map back into
     // p_mode_filter_low/high per the current mode category.
     void cur_filter_low_reverse(int32_t v);
@@ -1501,6 +1611,8 @@ class SettingsManager {
 
     // -- Member data --
     int band_id_ = 0;
+    // The part of a band the plain BAND keys left last, by row: newer than what is stored (band_step_plain)
+    std::map<int32_t, int32_t> key_last_;
     int mode_group_id_ = 0;
 
     // Re-entrancy guard for switch_band: prevents the p_band_id observer (which
@@ -1534,6 +1646,14 @@ class SettingsManager {
     // guard: tx_shift_follow writes a VFO it watches
     Subscription tx_shift_obs_[7];
     bool         tx_shift_busy_ = false;
+
+    // Cursor: the LO's place while the main dial sets a frequency (dial_turn), and the band's own IF shift while
+    // p_band_if_shift holds the cursor's or NFM's, which is never saved
+    std::optional<int32_t> turn_lo_;
+    std::optional<int32_t> if_shift_own_;
+    Subscription           cursor_obs_;
+    bool                   fm_apart_ = false;   // fm_lo_apart() as fm_look() saw it last
+    Subscription           fm_obs_[5];
 
     // Background flush thread control.
     bool                    flush_thread_running_ = false;

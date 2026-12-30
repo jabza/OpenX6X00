@@ -216,18 +216,20 @@ def plain_page(view='index'):
 
 def secret_places():
     """The files and folders of the DATA partition that hold secrets (apps.py, SECRET_HIDDEN): the keys of the
-    Wavelog and Field pages, the Zello account and developer key, SVXConnect's key and certificate (all of its pki/
-    folder), the DMR hotspot password, the copy of the WiFi passwords, the SSH host keys
+    Wavelog, eQSL, GMA and Field pages, the Zello account and developer key, SVXConnect's key and certificate (all of its pki/
+    folder), the SvxLink repeater's folder, the DMR and EchoLink passwords, the copy of the WiFi passwords, the SSH host keys
     and root's SSH files made at each power-off and the Bluetooth link keys (backups/: backup.tgz, bluetooth.tgz), an
     uploaded backup while it waits for Restore (its WiFi passwords) and the WiFi networks a restore replaced"""
-    files = [os.path.join(settings.FIELD_DIR, n + tmp) for n in ("wavelog.conf", "qrz.conf", "hota.conf", "wwff.conf")
-             for tmp in ("", ".tmp")]
+    private = ("wavelog.conf", "eqsl.conf", "eqsl.state", "gma.conf", "gma.state", "qrz.conf", "hota.conf", "wwff.conf")
+    files = [os.path.join(settings.FIELD_DIR, n + tmp) for n in private for tmp in ("", ".tmp")]
+    files += [settings.WFVIEW_CONF + tmp for tmp in ("", ".tmp")]
     files += [os.path.join(settings.ZELLO_DIR, n + tmp) for n in ("account.conf", "private_key.pem")
               for tmp in ("", ".tmp")]
     files += [os.path.join(settings.DMR_DIR, "password" + tmp) for tmp in ("", ".tmp")]
     folders = [os.path.dirname(settings.WRL_KEY), os.path.join(settings.FIELD_DIR, "wrl-private"),
                os.path.join(settings.FILEBROWSER_PATH, "backups"), settings.BACKUP_WORK,
-               os.path.join(settings.BACKUP_SAFETY, "wifi"), os.path.join(settings.SVX_DIR, "pki")]
+               os.path.join(settings.BACKUP_SAFETY, "wifi"), os.path.join(settings.SVX_DIR, "pki"), settings.NODE_DIR, os.path.join(settings.FILEBROWSER_PATH, "sdr"),
+               settings.ECHOLINK_DIR]
     return files, folders
 
 
@@ -366,3 +368,35 @@ def zone_set():
     except OSError as e:
         return api_error(500, f"Failed to set timezone: {e}")
     return {"status": "success", "msg": "Timezone updated successfully"}
+
+
+@app.get('/keys')
+def keys_page():
+    return bottle.template('keys')
+
+
+@app.get('/api/keys')
+@app.post('/api/keys')
+def key_assignments():
+    bottle.response.set_header('Cache-Control', 'no-store')
+    read = bottle.request.method == 'GET'
+    cmd = {"cmd": "keys_get"}
+    if not read:
+        try:
+            data = bottle.request.json
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and set(data) == {"reset"} and data["reset"] is True:
+            cmd = {"cmd": "keys_reset"}
+        elif (isinstance(data, dict) and set(data) == {"name", "val"} and
+              isinstance(data["name"], str) and re.fullmatch(r"[a-z0-9_]{1,24}", data["name"]) and
+              type(data["val"]) is int and 0 <= data["val"] <= 255):
+            cmd = dict(data, cmd="keys_set")
+        else:
+            return api_error(400, "Invalid key assignment")
+    reply = display_call(cmd)
+    if not isinstance(reply, dict) or not reply:
+        return api_error(503, "Radio GUI not reachable")
+    if reply.pop("t", None) != ("keys" if read else "ok"):
+        return api_error(409, reply.get("err", "Rejected by the radio"))
+    return reply if read else {"status": "OK"}

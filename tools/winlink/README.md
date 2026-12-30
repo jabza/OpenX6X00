@@ -8,6 +8,29 @@ writes what it played to `WL_PLAYED` (the variables are at the top of `stubs.c`)
 band table the SWR hold goes by is the real one (`src/cluster/spots.c`, copied beside it).
 liquid-dsp comes from `build-host/deps` (`host/build.sh`), or `make DEPS=...`.
 
+`make test` exercises the Mail page lifetime with the real supervisor
+commands, including choosing Data2G and returning to ARDOP. With a PC
+build of this tree's patched Pat, also run
+
+    make -C tools/winlink data2g PAT=/absolute/path/to/pat
+
+This builds [Data2G](../data2g/UPSTREAM.md) on the PC and uses a loopback-only
+network namespace. The test checks silent setup, rejected commands without
+a session and one outgoing call from Pat through the GUI's player. There
+is no receiving station.
+
+`make aprs` (also in `make test`) checks the KISS and AX.25 bytes, position
+formats, stream boundaries, malformed packets and bounded heard list.
+For the audio path, build the host GUI and run
+
+    cmake --build build-host --target x6x00-mercury
+    make -C tools/winlink aprs-modem
+
+This runs two Mercury Legacy processes with the real GUI bridge on stub
+radios. A manual beacon from A crosses the simulated audio channel to B's
+heard list. The test checks the session lock, refusal with XIT, no replies
+and shutdown on modem loss. Only loopback is available. Pat is unnecessary.
+
 `make` (`make test`) runs `winlink_proto_test.py`: it speaks to the socket as a modem
 does, in protocol 1 (ardopcf: 12000 Hz, keys of 30 s) and protocol 2 (the rate and the
 longest key in the hello). For each: the R messages (their size, 50 a second, the tone
@@ -28,7 +51,8 @@ there; on 7.250 MHz, outside the table's 40 m, the hold covers 7.300 MHz, within
 100 kHz of it, and 7.400 keys; `WL_SWR_LATE`, a trip counted outside a key: just
 after one it is that key's, 2.5 s later another transmission's and holds nothing),
 and the radio file the Winlink page reads
-(`build/radio` here): Winlink's cap of 7 W, 5 W with the X6200 on its battery
+(`build/radio` here) with the default 7 W and with 5 W or 10 W selected
+(`WL_DIGI_CAP`), including 10 W limited to 8 W on the X6200, 5 W on its battery
 (`WL_PWR_MAX=5`, said in `cap_battery`), and 0.5 W under a transverter's TX power limit
 (`WL_PWR_XVTR=0.5`, said in `cap_transverter`, not `cap_battery`). Last, APP > Mail's
 Connect as the app presses it (#322; `WL_PRESET`, the steps in `stubs.c`): the first
@@ -166,8 +190,8 @@ it, the first time with a download of about 150 MB, then it only gives the path;
   5.6 to 5.9 s (B's, which waits out A's ID first), the longest. The whole `make
   modems`: 257, 266 and 266 s. With the cancelled-call patch and the cancelled call,
   2026-11-04: 258 s, its ID 2.8 s; without that patch it fails there, the ID on the
-  frequency tuned to. For the PSK timing and decode comparison on NR5P's XARA,
-  see patch 0008 in `tools/xara/UPSTREAM.md`.
+  frequency tuned to. For how long XARA's search for frames takes, and what it
+  decodes, see patch 0010 in `tools/xara/UPSTREAM.md`.
 
 It prints `MODEMS OK`; `--keep DIR` (run the script by hand) keeps the logs, `--only
 ardop|mercury|xara` runs one.

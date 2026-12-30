@@ -37,7 +37,7 @@ typedef struct station {
 static station_t    *list;
 static size_t       list_len;
 static size_t       list_cap;
-static unsigned     loads;
+static uint32_t     revision;
 
 /* The list's frequencies in order, each with its entry: a lookup is a binary search there. The scan of the
  * whole list read one cache line from each ~700-byte entry, at every tuning step (a tenth of an A7 while
@@ -272,10 +272,10 @@ bool broadcast_db_init(void) {
     char        line[1024];     /* a longer line goes on as the next one, as fgets() gives it */
     station_t   st;
 
+    revision++;
     free(list);
     list = NULL;
     list_len = list_cap = 0;
-    loads++;
     free(by_freq);
     by_freq = NULL;
 
@@ -349,12 +349,19 @@ static bool on_air(const station_t *st, const struct tm *utc) {
     return last < 0 || md <= last;
 }
 
+uint32_t broadcast_db_revision(void) {
+    return revision;
+}
+
 size_t broadcast_db_count(void) {
     return list_len;
 }
 
-unsigned broadcast_db_loads(void) {
-    return loads;
+const broadcast_match_t *broadcast_db_on_air_at(size_t index, const struct tm *utc) {
+    if (index >= list_len) return NULL;
+    const station_t *st = &list[by_freq ? by_freq[index].at : index];
+
+    return on_air(st, utc) ? &st->m : NULL;
 }
 
 const broadcast_match_t *broadcast_db_entry(size_t i) {

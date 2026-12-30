@@ -2775,9 +2775,17 @@ msgid "key held 10 s"
 msgstr "电键按住 10 s"
 
 #: src/cw_encoder.c
+msgid "key held 19 s"
+msgstr "电键按住 19 s"
+
+#: src/cw_encoder.c
 #, c-format
-msgid "QRSS3 stopped: %s"
-msgstr "QRSS3 已停止: %s"
+msgid "%s stopped: %s"
+msgstr "%s 已停止: %s"
+
+#: src/cw_encoder.c src/cw_messages.c
+msgid "Opera"
+msgstr ""
 
 #: src/cw_encoder.c
 #, c-format
@@ -2878,6 +2886,14 @@ msgstr ""
 
 #: src/cw_messages.c
 msgid ""
+"Opera\n"
+"On"
+msgstr ""
+"Opera\n"
+"开"
+
+#: src/cw_messages.c
+msgid ""
 "QRSS3\n"
 "On"
 msgstr ""
@@ -2886,10 +2902,18 @@ msgstr ""
 
 #: src/cw_messages.c
 msgid ""
-"QRSS3\n"
+"QRSS6\n"
+"On"
+msgstr ""
+"QRSS6\n"
+"开"
+
+#: src/cw_messages.c
+msgid ""
+"QRSS\n"
 "Off"
 msgstr ""
-"QRSS3\n"
+"QRSS\n"
 "关"
 
 #: src/cw_messages.c
@@ -2936,6 +2960,13 @@ msgstr ""
 "停止"
 
 #: src/cw_messages.c
+#, c-format
+msgid ""
+"Opera\n"
+"OP%i"
+msgstr ""
+
+#: src/cw_messages.c
 msgid ""
 "Freq\n"
 "30/80 m"
@@ -2951,6 +2982,11 @@ msgid ""
 msgstr ""
 "频率\n"
 "%s"
+
+#: src/cw_messages.c
+#, c-format
+msgid "CW KEYER - #%06x Opera OP%i#"
+msgstr "CW 键控器 - #%06x Opera OP%i#"
 
 #: src/cw_messages.c
 #, c-format
@@ -2959,13 +2995,13 @@ msgstr "CW 键控器 - #%06x %i WPM#"
 
 #: src/cw_messages.c
 #, c-format
-msgid "CW KEYER - #%06x QRSS3 %s MHz#"
-msgstr "CW 键控器 - #%06x QRSS3 %s MHz#"
+msgid "CW KEYER - #%06x %s %s MHz#"
+msgstr "CW 键控器 - #%06x %s %s MHz#"
 
 #: src/cw_messages.c
 #, c-format
-msgid "CW KEYER - #%06x QRSS3: 30 m or 80 m#"
-msgstr "CW 键控器 - #%06x QRSS3: 30 m 或 80 m#"
+msgid "CW KEYER - #%06x %s: 30 m or 80 m#"
+msgstr "CW 键控器 - #%06x %s: 30 m 或 80 m#"
 
 #: src/cw_messages.c
 #, c-format
@@ -3033,8 +3069,20 @@ msgid "New: write the first message"
 msgstr "新建: 写第一条消息"
 
 #: src/cw_messages.c
+msgid ""
+"Opera cannot send\n"
+"this callsign"
+msgstr ""
+"Opera 无法发送\n"
+"此呼号"
+
+#: src/cw_messages.c
 msgid "On 30 m or 80 m only"
 msgstr "仅限 30 m 或 80 m"
+
+#: src/cw_messages.c
+msgid "Your callsign only"
+msgstr "仅发送您的呼号"
 
 #: src/cw_messages.c
 #, c-format
@@ -3044,22 +3092,22 @@ msgstr "时段 %s-%s"
 #: src/cw_messages.c
 #, c-format
 msgid ""
-"About %.0f s in QRSS3\n"
+"About %.0f s in %s\n"
 "Beacon: %s\n"
 "%s"
 msgstr ""
-"QRSS3 约 %.0f s\n"
+"约 %.0f s (%s)\n"
 "信标: %s\n"
 "%s"
 
 #: src/cw_messages.c
 #, c-format
 msgid ""
-"About %.0f min in QRSS3\n"
+"About %.0f min in %s\n"
 "Beacon: %s\n"
 "%s"
 msgstr ""
-"QRSS3 约 %.0f 分钟\n"
+"约 %.0f 分钟 (%s)\n"
 "信标: %s\n"
 "%s"
 
@@ -3091,33 +3139,43 @@ msgid "Empty message"
 msgstr "空消息"
 
 #: src/cw_messages.c
-msgid "QRSS3: in CW or CW-R only"
-msgstr "QRSS3: 仅限 CW 或 CW-R"
-
-#: src/cw_messages.c
-msgid "QRSS3: on 30 m or 80 m only"
-msgstr "QRSS3: 仅限 30 m 或 80 m"
-
-#: src/cw_messages.c
-msgid "QRSS3: split or TX shift on"
-msgstr "QRSS3: 异频或发射偏移已开"
+#, c-format
+msgid "Opera cannot send %s"
+msgstr "Opera 无法发送 %s"
 
 #: src/cw_messages.c
 #, c-format
-msgid "QRSS3: XIT is set (%+i Hz)"
-msgstr "QRSS3: XIT 已设置 (%+i Hz)"
+msgid "%s: in CW or CW-R only"
+msgstr "%s: 仅限 CW 或 CW-R"
+
+#: src/cw_messages.c
+#, c-format
+msgid "%s: on 30 m or 80 m only"
+msgstr "%s: 仅限 30 m 或 80 m"
+
+#: src/cw_messages.c
+#, c-format
+msgid "%s: split or TX shift on"
+msgstr "%s: 异频或发射偏移已开"
+
+#: src/cw_messages.c
+#, c-format
+msgid "%s: XIT is set (%+i Hz)"
+msgstr "%s: XIT 已设置 (%+i Hz)"
 
 #: src/cw_messages.c src/radio.c
 msgid "No TX"
 msgstr "不可发射"
 
 #: src/cw_messages.c
-msgid "QRSS3: frequency locked"
-msgstr "QRSS3: 频率已锁定"
+#, c-format
+msgid "%s: frequency locked"
+msgstr "%s: 频率已锁定"
 
 #: src/cw_messages.c
-msgid "QRSS3: not started"
-msgstr "QRSS3: 未启动"
+#, c-format
+msgid "%s: not started"
+msgstr "%s: 未启动"
 
 #: src/cw_messages.c
 msgid "Press Delete again to delete the message"
@@ -5856,8 +5914,8 @@ msgid "%d aircraft   %d km"
 msgstr "%d 架飞机   %d km"
 
 #: src/dialog_flights.c
-msgid "airplanes.live, adsb.lol (ODbL)"
-msgstr "airplanes.live、adsb.lol（ODbL）"
+msgid "adsb.lol (ODbL)"
+msgstr "adsb.lol（ODbL）"
 
 #: src/dialog_flights.c
 msgid "No position: set the QTH locator in Settings > General, or plug in a GPS"
@@ -12356,6 +12414,112 @@ msgstr ""
 "模式:\n"
 "NAVTEX"
 
+#: src/node.c
+msgid "Repeater off"
+msgstr ""
+
+#: src/node.c
+msgid "No TX here"
+msgstr ""
+
+#: src/node.c
+msgid "The radio stopped the transmission"
+msgstr ""
+
+#: src/node.c src/settings_window.cpp
+msgid "Repeater"
+msgstr ""
+
+#: src/node.c src/settings_window.cpp
+msgid "Reflector"
+msgstr ""
+
+#: src/node.c
+msgid "REPEATER"
+msgstr ""
+
+#: src/node.c
+msgid "The repeater's program does not start"
+msgstr ""
+
+#: src/node.c
+msgid "connecting"
+msgstr ""
+
+#: src/node.c
+#, c-format
+msgid "%s talks"
+msgstr ""
+
+#: src/node.c
+#, c-format
+msgid "%s, talkgroup %u"
+msgstr ""
+
+#: src/node_conf.c
+msgid "Not an address: a name, or a name:port"
+msgstr ""
+
+#: src/node_conf.c
+msgid "Letters, digits and - only, like ON0XXX-1"
+msgstr ""
+
+#: src/node_conf.c
+msgid "Not a talkgroup: a number from 1 up"
+msgstr ""
+
+#: src/node_conf.c
+msgid "The password is too long"
+msgstr ""
+
+#: src/node_conf.c
+msgid "The password has a character that cannot be sent"
+msgstr ""
+
+#: src/node_conf.c
+msgid "That is too long"
+msgstr ""
+
+#: src/node_conf.c
+msgid "The repeater's settings cannot be saved"
+msgstr ""
+
+#: src/node_rules.c
+msgid "On 4 m only through a transverter (Settings > General)"
+msgstr ""
+
+#: src/node_rules.c
+msgid "The transmit frequency is not on 10 m, 8 m, 6 m or 4 m"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Only on 10 m, 8 m, 6 m and 4 m"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the reflector's address first"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the talkgroup first"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the node callsign first"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the squelch (SQL) first, it tells when a station is on"
+msgstr ""
+
+#: src/node_rules.c
+msgid "It transmits in LSB, USB, AM or FM only"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set your callsign first, it is sent as the CW ID"
+msgstr ""
+
 #: src/olivia_macro.c src/psk_macro.c
 msgid "CQ CQ CQ de <MYCALL> <MYCALL> <MYCALL> pse k"
 msgstr ""
@@ -12495,6 +12659,15 @@ msgid "TX power %0.0f W on battery"
 msgstr "电池供电, 发射功率 %0.0f W"
 
 #: src/radio.c
+#, c-format
+msgid "%s: QO-100 with two IFs"
+msgstr "%s: QO-100 使用两个中频"
+
+#: src/radio.c
+msgid "Use the radio's PTT key"
+msgstr "请用电台的 PTT 键"
+
+#: src/radio.c
 msgid "base: its pins or its line could not be opened"
 msgstr "基带: 无法打开引脚或串口"
 
@@ -12521,13 +12694,41 @@ msgid "base: TEST ONLY base, compressor and CESSB off, TX filter 300-3000 Hz"
 msgstr "基带: 仅供测试的基带, 压缩器和 CESSB 关闭, 发射滤波 300-3000 Hz"
 
 #: src/radio.c
+msgid "X6200: no reception on that IF"
+msgstr "X6200: 无法接收该中频"
+
+#: src/radio.c
+msgid "X6200 needs WR12 on HOST for it"
+msgstr "X6200 需要 WR12 接 HOST 口"
+
+#: src/radio.c
+msgid "X6100 receives only to 55 MHz"
+msgstr "X6100 只能接收至 55 MHz"
+
+#: src/radio.c
+msgid "X6200 transmits only to 55 MHz"
+msgstr "X6200 只能发射至 55 MHz"
+
+#: src/radio.c
+msgid "X6100 transmits only to 55 MHz"
+msgstr "X6100 只能发射至 55 MHz"
+
+#: src/radio.c
 msgid "Speaker always off: Settings > Audio"
 msgstr "扬声器始终关闭: 设置 > 音频"
+
+#: src/radio.c
+msgid "No tuner on QO-100"
+msgstr "QO-100 上不能用天调"
 
 #: src/radio.c
 #, c-format
 msgid "No tuner: %.1f W transverter"
 msgstr "无天调: %.1f W 变频器"
+
+#: src/radio.c
+msgid "No SWR scan on QO-100"
+msgstr "QO-100 上不能驻波扫描"
 
 #: src/radio.c
 #, c-format
@@ -13765,6 +13966,27 @@ msgid "TX shift %s, kHz"
 msgstr "发射偏移 %s, kHz"
 
 #: src/settings_window.cpp
+#, c-format
+msgid ""
+"Dial %d.%03d\n"
+"to %d.%03d MHz"
+msgstr ""
+"频率 %d.%03d\n"
+"至 %d.%03d MHz"
+
+#: src/settings_window.cpp
+msgid "RX IF of 10489.500, MHz"
+msgstr "10489.500 的接收中频, MHz"
+
+#: src/settings_window.cpp
+msgid "TX IF of 2400.000, MHz"
+msgstr "2400.000 的发射中频, MHz"
+
+#: src/settings_window.cpp
+msgid "Satellite frequencies"
+msgstr "卫星频率"
+
+#: src/settings_window.cpp
 msgid "Spectrum"
 msgstr "频谱"
 
@@ -14132,6 +14354,18 @@ msgid "Forget all"
 msgstr "全部忘记"
 
 #: src/settings_window.cpp
+msgid "Not set"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Password set"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Off: nothing is keyed, nothing is sent"
+msgstr ""
+
+#: src/settings_window.cpp
 msgid "no client"
 msgstr "无客户端"
 
@@ -14247,6 +14481,18 @@ msgstr "50.85, 4.35 或 JO20ft"
 #: src/settings_window.cpp
 msgid "Not a place: degrees (50.85, 4.35) or a locator (JO20ft)"
 msgstr "不是地点: 请用度数 (50.85, 4.35) 或网格 (JO20ft)"
+
+#: src/settings_window.cpp
+msgid "Name or address, :port if not 5300"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Empty: the station's callsign"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Empty: a certificate"
+msgstr ""
 
 #: src/settings_window.cpp
 msgid "Auto ("
@@ -14410,6 +14656,42 @@ msgid "Enable 10 W"
 msgstr ""
 
 #: src/settings_window.cpp
+msgid ""
+"Off\n"
+"Transmit, from the reflector\n"
+"Receive, to the reflector\n"
+"Simplex, both in turn"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Node callsign"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "The station's"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Talkgroup"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "None: a certificate"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "TX time limit"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "CW ID every, 0 none"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "CTCSS tone, FM"
+msgstr ""
+
+#: src/settings_window.cpp
 msgid "STATION"
 msgstr "电台"
 
@@ -14468,6 +14750,10 @@ msgstr "TCI 服务器"
 #: src/settings_window.cpp
 msgid "BROWSER REMOTE"
 msgstr "浏览器远程"
+
+#: src/settings_window.cpp
+msgid "SVXLINK REPEATER"
+msgstr ""
 
 #: src/settings_window.cpp
 msgid "TEXT LOG"
@@ -15168,6 +15454,10 @@ msgid "WATERFALL"
 msgstr "瀑布"
 
 #: src/settings_window.cpp
+msgid "Cursor"
+msgstr "光标"
+
+#: src/settings_window.cpp
 msgid "Smooth scroll"
 msgstr "平滑滚动"
 
@@ -15273,6 +15563,10 @@ msgstr ""
 " % + V "
 
 #: src/settings_window.cpp
+msgid "Low external voltage"
+msgstr "外接电源电压过低"
+
+#: src/settings_window.cpp
 msgid "Frequency"
 msgstr "频率"
 
@@ -15287,6 +15581,20 @@ msgid ""
 msgstr ""
 " 频谱 \n"
 " 频率栏 "
+
+#: src/settings_window.cpp
+msgid "CW bar position"
+msgstr "CW 调谐条位置"
+
+#: src/settings_window.cpp
+msgid ""
+" Top \n"
+" Middle \n"
+" Bottom "
+msgstr ""
+" 顶部 \n"
+" 中间 \n"
+" 底部 "
 
 #: src/settings_window.cpp
 msgid "INTERFACE"

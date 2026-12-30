@@ -19,7 +19,7 @@ GC       := -ffunction-sections -fdata-sections
 GUI      := -std=gnu11 -O1 -g -pthread $(DEFS) $(INC) $(GC)
 CFLAGS   := $(GUI) -Wall -Wextra -Wno-comment
 FILES    := rtty_send text_popup rtty_macro rtty_tx psk_macro digi_qso cw_parse qth/qth \
-            fonts/sony_16 fonts/sony_36 fonts/sony_44
+            fonts/sony_16 fonts/sony_24 fonts/sony_36 fonts/sony_44
 HDRS     := $(wildcard $(SRC)/*.h)
 TEST     := rtty_keyboard_test.c main_part.c
 

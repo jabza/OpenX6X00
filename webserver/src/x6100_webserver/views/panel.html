@@ -47,6 +47,7 @@
 .b:active small, .b.down small { color:#dde; }
 .b.on { border-color:var(--pon); box-shadow:inset 0 -3px 0 var(--pon); }
 .b.ptt { height:56px; background:#4a1a1a; border-color:#7a2a2a; font-size:15px; color:#fff; }
+.b.ptt.warn { height:auto; min-height:56px; padding:4px; font-size:13px; }
 .b.ptt.down { background:#e03030; border-color:#e03030; }
 .b.xtune.down { background:#9a6200; border-color:#d08a10; color:#fff; }   /* TUNE for an external tuner on the air */
 .b.xtune.warn { background:#5a3a10; border-color:#8a5a16; }
@@ -127,6 +128,8 @@
 .pop .list .b { height:42px; }
 .pop input[type=range] { width:100%; margin:12px 0; accent-color:var(--pon); }
 .pop .big { font:700 28px/1 "SF Mono", Menlo, Consolas, monospace; text-align:center; margin:4px 0 12px; font-variant-numeric:tabular-nums; }
+#freq-entry { font:20px monospace; background:var(--pb); color:var(--pt); user-select:text; -webkit-user-select:text; -webkit-touch-callout:default; }
+#freq-preview { margin:8px 0; text-align:center; font:16px/1.3 monospace; color:var(--pd); }
 .pad { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
 .pad .b { height:46px; font-size:18px; }
 .pad .b.ok { background:var(--pon); border-color:var(--pon); color:#fff; }
@@ -140,6 +143,7 @@
   .pn-pan { height:clamp(180px, 34vh, 420px); }
   .tab { min-height:160px; max-height:50vh; }
 }
+#compact, .pn-strip { display:none; }
 @media (max-width: 520px) {
   .pn-top { grid-template-columns:1fr auto; }
   .freq { grid-row:1; grid-column:2; }
@@ -148,6 +152,29 @@
   .row.r7 { grid-template-columns:repeat(4, 1fr); }
   .row.r6 { grid-template-columns:repeat(3, 1fr); }
   .row.r5 { grid-template-columns:repeat(3, 1fr); }
+  /* Compact is a phone preference. Keep the selected task above the waterfall. */
+  #compact { display:inline-flex; }
+  .compact header, .compact footer, .compact h2, .compact #intro, .compact #intro-away,
+  .compact .pn-bar > :not(#compact):not(#full):not(#st), .compact #pttopts, .compact #pttopts + p { display:none; }
+  body.compact main { padding:6px; }
+  .compact #compact { order:-1; }
+  .compact .pn-bar button { padding:8px; }
+  .compact #st { flex:1 1 6em; min-width:0; max-height:3em; overflow:auto; overflow-wrap:anywhere; align-items:baseline; }
+  .compact .pn:fullscreen { overflow:auto; }
+  .compact .pn-strip { display:flex; flex-wrap:wrap; align-items:center; gap:4px; background:var(--pb);
+    position:sticky; top:var(--view-top, 0px); z-index:10; padding:4px 0; }
+  .pn-strip .b { flex:1 0 auto; align-self:stretch; height:auto; min-height:44px; font-size:14px; }
+  #phone-ptt small { color:inherit; }
+  #phone-stop { background:#b71c1c; color:white; }
+  .compact .pn-radio { order:1; flex:auto; }
+  .compact .pn-top { grid-template-columns:1fr; }
+  .compact .freq { grid-column:1; overflow-wrap:anywhere; }
+  .compact .smeter { grid-column:1; }
+  .compact .logf { grid-template-columns:1fr 1fr; }
+  .compact #lg-call { grid-column:1 / -1; }
+  .compact #tab-log input { min-width:0; font-size:16px; scroll-margin-top:64px; }
+  .compact #lg-log { display:none; }
+  .compact #tab-log { max-height:none; }
 }
 /* App mode: the page alone, no header or footer, the height of the screen */
 body.app header, body.app footer { display:none; }
@@ -160,6 +187,13 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
 .pn-bar .health { margin-left: auto; }
 .pn-bar .status { margin-left: 0; }
 .msg .primary, .msg .ghost { margin: 0 4px; }
+#lg-field { font:13px/1.45 system-ui,sans-serif; overflow-wrap:anywhere; margin-bottom:8px; }
+#lg-field b { color:var(--pa); }
+#lg-field .b { padding:5px 10px; margin-top:4px; }
+#lg-field [hidden] { display:none; }
+#lg-last { font-variant-numeric:tabular-nums; border-top:1px solid var(--pl); margin-top:5px; padding-top:5px; }
+#lgrows li { grid-template-columns:1fr; white-space:normal; }
+#lgrows li .i { width:auto; height:auto; }
 #lgrows .i .b { height: 24px; padding: 0 8px; margin-left: 6px; font-size: 11px; }
 </style>
 
@@ -178,16 +212,27 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   <button type="button" id="pal" title="The waterfall's colours">Colours</button>
   <button type="button" id="appmode" title="The panel alone, the height of the screen">App</button>
   <button type="button" id="full">Fullscreen</button>
+  <button type="button" id="compact">Compact</button>
   <span class="sesbar" id="ses" title="This browser's access to the radio, and who controls it"></span>
   <span class="health" id="hl" title="The page's links to the radio: link, spectrum, sound, microphone; this browser's access; who controls the radio"></span>
+% if not get('funnel', False):
+  <a href="/remote#readiness">Station readiness</a>
+% end
   <span class="status" id="st" role="status"></span>
 </div>
 
+<details id="outcomes" class="sub" hidden></details>
 <div class="pn" id="pn">
+  <div class="pn-strip">
+    <span class="chip" id="phone-trx" role="status">--</span>
+    <button class="b" id="phone-stop" title="Release PTT, stop external TUNE and disarm FT8">Stop</button>
+    <button class="b ptt" id="phone-ptt">PTT<small></small></button>
+    <button class="b" id="phone-log">Log</button>
+  </div>
   <section class="pn-radio">
     <div class="pn-top">
       <div class="chips">
-        <span class="chip rx" id="c-trx">RX</span>
+        <span class="chip" id="c-trx">--</span>
         <span class="chip" id="c-band">--</span>
         <span class="chip" id="c-vfo" title="VFO">A</span>
         <span class="chip" id="c-bat" title="Battery">--%</span>
@@ -290,9 +335,17 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
       <p class="sub" style="margin:8px 0 0;font-size:12px">The radio's CW decoder (Settings > CW): its text as it comes, in CW mode.</p>
     </div>
     <div class="tab" id="tab-log">
+      <div id="lg-field">
+        <b id="lg-title">Checking Field Ops…</b>
+        <div id="lg-station"></div>
+        <div id="lg-spot"></div>
+        <div id="lg-last"></div>
+        <div id="lg-uploads"></div>
+        <button type="button" class="b" id="lg-correct" hidden>Correct last QSO</button>
+      </div>
       <div class="logf"><input id="lg-call" aria-label="Call sign" placeholder="CALL" autocapitalize="characters" autocomplete="off"><input id="lg-rs" aria-label="RST sent" placeholder="RST s" value="59"><input id="lg-rr" aria-label="RST received" placeholder="RST r" value="59"></div>
       <div class="logf2"><input id="lg-name" aria-label="Name (optional)" placeholder="Name (optional)" autocomplete="off"><button class="b" id="lg-log" style="height:40px;padding:0 18px">LOG</button></div>
-      <p class="sub" style="margin:10px 0 0;font-size:12px">A QSO by hand (voice, CW, or PSK, Olivia, Contestia, JTTY, RTTY) on the radio's frequency, into the day's ADIF log on the radio (the web Logs page lists it). Its mode is the one of the app open on the radio, else the radio's; in USB-D or LSB-D with no app, away from FT8 and FT4, it has none: set it on the Logs page. FT8, FT4, FT2 and JS8 log their own QSOs. Each QSO is confirmed by the radio: one sent into a dropped connection is asked about when the link is back, and never logged twice.</p>
+      <p class="sub" style="margin:10px 0 0;font-size:12px">The radio records its frequency, UTC and the open app’s mode or the radio mode. If USB-D or LSB-D leaves the mode blank, set it on the Logs page. After a disconnect the Panel checks the receipt without sending the QSO again.</p>
       <ul class="ft" id="lgrows"></ul>
     </div>
     <div class="tab cur" id="tab-spots"><ul class="spots" id="spots"><li style="display:block;color:var(--pd)">No spots yet: the cluster is set on the radio (Cluster page).</li></ul></div>
@@ -322,7 +375,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
 
 
 <script src="/static/js/radio_link.js?v=2"></script>
-<script src="/static/js/radio_session.js?v=10"></script>
+<script src="/static/js/radio_session.js?v=11"></script>
 <script>
 (function() {
   "use strict";
@@ -351,7 +404,11 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
    * second kind comes with holds(), true while it is so, and goes once it is not: statusCheck() at a change of
    * access or control, and every second (#58: "Take control first" stayed up after control had come back) */
   let stHolds = null;
-  function status(text, error, holds) { stHolds = holds || null; $st.toggleClass("error", !!error).html('<span class="dot"></span>').append(document.createTextNode(text)); }
+  function status(text, error, holds) {
+    if (text === "Connected" && $st.hasClass("error") && (!stHolds || stHolds())) return;
+    stHolds = holds || null;
+    $st.toggleClass("error", !!error).html('<span class="dot"></span>').append(document.createTextNode(text));
+  }
   function statusCheck() { if (stHolds && !stHolds()) { stHolds = null; $st.removeClass("error").empty(); } }
   /* An https page's sockets on its own address and port, the certificate accepted for the page's (#58): tailscaled
    * hands the Funnel page's to the radio's ports, the radio's https server its own page's. On ports of their own
@@ -423,6 +480,18 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   if (pref.app) document.body.classList.add("app");
   $("#appmode").attr("aria-pressed", String(!!pref.app)).on("click", function() { pref.app = !pref.app; savePref(); document.body.classList.toggle("app", pref.app); $(this).attr("aria-pressed", String(pref.app)); setTimeout(resize, 50); });
   $("#full").on("click", function() { if (document.fullscreenElement) document.exitFullscreen(); else if (pn.requestFullscreen) pn.requestFullscreen(); });
+  function compact() {
+    document.body.classList.toggle("compact", !!pref.compact);
+    $("#compact").text(pref.compact ? "Setup" : "Compact");
+  }
+  compact();
+  $("#compact").on("click", function() { pref.compact = !pref.compact; savePref(); compact(); window.scrollTo(0, 0); });
+  /* A phone keyboard can pan the visible viewport inside the layout viewport. */
+  if (window.visualViewport) {
+    const align = function() { pn.style.setProperty("--view-top", window.visualViewport.offsetTop + "px"); };
+    window.visualViewport.addEventListener("scroll", align);
+    window.visualViewport.addEventListener("resize", align);
+  }
 
   /* ---- The state ---- */
   /* What this page asked for and the radio has not confirmed: the frequency and the levels, shown at once but
@@ -432,13 +501,20 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   const WANT_MS = 2000;
   let want = {};
   function cur(k) { return want[k] ? want[k].v : state[k]; }
+  function wantDone(k, confirmed) {
+    if (want[k] && want[k].spot) radioOutcome(confirmed ? "spot" : "spotError");
+    delete want[k];
+  }
   function wantCheck() {
     Object.keys(want).forEach(function(k) {
       const w = want[k], got = k === "pwr" ? Math.abs(state.pwr - w.v) < 0.05 : state[k] === w.v;
-      if (got || Date.now() - w.t > WANT_MS) delete want[k];
+      if (got || Date.now() - w.t > WANT_MS) wantDone(k, got);
     });
   }
-  function wantDrop() { if (Object.keys(want).length) { want = {}; showState(); } }
+  function wantDrop() {
+    const keys = Object.keys(want);
+    if (keys.length) { keys.forEach(k => wantDone(k, false)); showState(); }
+  }
   /* May the page ask for a change and show it as asked? Not when it knows the radio would refuse: the reason,
    * and the dialog that changes it */
   function refusal() { return !link.up ? "No link to the radio: nothing is sent" : link.stalled ? "The radio does not answer: nothing is sent until it does" : ses.can(); }
@@ -461,16 +537,14 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     $("#c-band").text(bandOf(s.freq) + " " + MODES[s.mode]).toggleClass("on", true);
     $("#c-vfo").text(s.vfo ? "B" : "A");
     $("#c-bat").text(s.bat + "%").toggle(s.bat >= 0);
-    $("#c-trx").text(s.tx ? "TX" : "RX").toggleClass("tx", !!s.tx).toggleClass("rx", !s.tx);
     $("#b-mode span").text(MODES[s.mode]);
     $("#b-step span").text(fmtStep(s.step));
-    $("#b-zoom span").text("x" + s.zoom);
+    $("#b-zoom span").text(s.span > 100000 ? s.span / 1000 + " kHz" : "x" + s.zoom);
     $("#b-agc span").text(AGCS[s.agc]);
     const ulock = "ulock" in s ? s.ulock : s.lock;     /* the user's LOCK; an app's hold greys the frequency only */
     $("#b-lock span").text(ulock ? "on" : "off"); $("#b-lock").toggleClass("on", !!ulock);
     ["pre", "att", "nb", "nr", "atu"].forEach(function(k) { $("#b-" + k).toggleClass("on", !!s[k]).attr("aria-pressed", String(!!s[k])); });
     $("#b-filter span").text(fmtFilter(s));
-    if (ptt) ptt.radioTx(!!s.tx);
     if (xtune) xtune.radio(!!state.tune, state.tune_s);     /* TUNE for an external tuner, as the radio has it */
     markSpots();
   }
@@ -562,9 +636,9 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   }
   let drawPending = false;
   function requestDraw() { if (!drawPending) { drawPending = true; requestAnimationFrame(function() { drawPending = false; draw(); }); } }
-  /* An old base sends the whole 100 kHz whatever the zoom (the radio zooms the view itself): shown is
-   * the zoomed part around the centre, a new base's data is already that wide */
-  function visSpan() { return Math.min(span, 100000 / (state ? state.zoom : 1)); }
+  /* Only crop when the radio sends more bins than the selected view covers (old X6100).
+   * A new zoom can arrive before the first matching frame. Never stretch a narrower frame. */
+  function visSpan() { return state ? Math.min(span, state.span || 100000 / state.zoom) : span; }
   /* The CW pitch: a radio before "kt" sent none, and the default is 700 Hz */
   function keyTone(s) { return typeof s.kt === "number" ? s.kt : 700; }
   /* The passband around the dial, in Hz. In CW and CWR the edges are tones, and the signal heard at the key
@@ -595,7 +669,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     const b0 = (left - (center - span / 2)) / span * nbins, bn = vis / span * nbins;
     ctx.drawImage(wf, b0, 0, bn, wfRows, 0, wfTop, W, H - wfTop);
     /* the scale */
-    const tick = vis <= 15000 ? 1000 : vis <= 30000 ? 2000 : vis <= 60000 ? 5000 : 10000;
+    const tick = vis <= 15000 ? 1000 : vis <= 30000 ? 2000 : vis <= 60000 ? 5000 : vis <= 100000 ? 10000 : vis <= 192000 ? 20000 : 50000;
     ctx.font = (11 * dpr) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     ctx.fillStyle = light ? "#334" : "#9fb3c8"; ctx.strokeStyle = light ? "#99a" : "#345"; ctx.lineWidth = dpr;
     for (let f = Math.ceil(left / tick) * tick; f < left + vis; f += tick) {
@@ -664,25 +738,33 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     want.freq = {v: hz, t: Date.now()};               /* shown at once as asked, the radio confirms */
     if (!tuneTimer) tuneTimer = setTimeout(function() {
       tuneTimer = null;
-      if (tuneWant !== null && !set("freq", tuneWant)) { delete want.freq; showState(); }
+      if (tuneWant !== null && !set("freq", tuneWant)) { wantDone("freq", false); showState(); }
       tuneWant = null;
     }, 40);
     showState();
+    return true;
   }
   function roundStep(hz) { const st = Math.min(state ? state.step : 100, 5000); return Math.round(hz / st) * st; }   /* a tap or drag: to 5 kHz at most, with 10-100 kHz steps too (#234) */
-  function zoomTo(z) { z = Math.max(1, Math.min(8, z)); if (state && z !== state.zoom) set("zoom", z); }
+  /* Use the radio's steps for all three gestures. Older servers only know factors 1..8. */
+  function zoomStep(inward, cycle) {
+    if (!state) return;
+    let z = inward ? state.zin : state.zout;
+    if (z === undefined) z = Math.max(1, Math.min(8, Math.floor(state.zoom * (inward ? 2 : 0.5))));
+    if (cycle && z === state.zoom) z = state.widest || 1;
+    if (z !== state.zoom) set("zoom", z);
+  }
   pan.addEventListener("pointerdown", function(e) {
     e.preventDefault(); pan.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (ptrs.size === 1) drag = {x0: e.clientX, f0: state ? cur("freq") : 0, moved: false, t: Date.now()};
-    else if (ptrs.size === 2) { const p = Array.from(ptrs.values()); pinch = {d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z0: state ? state.zoom : 1, done: false}; drag = null; }
+    else if (ptrs.size === 2) { const p = Array.from(ptrs.values()); pinch = {d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), done: false}; drag = null; }
   });
   pan.addEventListener("pointermove", function(e) {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (pinch && ptrs.size === 2) {
       const p = Array.from(ptrs.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), r = d / pinch.d0;
-      if (!pinch.done && (r > 1.35 || r < 0.74)) { pinch.done = true; zoomTo(r > 1 ? pinch.z0 * 2 : pinch.z0 / 2); }
+      if (!pinch.done && (r > 1.35 || r < 0.74)) { pinch.done = true; zoomStep(r > 1); }
       return;
     }
     if (drag) {
@@ -704,7 +786,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   pan.addEventListener("wheel", function(e) {
     e.preventDefault();
     if (!state) return;
-    if (e.ctrlKey) { zoomTo(e.deltaY < 0 ? state.zoom * 2 : state.zoom / 2); return; }
+    if (e.ctrlKey) { zoomStep(e.deltaY < 0); return; }
     const n = (e.shiftKey ? 10 : 1) * (e.deltaY < 0 ? 1 : -1);
     tuneTo(cur("freq") + n * state.step);           /* from the frequency asked last: steps add up */
   }, {passive: false});
@@ -728,21 +810,56 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     $box.append(big, inp, $("<div class='actions'>").append($("<button type='button' class='primary'>Done</button>").on("click", popClose)));
     pop.open();
   }
+  /* Bare numbers are always kHz. Move the decimal point in text to keep whole Hz exact. */
+  function parseFreq(text) {
+    const m = /^(\d*)(?:\.(\d+))?\s*([km]?hz)?$/i.exec(text.trim());
+    if (!m || (!m[1] && !m[2])) return null;
+    const unit = (m[3] || "kHz").toLowerCase(), places = unit === "mhz" ? 6 : unit === "khz" ? 3 : 0;
+    const fraction = m[2] || "";
+    if (/[1-9]/.test(fraction.slice(places))) return null;
+    const hz = Number(m[1] + fraction.slice(0, places).padEnd(places, "0"));
+    /* Model limits as in apps.py TUNE_RANGES. The radio checks which transverters or WR12 are on. */
+    if (hz < 100000 || hz > 1000000000) return null;
+    if (nModes === 8 && (hz > 500000000 || (hz > 55000000 && hz < 70000000))) return null;
+    return hz;
+  }
   function popFreq() {
-    let txt = "";
-    const big = $("<div class='big' role='status'>").text("kHz");
-    $box.empty().append($("<h4 id='pop-title'>").text("Frequency, kHz"), big);
+    const input = $("<input id='freq-entry' type='text' inputmode='decimal' autocomplete='off' aria-describedby='freq-preview' placeholder='14074 or 14.074 MHz'>");
+    const preview = $("<div id='freq-preview' role='status'>");
+    const tune = $("<button type='button' class='b ok' style='grid-column:1 / -1'>Tune</button>");
+    function update() {
+      const hz = parseFreq(input.val());
+      preview.text(hz !== null ? hz + " Hz" : input.val().trim() ? "Invalid frequency" : "Hz, kHz or MHz");
+      tune.prop("disabled", hz === null);
+      return hz;
+    }
+    function submit() {
+      const hz = update();
+      if (hz !== null) { popClose(); tuneTo(hz); }
+    }
+    input.on("input", update).on("keydown", function(e) {
+      if (e.key === "Enter" && !e.repeat) { e.preventDefault(); submit(); }
+    });
     const pad = $("<div class='pad'>");
     "789456123.0⌫".split("").forEach(function(k) {
       pad.append($("<button type='button' class='b'>").text(k).attr("aria-label", k === "⌫" ? "Backspace" : k === "." ? "Decimal point" : k).on("click", function() {
-        if (k === "⌫") txt = txt.slice(0, -1); else if (k === "." && txt.indexOf(".") >= 0) return; else txt += k;
-        big.text(txt ? txt + " kHz" : "kHz");
+        const el = input[0], end = el.selectionEnd;
+        const start = k === "⌫" && el.selectionStart === end ? Math.max(0, end - 1) : el.selectionStart;
+        el.setRangeText(k === "⌫" ? "" : k, start, end, "end");
+        update();
       }));
     });
-    pad.append($("<button type='button' class='b ok' style='grid-column:1 / -1'>Tune</button>").on("click", function() {
-      const k = parseFloat(txt); if (!isNaN(k) && k > 0) { tuneTo(k < 60000 ? k * 1000 : k); } popClose();
-    }));
-    $box.append(pad); pop.open();
+    ["Hz", "kHz", "MHz"].forEach(function(unit) {
+      pad.append($("<button type='button' class='b'>").text(unit).on("click", function() {
+        const number = input.val().trim().replace(/[km]?hz$/i, "").trim();
+        input.val(number + " " + unit);
+        input[0].selectionStart = input[0].selectionEnd = number.length;
+        update();
+      }));
+    });
+    pad.append(tune.on("click", submit));
+    $box.empty().append($("<h4 id='pop-title'><label for='freq-entry'>Frequency (default kHz)</label></h4>"), input, preview, pad);
+    update(); pop.open();
   }
   function popFilter() {
     const s = state; if (!s) return;
@@ -806,7 +923,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   document.querySelectorAll(".b.tg[data-set]").forEach(function(el) { el.addEventListener("click", function() { if (state) set(el.dataset.set, state[el.dataset.set] ? 0 : 1); }); });
   $("#b-mode").on("click", function() { if (state) popList("Mode", MODES.slice(0, nModes).map(function(m, i) { return {t: m, v: i}; }), state.mode, function(v) { set("mode", v); }); });
   $("#b-step").on("click", function() { if (state) popList("Tuning step", STEPS.map(function(s) { return {t: fmtStep(s), v: s}; }), state.step, function(v) { set("step", v); }); });
-  $("#b-zoom").on("click", function() { if (state) zoomTo(state.zoom >= 8 ? 1 : state.zoom * 2); });
+  $("#b-zoom").on("click", function() { zoomStep(true, true); });
   $("#b-agc").on("click", function() { if (state) popList("AGC", AGCS.map(function(a, i) { return {t: a, v: i}; }), state.agc, function(v) { set("agc", v); }); });
   $("#b-vfo").on("click", function() { set("vfo", 1); });
   $("#b-lock").on("click", function() { if (state) set("lock", ("ulock" in state ? state.ulock : state.lock) ? 0 : 1); });
@@ -836,7 +953,11 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
       const button = $("<button type='button'>").attr("aria-label", label.filter(Boolean).join(", "));
       button.append($("<span class='f'>").text(fmtK(sp.f)), $("<b>").text(sp.c), $("<span class='m'>").text(sp.m), $("<span class='a'>").text(sp.a + "m"));
       if (sp.k) button.append($("<span class='k'>").text(sp.k + " · " + sp.s));
-      button.on("click", function() { tuneTo(sp.f); });
+      button.on("click", function() {
+        if (!tuneTo(sp.f)) radioOutcome("spotError");
+        else if (want.freq) want.freq.spot = true;
+        else radioOutcome("spot");   /* already on that frequency */
+      });
       const li = $("<li>").toggleClass("al", !!sp.al).attr("data-f", sp.f).append(button);
       ul.append(li);
       if (freq === String(sp.f) && call === sp.c) restore = button[0];
@@ -1022,6 +1143,62 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   }
   $("#cw-clear").on("click", function() { cwEl.textContent = ""; });
   $("#cw-log").on("click", function() { const c = $("#cw-log span").text(); if (c && c !== "last call") { $("#lg-call").val(c); $("#lg-rs, #lg-rr").val(state && (state.mode === 4 || state.mode === 5) ? "599" : "59"); $('.tabs button[data-tab="log"]').trigger("click"); } });
+  /* ---- Field Ops ---- */
+  let activation = null, fieldRequest = 0;
+  function storedQso(q) {
+    const d = q.qso_date || "", t = q.time_on || "";
+    const utc = d && t ? d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6) + " " +
+      t.slice(0, 2) + ":" + t.slice(2, 4) + (t.length > 4 ? ":" + t.slice(4) : "") + " UTC" : "No UTC";
+    return [q.call, q.rst_sent, q.rst_rcvd, q.freq ? q.freq + " MHz" : "No frequency", q.mode || "No mode", utc,
+            q.station_callsign, q.my_gridsquare, q.my_sota_ref || q.my_pota_ref || q.my_sig_info || "No reference"].filter(Boolean).join(" · ");
+  }
+  function showField(a) {
+    activation = a;
+    const q = a && a.last;
+    $("#lg-title").text(!a ? "Field Ops unavailable" : a.context ? a.programme + " " + a.ref + " · " + a.count + (a.count === 1 ? " QSO" : " QSOs") : "Day log");
+    $("#lg-station").text(a ? ["Station profile · " + (a.station || "unset"), a.grid, a.profile && "Wavelog " + a.profile,
+                              a.qrz_profile && "QRZ " + a.qrz_profile].filter(Boolean).join(" · ") : "");
+    $("#lg-spot").text(a && a.context ? "Spot · " + (a.spot || "No result") : "");
+    $("#lg-last").toggle(!!(a && a.context)).text(q ? "Last stored · " + storedQso(q) : "No stored QSOs");
+    $("#lg-uploads").text(a ? [q && "Uploads · Wavelog " + (a.wavelog || "—") + " · QRZ " + (a.qrz || "—"),
+                                a.upload && "Manual QRZ · " + a.upload].filter(Boolean).join(" · ") : "");
+    $("#lg-correct").prop("hidden", !q);
+  }
+  function refreshField() {
+    if (FUNNEL || !link || !link.up || !$("#tab-log").hasClass("cur")) return;
+    const request = ++fieldRequest;
+    $.ajax({url: "/api/field/activation", timeout: X6100_WAIT_MS,
+      success: function(a) { if (request === fieldRequest) showField(a); },
+      error: function() { if (request === fieldRequest) showField(null); }});
+  }
+  if (FUNNEL) $("#lg-field").text("Day log · Field Ops is available on the radio’s network");
+  setInterval(refreshField, 15000);
+  $("#lg-correct").on("click", function() {
+    const q = activation && activation.last;
+    if (!q) return;
+    /* Keep this record's identity even if a refresh brings in a newer QSO. Leave the next draft alone. */
+    const form = $("<div class='logf'>"), fields = {};
+    for (const [k, label] of [["call", "Call sign"], ["rst_sent", "RST sent"], ["rst_rcvd", "RST received"], ["name", "Name"]]) {
+      fields[k] = $("<input autocomplete='off'>").attr({"aria-label": label, placeholder: label}).val(q[k] || "");
+      if (k === "name") fields[k].css("grid-column", "1 / -1");
+      form.append(fields[k]);
+    }
+    const hint = $("<div class='fhint' role='status'>This changes the radio log. Check any copies already uploaded.</div>");
+    const save = $("<button type='button' class='primary'>Save correction</button>").on("click", function() {
+      const changes = {};
+      for (const k in fields) if (fields[k].val() !== (q[k] || "")) changes[k] = fields[k].val();
+      if (!Object.keys(changes).length) { popClose(); return; }
+      save.prop("disabled", true);
+      $.ajax({url: "/api/logs/" + encodeURIComponent(q.file) + "/" + q.n + "?id=" + q.id,
+        type: "PUT", contentType: "application/json", data: JSON.stringify(changes), timeout: X6100_WAIT_MS,
+        success: function(r) { if ($box.find(".primary")[0] === save[0]) popClose(); status(r.note || "QSO corrected", !!r.note); refreshField(); },
+        error: function(xhr, why) { save.prop("disabled", false); hint.text(x6100FailText(xhr, why)); refreshField(); }});
+    });
+    $box.empty().append($("<h4 id='pop-title'>Correct stored QSO</h4>"), $("<p>").text(storedQso(q)), form, hint,
+      $("<div class='actions'>").append($("<button type='button'>Cancel</button>").on("click", popClose), save));
+    pop.open();
+  });
+
   /* Every QSO goes with a number no other tab, reload or page of this browser picks ("logq ID ..."): 53 random
    * bits. The tabs of a browser share its session, and each counting from 1 gave two QSOs one number, the
    * second answered with the first's "ok" and never written (audit C03). The radio answers "logged ID ok|no"
@@ -1029,10 +1206,8 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
    * "conflict" (a page from before C03 counting from 1), never that QSO's answer. One without an answer (the
    * link dropped, the page reloaded) is asked about ("logq? ID QSO") when the link is back: "ok" or "no"
    * settles it; "unknown" means the radio never saw it, restarted since, or no longer keeps the answer, and
-   * the radio cannot tell which. That is for the operator: the Logs page tells, the row offers Send again
-   * (the radio writes a number it already knows only once; after a conflict, under a new number) or Forget.
-   * A retry is never automatic when a duplicate is possible (R6, audit B07). The unanswered are kept each
-   * under its own key, so tabs do not overwrite each other's list; a page starts with all of them. */
+   * the radio cannot tell which. Never resend an uncertain QSO, even if the operator taps LOG again.
+   * Each unanswered QSO has its own key across tabs and reloads. */
   const LOGQ = "x6100logq:", pend = {};
   function logId() {
     const r = new Uint32Array(2);
@@ -1047,10 +1222,17 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     Object.keys(pref.logPending).forEach(function(id) { pend[id] = pref.logPending[id]; pendSave(id); });
     delete pref.logPending; delete pref.logSeq; savePref();
   }
-  /* another tab settled or forgot one this page took over at its start: not this page's to ask about */
+  /* Another tab submitted, settled or forgot a QSO. Guard the call here too. */
   window.addEventListener("storage", function(e) {
-    if (!e.key || e.key.indexOf(LOGQ) !== 0 || e.newValue !== null) return;
+    if (!e.key || e.key.indexOf(LOGQ) !== 0) return;
     const id = e.key.slice(LOGQ.length);
+    if (e.newValue !== null) {
+      if (!pend[id]) {
+        pend[id] = JSON.parse(e.newValue);
+        logRow(id, pend[id].label, "waiting for the radio");
+      }
+      return;
+    }
     if (pend[id]) { delete pend[id]; $("#lgrows li[data-id='" + id + "']").remove(); }
   });
   function logRow(id, label, st) {
@@ -1059,50 +1241,61 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     li.find(".i").text(st);
     return li;
   }
+  function logCall(p) { return p.text.replace(/^@[^|]*\|/, "").split("|")[0]; }
   function logSend(id, p) { logRow(id, p.label, send("logq " + id + " " + p.text) ? "sending..." : "waiting for the connection"); }
   function logAsk(id) { send("logq? " + id + " " + pend[id].text); }
   function logAnswer(id, r, silent) {
     const p = pend[id];
     if (!p) return;           /* another tab's QSO (the radio tells every page of the session), or one forgotten */
+    if (r === "pending") { p.asks = 0; logRow(id, p.label, "waiting for the radio"); return; }
+    /* logTick repeats a missing answer. Keep only the first timeout in the history. */
+    if (!silent || p.asks === 4) radioOutcome(r === "ok" ? "logged" : r === "no" || r === "conflict" ? "logRefused" : "unknown");
     if (r === "ok") {
       logRow(id, p.label, "logged"); status("QSO logged");
-      if (p.draft && $("#lg-call").val().trim().toUpperCase() === p.text.split("|")[0]) { $("#lg-call, #lg-name").val(""); draftSave(); }   /* the form still shows it */
+      if (p.draft && $("#lg-call").val().trim().toUpperCase() === logCall(p)) { $("#lg-call, #lg-name").val(""); draftSave(); }   /* the form still shows it */
     }
     else if (r === "no") { logRow(id, p.label, "refused (see the radio)"); status("QSO not logged (see the radio)", true); }
     else {
-      const conflict = r === "conflict";
-      const li = logRow(id, p.label, conflict ? "not logged: the radio holds another QSO under this number, check the Logs page" : silent ? "no answer: check the Logs page before sending again" : "not confirmed: the radio has no record of it, check the Logs page");
-      li.find(".i").append($("<button type='button' class='b'>Send again</button>").on("click", function() {
-        let sid = id;
-        if (conflict) { sid = logId(); delete pend[id]; pendSave(id); pend[sid] = p; li.attr("data-id", sid); }
-        p.tries = 0; p.asks = 0; p.boot = link.boot; p.t = Date.now(); pendSave(sid); logSend(sid, p);
-      }), $("<button type='button' class='b'>Forget</button>").on("click", function() { delete pend[id]; pendSave(id); li.remove(); }));
+      p.asks = 4;
+      const li = logRow(id, p.label, (r === "conflict" ? "Receipt conflict" : silent ? "No answer" : "Unconfirmed") + " · Check the Logs page");
+      li.find(".i").append($("<button type='button' class='b'>Check again</button>").on("click", function() { p.asks = 0; logAsk(id); refreshField(); }),
+        $("<button type='button' class='b'>Forget</button>").on("click", function() { delete pend[id]; pendSave(id); li.remove(); }));
       return;
     }
     delete pend[id]; pendSave(id);
+    refreshField();
   }
-  function logReconcile() { Object.keys(pend).forEach(function(id) { pend[id].asked = Date.now(); logAsk(id); }); }
+  function logReconcile() { refreshField(); Object.keys(pend).forEach(function(id) { pend[id].asks = 0; pend[id].asked = Date.now(); logAsk(id); }); }
   function logTick() {
     if (!link.up) return;
     const now = Date.now();
     Object.keys(pend).forEach(function(id) {
       const p = pend[id];
-      if (now - Math.max(p.t, p.asked || 0) < 8000) return;
-      p.asks = (p.asks || 0) + 1; p.asked = now; pendSave(id);
-      if (p.asks > 3) logAnswer(id, "unknown", true); else logAsk(id);
+      if (p.asks >= 4 || now - Math.max(p.t, p.asked || 0) < 8000) return;
+      p.asks = (p.asks || 0) + 1; p.asked = now;
+      if (p.asks === 4) logAnswer(id, "unknown", true); else logAsk(id);
     });
   }
   Object.keys(pend).forEach(function(id) { logRow(id, pend[id].label, "unanswered (" + RadioLink.age(Date.now() - pend[id].t) + " ago)"); });
   $("#lg-log").on("click", function() {
     const call = $("#lg-call").val().trim().toUpperCase();
-    if (!call) { status("A call sign first", true); return; }
+    if (!/^[A-Z0-9/-]{1,15}$/.test(call)) { status("Enter a call sign (up to 15 characters)", true); return; }
+    if (!link.up || link.stalled || (!FUNNEL && !activation)) { status("Wait for the radio and the log destination", true); refreshField(); return; }
+    if (Object.values(pend).some(p => logCall(p) === call)) { status("Check the unanswered QSO first", true); return; }
+    const prefix = FUNNEL ? "" : "@" + activation.context + "|";
     const id = logId();
     const rs = $("#lg-rs").val().trim(), rr = $("#lg-rr").val().trim();
-    pend[id] = {text: [call, rs, rr, $("#lg-name").val().trim()].join("|").replace(/\n/g, " "), label: new Date().toISOString().slice(11, 16) + " " + call + " " + rs + " " + rr, t: Date.now(), boot: link.boot, tries: 0, asks: 0, draft: true};
+    pend[id] = {text: prefix + [call, rs, rr, $("#lg-name").val().trim()].join("|").replace(/\n/g, " "),
+                label: [new Date().toISOString().slice(11, 16), call, rs, rr, activation && activation.ref].filter(Boolean).join(" "),
+                t: Date.now(), asks: 0, draft: true};
     pendSave(id);
     logSend(id, pend[id]);
   });
   $("#lg-call").on("keydown", function(e) { if (e.key === "Enter") $("#lg-log").trigger("click"); });
+  $("#phone-log").on("click", function() {
+    if (pref.tab === "log" && $("#lg-call").val().trim()) $("#lg-log").trigger("click");
+    else { $('.tabs button[data-tab="log"]').trigger("click"); $("#lg-call").trigger("focus"); }
+  });
   /* The fields outlive a reload and a lost connection */
   function draftSave() { pref.draft = {call: $("#lg-call").val(), rs: $("#lg-rs").val(), rr: $("#lg-rr").val(), name: $("#lg-name").val()}; savePref(); }
   if (pref.draft) { $("#lg-call").val(pref.draft.call || ""); $("#lg-rs").val(pref.draft.rs || "59"); $("#lg-rr").val(pref.draft.rr || "59"); $("#lg-name").val(pref.draft.name || ""); }
@@ -1114,6 +1307,8 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     const t = this.dataset.tab;
     $(".tabs button").attr("aria-selected", "false"); $(this).attr("aria-selected", "true");
     $(".tab").removeClass("cur"); $("#tab-" + t).addClass("cur");
+    $("#phone-log").text(t === "log" ? "Save" : "Log");
+    if (t === "log") refreshField();
     const want = t === "screen";
     if (want !== screenOn) { screenOn = want; send("screen " + (want ? 1 : 0)); }
     pref.tab = t; savePref();
@@ -1152,7 +1347,12 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
       if (head === "err" && xtune.err(body)) return; /* a tune refused or stopped by the radio: the TUNE button says so */
       if (head === "err" && ptt.err(body)) return;   /* a refused or ended transmission: the PTT button says so */
       if (head === "clk") { clockAnswer(body); return; }
-      if (head === "state") { state = JSON.parse(body); stateAt = Date.now(); showState(); requestDraw(); }
+      if (head === "state") {
+        state = JSON.parse(body); stateAt = Date.now();
+        /* Only a fresh report confirms RX. showState also redraws cached values. */
+        if (state.tx === 0 || state.tx === 1 || typeof state.tx === "boolean") radioTx(!!state.tx);
+        showState(); requestDraw();
+      }
       else if (head === "m") showMeter(parseFloat(body));
       else if (head === "t") { const a = body.split(" "); showTx(parseFloat(a[0]), parseFloat(a[1]), parseFloat(a[2])); }
       else if (head === "spots") { spots = JSON.parse(body); showSpots(); requestDraw(); }
@@ -1165,7 +1365,14 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
       else if (head === "ft8") { ft8 = JSON.parse(body); ft8At = Date.now(); showFt8(); }
       else if (head === "ft8r") addFt8Row(JSON.parse(body));
       else if (head === "cw") addCw(JSON.parse(body));
-      else if (head === "logged") { const a = body.split(" "); if (a.length > 1) logAnswer(a[0], a[1]); else status(body === "ok" ? "QSO logged" : "QSO not logged (see the radio)", body !== "ok"); }
+      else if (head === "logged") {
+        const a = body.split(" ");
+        if (a.length > 1) logAnswer(a[0], a[1]);
+        else {
+          radioOutcome(body === "ok" ? "logged" : "logRefused");
+          status(body === "ok" ? "QSO logged" : "QSO not logged (see the radio)", body !== "ok");
+        }
+      }
       else if (head === "err") status(body, true, ses.holds(body));
     } catch (e) { status("Bad message: " + e, true); }
   }
@@ -1194,16 +1401,31 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     onStall: function(on) { stalled(on); },
   });
   /* Who this browser is to the radio and who controls it (R3); the PTT as the radio confirms it (R4) */
-  ses = RadioSession.create({send: send, status: status, el: document.getElementById("ses"), onChange: function() { tciKey(); showHealth(); ptt.render(); if (xtune) xtune.render(); statusCheck(); gpsSend(true); }, onTx: function(on) { ptt.radioTx(on); },
+  let lastTx = null;
+  function showTrx() {
+    const on = link.stalled ? null : lastTx;
+    $("#c-trx, #phone-trx").text(on === null ? "--" : on ? "TX" : "RX")
+      .toggleClass("tx", on === true).toggleClass("rx", on === false);
+  }
+  function radioTx(on) { lastTx = on; showTrx(); ptt.radioTx(on); }
+  ses = RadioSession.create({send: send, status: status, el: document.getElementById("ses"), onChange: function() { tciKey(); showHealth(); ptt.render(); if (xtune) xtune.render(); statusCheck(); gpsSend(true); }, onTx: radioTx,
     awayUrl: function() { return !FUNNEL && conf && conf.funnel_url ? conf.funnel_url : null; }});   /* Use away from home (#58) */
   ptt = RadioPtt.create({el: document.getElementById("pttbtn"), send: send, status: status, session: ses, link: link,
     mic: {wanted: function() { return micOn; }, ready: function() { return !!micStream && tlink.up; }, start: function() { return txStart(); }, stop: function() { txStop(); }}});
   /* PTT options (#241): the button tapped on and off, a Bluetooth headset's button, a headset's mute */
   const hands = RadioPttHands.create({ptt: ptt, el: document.getElementById("pttopts"), status: status,
     mic: {on: function() { return micOn; }, stream: function() { return micStream; }, ctx: function() { return actx; }}});
+  function phonePtt() { $("#phone-ptt small").text(hands.tap() ? "tap" : "hold"); }
+  phonePtt();
+  $("#pttopts").on("change", phonePtt);
   /* TUNE for an external tuner (#85): a press, renewed every second while it is on; the radio stops it without */
   xtune = RadioTune.create({el: document.getElementById("b-xtune"), send: send, status: status, session: ses, link: link});
   $("#b-xtune").on("click", function() { xtune.press(); });
+  $("#phone-stop").on("click", function() {
+    ptt.release();
+    if (xtune.radioOn || xtune.state === "requesting" || xtune.state === "on") xtune.press();
+    if (ft8 && ft8.open) $("#ft-stop").trigger("click");
+  });
   /* What touches the air is let go when the link can no longer carry it in time: a held key, a tune on its way, a
    * transmission. The link went (nothing of it is sent again, the radio drops them too), or it stalled: the
    * releases go out behind whatever is stuck, so a late arrival lets go too (audit C02). The operator presses
@@ -1218,13 +1440,16 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     return hadKeys;
   }
   function dropped(wasUp) {
+    lastTx = null; showTrx();
+    if (!FUNNEL) { fieldRequest++; showField(null); }
     const hadKeys = letGo("The link dropped: the transmission is over. Press PTT again when it is back");
     radio.classList.add("stale");
-    if (hadKeys) status("Connection lost: keys released, press again when it is back", true);
-    else if (wasUp) status("Connection lost", true);
+    if ((hadKeys || wasUp) && !$st.hasClass("error"))
+      status(hadKeys ? "Connection lost: keys released, press again when it is back" : "Connection lost", true, function() { return !link.up; });
     view();
   }
   function stalled(on) {
+    showTrx();
     radio.classList.toggle("stale", on);
     if (on && letGo("The radio does not answer: the transmission is ended here. Press PTT again when it answers")) status("The radio does not answer: keys released, press again when it answers", true, function() { return link.stalled; });
     view();
@@ -1288,7 +1513,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   function releaseAll() { spaceHeld = false; Object.keys(held).forEach(function(k) { keyUp(k, document.querySelector('[data-key="' + k + '"]')); }); ptt.release(); }
   /* "keys NAME ...": the keys this radio has; the others are greyed (the X6200 has no PRE, V/M, AGC or LOCK key) */
   function keysHave(names) { document.querySelectorAll("[data-key]").forEach(function(el) { const no = names.indexOf(el.dataset.key) < 0; el.disabled = no; el.title = no ? "Not on this radio" : el.title; }); }
-  document.querySelectorAll("[data-key], #pttbtn").forEach(function(el) {
+  document.querySelectorAll("[data-key], #pttbtn, #phone-ptt").forEach(function(el) {
     const name = el.dataset.key || "PTT";
     /* PTT: held, or tapped on and off (PTT options, #241) */
     el.addEventListener("pointerdown", function(e) { e.preventDefault(); el.setPointerCapture(e.pointerId); if (name !== "PTT") keyDown(name, el); else if (hands.tap()) hands.toggle(); else ptt.press(); });
@@ -1314,7 +1539,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
   let spaceHeld = false;
   const pttEl = document.getElementById("pttbtn");
   document.addEventListener("keydown", function(e) {
-    if (!RadioSession.forRadio(e, pttEl, hands.opt.space)) return;
+    if (!RadioSession.forRadio(e, e.target.id === "phone-ptt" ? e.target : pttEl, hands.opt.space)) return;
     if (e.key === " ") { e.preventDefault(); if (e.repeat) return; spaceHeld = true; ptt.press(); return; }
     if (!state) return;
     const n = e.shiftKey ? 10 : 1;
@@ -1378,7 +1603,7 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
     } else if (!txOn) tlink.send("audio_stop:0;");
   });
   $("#mic").on("click", function() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status(secure ? "No microphone access in this browser" : "Microphone: open the https page (link below)", true); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { radioOutcome("micError"); status(secure ? "No microphone access in this browser" : "Microphone: open the https page (link below)", true); return; }
     micOn = !micOn; $("#mic").attr("aria-pressed", String(micOn));
     ptt.release();                                   /* the TX audio path changes: no transmission carries over */
     if (micStream) { micStream.getTracks().forEach(function(t) { t.stop(); }); micStream = null; }
@@ -1387,15 +1612,15 @@ body.app h2, body.app #intro, body.app #intro-away { display:none; }
       micState = "asking"; status("Asking the browser for the microphone...");
       navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true}, video: false}).then(function(s) {
         if (req !== micReq) { s.getTracks().forEach(function(t) { t.stop(); }); return; }
-        micStream = s; micState = "ready"; status("Microphone ready: PTT transmits the browser's microphone", false, function() { return micStream === s; });
-        s.getTracks().forEach(function(t) { t.onended = function() { if (micStream === s) { micState = "off"; micOn = false; $("#mic").attr("aria-pressed", "false"); micStream = null; ptt.lost("The microphone went away: transmission ended"); ptt.render(); } }; });
+        micStream = s; micState = "ready"; radioOutcome("mic"); status("Microphone ready: PTT transmits the browser's microphone", false, function() { return micStream === s; });
+        s.getTracks().forEach(function(t) { t.onended = function() { if (micStream === s) { micState = "off"; micOn = false; $("#mic").attr("aria-pressed", "false"); micStream = null; radioOutcome("micError"); ptt.lost("The microphone went away: transmission ended"); ptt.render(); } }; });
         if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
         ptt.render();
       }, function(e) {
         if (req !== micReq) return;
-        micOn = false; micState = "refused"; $("#mic").attr("aria-pressed", "false"); status("Microphone refused: " + e.message, true); ptt.render();
+        micOn = false; micState = "refused"; radioOutcome("micError"); $("#mic").attr("aria-pressed", "false"); status("Microphone refused: " + e.message, true); ptt.render();
       });
-    } else { micState = "off"; status("Microphone off: PTT transmits the microphone at the radio"); }
+    } else { micState = "off"; radioOutcome("micOff"); status("Microphone off: PTT transmits the microphone at the radio"); }
     ptt.reset();
   });
   /* GPS: the phone's position to the radio ("pos LAT LON ACC"), Field Ops' place when no GPS is plugged in. Sent when

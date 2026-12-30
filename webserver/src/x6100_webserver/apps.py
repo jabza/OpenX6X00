@@ -8,6 +8,7 @@ import base64
 import binascii
 import csv
 import fcntl
+import glob
 import hashlib
 import io
 import ipaddress
@@ -34,14 +35,15 @@ from . import ghostnet_web
 from . import settings
 from . import sites
 from . import smartcw
+from . import wireguard
 
 app = bottle.Bottle()   # the configurator pages and their API
 
 # Reads that hand out what is the owner's own, taken only by its own names as the changes are: the Files page serves
 # /mnt (the Winlink mail, the logs; not the files with the keys and passwords, config_pages.secret_file), the Backup
 # download can hold the WiFi passwords, and the Winlink logs your mail's subjects and gateways
-HOST_ONLY_READS = ("/api/markers", "/api/station", "/files/", "/api/backup/download", "/api/winlink/logs",
-                   "/api/field/wrl", "/uploads")
+HOST_ONLY_READS = ("/api/wfview", "/api/markers", "/api/station", "/files/", "/api/backup/download", "/api/winlink/logs",
+                   "/api/field/wrl", "/api/field/activation", "/api/network/wifi", "/api/eqsl", "/api/field/gma", "/uploads")
 # Reads sent as a POST (a form with the selection), with no secret in them: by any name, as the GET reads are (the
 # QSOs and the pictures are on the pages by any name). The cross-site check still applies
 POST_READS = ("/logs/export", "/api/gallery/zip")
@@ -382,6 +384,66 @@ def cluster_update(change):
         if isinstance(r, tuple):
             host, port = r
         return cluster_save(host, port, servers, opts)
+
+
+# wfview LAN server. The password stays out of responses, Files and backups.
+@app.route('/wfview')
+def wfview():
+    return bottle.template('wfview')
+
+
+def wfview_config():
+    try:
+        with open(settings.WFVIEW_CONF, encoding="ascii") as f:
+            values = dict(line.rstrip("\n").split("=", 1) for line in f)
+    except (OSError, ValueError):
+        return False, "", ""
+    user = values.get("user", "")
+    password = values.get("password", "")
+    if not re.fullmatch(r"[!-~]{1,16}", user):
+        user = ""
+    if not re.fullmatch(r"[!-~]{8,16}", password):
+        password = ""
+    return bool(values.get("enabled") == "1" and user and password), user, password
+
+
+@app.get('/api/wfview')
+def get_wfview():
+    enabled, user, password = wfview_config()
+    return {"enabled": enabled, "user": user, "password_set": bool(password)}
+
+
+@app.post('/api/wfview')
+def set_wfview():
+    data = bottle.request.json
+    if not isinstance(data, dict) or not isinstance(data.get("enabled"), bool):
+        bottle.response.status = 400
+        return {"status": "error", "msg": "Choose whether to enable the server"}
+    enabled = data["enabled"]
+    user, password = data.get("user", ""), data.get("password", "")
+    if (not isinstance(user, str) or not re.fullmatch(r"[!-~]{0,16}", user)
+            or not isinstance(password, str) or (password and not re.fullmatch(r"[!-~]{8,16}", password))):
+        bottle.response.status = 400
+        return {"status": "error", "msg": "Use 1–16 characters for the user and 8–16 for the password, ASCII without spaces"}
+    path = settings.WFVIEW_CONF
+    try:
+        with open(path + ".lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            _, old_user, old_password = wfview_config()
+            if "user" not in data:
+                user = old_user
+            password = password or old_password
+            if enabled and not (user and password):
+                bottle.response.status = 400
+                return {"status": "error", "msg": "Set a user name and password before enabling wfview"}
+            fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "w", encoding="ascii") as f:
+                f.write(f"enabled={int(enabled)}\nuser={user}\npassword={password}\n")
+            os.replace(path + ".tmp", path)
+    except OSError:
+        bottle.response.status = 500
+        return {"status": "error", "msg": "Could not save wfview settings"}
+    return get_wfview()
 
 
 # TCI server routes
@@ -1032,6 +1094,60 @@ def set_tailscale():
     return tailscale_status()
 
 
+@app.get('/wireguard')
+def wireguard_page():
+    return bottle.template('wireguard')
+
+
+@app.get('/api/wireguard')
+def get_wireguard():
+    with wireguard.LOCK:
+        return wireguard.status()
+
+
+@app.post('/api/wireguard')
+def set_wireguard():
+    body = bottle.request.json
+    action = body.get("action") if isinstance(body, dict) else None
+    with wireguard.LOCK:
+        try:
+            if action in ("save", "forget"):
+                if os.path.exists(settings.WG_ENABLED) or os.path.exists(settings.WG_FLAGS):
+                    return api_error(409, "Turn WireGuard off before changing the configuration")
+                if action == "save":
+                    text = body.get("config")
+                    wireguard.parse(text)
+                    os.makedirs(os.path.dirname(settings.WG_CONF), mode=0o700, exist_ok=True)
+                    replace_file(settings.WG_CONF, lambda f: f.write(text), mode=0o600, encoding="utf-8")
+                elif os.path.isfile(settings.WG_CONF):
+                    os.remove(settings.WG_CONF)
+            elif action == "on":
+                if not os.path.isfile(settings.WG_CONF):
+                    return api_error(400, "Save a WireGuard configuration first")
+                if not os.access(settings.WG_CMD, os.X_OK):
+                    return api_error(409, "Install a card image with WireGuard support")
+                if not os.path.exists(settings.WG_FLAGS):
+                    wireguard.up()
+                    try:
+                        replace_file(settings.WG_ENABLED, lambda f: f.write("on\n"), mode=0o600)
+                    except OSError:
+                        wireguard.down()
+                        raise
+            elif action == "off":
+                wireguard.down()
+                if os.path.isfile(settings.WG_ENABLED):
+                    os.remove(settings.WG_ENABLED)
+            else:
+                return api_error(400, "Choose save, on, off or forget")
+        except wireguard.ConfigError as e:
+            return api_error(400, str(e))
+        except subprocess.SubprocessError:
+            return api_error(500, "WireGuard could not change the tunnel. Check the endpoint, network and routes.")
+        except (OSError, UnicodeError):
+            return api_error(500, "Could not read or write the WireGuard settings or run the network tools")
+        return wireguard.status()
+
+
 # Winlink (rootfs/usr/sbin/x6100-winlink): Pat and the modem (ardopcf, Mercury's x6x00-mercury or XARA) under a
 # supervisor that keeps a status file. The page writes the settings (/mnt/winlink.conf), hands a new password to the
 # helper on stdin (it goes to the root filesystem, where these pages never read it back) and runs the helper to apply
@@ -1043,6 +1159,7 @@ WINLINK_RADIO_FRESH = 15                              # s: older is from a GUI t
 WINLINK_CONF = "/mnt/winlink.conf"
 WINLINK_PASSWORD = "/var/lib/winlink/password"
 WINLINK_PROGRAMS = ("/usr/bin/pat", "/usr/bin/ardopcf")
+WINLINK_VERITYRF = "/usr/bin/verityrf"
 WINLINK_XARA = "/usr/bin/xara"                        # not on a radio updated from before it
 WINLINK_MERCURY_CURRENT = "/usr/bin/x6x00-mercury-current"   # Mercury Current (#432): not on a radio without it
 # mercury_version= (#432, as x6100-winlink's MERCURY_VERSIONS): Legacy, the one the releases had and the default, or
@@ -1054,8 +1171,9 @@ WINLINK_PORT = 8080                                   # Pat's mailbox
 WINLINK_CALL_RE = re.compile(r"[A-Z0-9]{3,12}(-[0-9]{1,2})?")   # as x6100-winlink checks them
 WINLINK_LOCATOR_RE = re.compile(r"[A-Ra-r]{2}[0-9]{2}[A-Xa-x]{2}")
 WINLINK_BANDWIDTHS = (200, 500, 1000, 2000)           # ARDOP's, the widest Pat may use (as x6100-winlink's)
-WINLINK_MODEMS = ("ardop", "mercury", "xara")         # the modem= choice (as x6100-winlink's), ardop the default
-WINLINK_VARA_MODEMS = ("mercury", "xara")             # the ones Pat reaches as VARA HF (varahf_modem=, the last)
+WINLINK_SAVED_MODEMS = ("ardop", "mercury", "xara")         # the modem= choice (as x6100-winlink's), ardop the default
+WINLINK_MODEMS = (*WINLINK_SAVED_MODEMS, "verityrf", "data2g")
+WINLINK_VARA_MODEMS = ("mercury", "xara")             # remembered VARA HF choices (varahf_modem=)
 WINLINK_MERCURY_BANDWIDTHS = (500, 2300, 2750)        # Mercury's, VARA's three (as x6100-winlink's), 2300 the default
 WINLINK_XARA_BANDWIDTHS = (500, 2300, 2750)           # XARA's, VARA HF's own three, 2300 the default
 # after_call= (#336): the radio after a connection from APP > Mail's gateway list, back where it was (the default, also
@@ -1078,12 +1196,28 @@ def winlink_conf():
     return conf
 
 
+def verityrf_page(owner=None, leave=False):
+    """Only the page that selected VerityRF may renew or end its choice.
+    Touch the open file so a later choice in another tab cannot be overwritten."""
+    try:
+        with open(os.path.join(os.path.dirname(WINLINK_STATUS), "verityrf.page")) as f:
+            if abs(time.time() - os.fstat(f.fileno()).st_mtime) >= 90:
+                return False
+            if owner is not None:
+                if f.readline().strip() != "owner=" + owner:
+                    return False
+                os.utime(f.fileno(), (0, 0) if leave else None)
+            return True
+    except FileNotFoundError:
+        return False
+
+
 def winlink_state():
     """The settings, the supervisor's status and the defaults; where a password is set, never the password: on this
     page (password_set), in Pat's own Settings (the supervisor's password=pat, #80) or nowhere. The modem chosen is
     modem_choice: the status's modem is how the one that runs is doing. vara_licence: the user's own word that they
     hold a VARA HF licence (XARA's full speed), which nothing checks"""
-    st = {"state": "off", "text": "Off", "pat": "off", "ardop": "off", "mercury": "off", "xara": "off"}
+    st = {"state": "off", "text": "Off", "pat": "off", **{m: "off" for m in WINLINK_MODEMS}}
     try:
         with open(WINLINK_STATUS) as f:
             for line in f:
@@ -1093,7 +1227,7 @@ def winlink_state():
     except OSError:
         pass
     hide = secret_hider()       # the supervisor masks the page's password; a program's words could hold Pat's own
-    st.update({k: hide(v) for k, v in st.items() if k not in ("state", "pat", "ardop", "mercury", "xara", "password")})
+    st.update({k: hide(v) for k, v in st.items() if k not in ("state", "pat", *WINLINK_MODEMS, "password")})
     conf = winlink_conf()
     try:
         password_set = os.path.getsize(WINLINK_PASSWORD) > 0
@@ -1101,7 +1235,9 @@ def winlink_state():
         password_set = False
     st.update(enabled=conf["enabled"] == "1", mycall=conf["mycall"], locator=conf["locator"],
               bandwidth=int(conf["bandwidth"]) if conf["bandwidth"] in [str(b) for b in WINLINK_BANDWIDTHS] else 500,
-              modem_choice=conf["modem"] if conf["modem"] in WINLINK_MODEMS else "ardop",
+              modem_choice="verityrf" if verityrf_page() else
+              conf["modem"] if conf["modem"] in WINLINK_SAVED_MODEMS else "ardop",
+              verityrf_installed=os.access(WINLINK_VERITYRF, os.X_OK),
               mercury_bandwidth=int(conf["mercury_bandwidth"])
               if conf["mercury_bandwidth"] in [str(b) for b in WINLINK_MERCURY_BANDWIDTHS] else 2300,
               xara_bandwidth=int(conf["xara_bandwidth"])
@@ -1197,7 +1333,7 @@ def winlink_logs():
 
 @app.post('/api/winlink')
 def set_winlink():
-    """Any of enabled, mycall, locator, bandwidth, modem_choice (ardop, mercury or xara), mercury_bandwidth,
+    """Any of enabled, mycall, locator, bandwidth, modem_choice (ardop, mercury, xara or temporary verityrf), mercury_bandwidth,
     xara_bandwidth, vara_licence, after_call (back or stay: saved, nothing restarts for it), mercury_version (legacy or
     current: changed by the helper, before the rest is saved) and password; what is not sent stays. An empty callsign or locator is the radio's own,
     an empty password keeps the one set. clear_password: true takes the password away, the page's and the one typed
@@ -1209,6 +1345,13 @@ def set_winlink():
     if not isinstance(data, dict):
         return api_error(400, "Invalid request")
     with winlink_lock:
+        page = data.get("verityrf_page")
+        if page is not None and (not isinstance(page, str) or not re.fullmatch("web-[a-z0-9]{1,48}", page)):
+            return api_error(400, "Invalid Winlink page")
+        if "verityrf_keep" in data:
+            if not page or not isinstance(data["verityrf_keep"], bool):
+                return api_error(400, "Invalid Winlink page")
+            return {"active": verityrf_page(page, leave=not data["verityrf_keep"])}
         conf = winlink_conf()
         new = dict(conf)
         if "enabled" in data:
@@ -1234,9 +1377,13 @@ def set_winlink():
             if data["bandwidth"] not in WINLINK_BANDWIDTHS or isinstance(data["bandwidth"], bool):
                 return api_error(400, "Bandwidth: 200, 500, 1000 or 2000")
             new["bandwidth"] = str(data["bandwidth"])
-        if "modem_choice" in data:
-            if data["modem_choice"] not in WINLINK_MODEMS:
-                return api_error(400, "Modem: ARDOP, Mercury or XARA")
+        choice = data.get("modem_choice")
+        if choice == "verityrf":
+            if not os.access(WINLINK_VERITYRF, os.X_OK):
+                return api_error(409, "VerityRF is not installed on this radio")
+        elif "modem_choice" in data:
+            if choice not in WINLINK_SAVED_MODEMS:
+                return api_error(400, "Modem: ARDOP, Mercury, XARA or VerityRF")
             new["modem"] = data["modem_choice"]
             # The last of Mercury and XARA chosen: the one a VARA HF connection in Pat switches to from ARDOP (#296)
             for m in (new["modem"], conf["modem"]):
@@ -1278,7 +1425,7 @@ def set_winlink():
             # for a connection begun meanwhile, and would be saved or fail apart from the version. Refused whole,
             # nothing saved (varahf_modem follows the modem; after_call without its line is back)
             same = {**conf, "after_call": conf.get("after_call", "back")}
-            if password or clear or locator_error or any(v != same.get(k) for k, v in new.items()
+            if password or clear or locator_error or choice == "verityrf" or any(v != same.get(k) for k, v in new.items()
                                         if k not in ("mercury_version", "varahf_modem")):
                 return api_error(409, "The Mercury version is saved on its own: put it back and Save the other "
                                       "changes first, then choose the version and Save again. Nothing was saved")
@@ -1289,6 +1436,14 @@ def set_winlink():
             new = dict(conf)
         if locator_error:
             return api_error(400, locator_error)
+        if choice == "verityrf" or (choice and verityrf_page()):
+            # The supervisor checks the session lock and keeps temporary choices off /mnt.
+            args = ["modem", choice]
+            if choice == "verityrf":
+                args.append(page or "web-" + secrets.token_hex(12))
+            err = winlink_run(args)
+            if err:
+                return api_error(409, "Winlink: " + err)
         if password:
             err = winlink_run(["set-password"], password)
             if err:
@@ -1823,17 +1978,49 @@ def winlink_secrets():
 
 def stored_secrets():
     """Every secret the radio keeps: the Wavelog key and its live link's secret path, the QRZ, HOTA and WWFF keys, the
-    Winlink passwords, the WiFi passwords, the Zello password and developer key, SVXConnect's private key, the DMR
-    hotspot password"""
+    Winlink passwords, the WiFi passwords, the Zello password and developer key, SVXConnect's private key, the SvxLink
+    repeater's password and private key, the DMR and EchoLink passwords and WireGuard keys"""
     wl = wavelog_read()
     found = {wl.get("key", ""), wl.get("cat_token", ""), field_key("hota.conf"), field_key("wwff.conf")}
+    found.add(gma.read().get("password", ""))
+    found.add(eqsl.read().get("password", ""))
     found.add(wrl_stored_key())
     found.update(qrz_read()[2])
     found.update(winlink_secrets())
     found.update(wifi_secrets())
     found.update(zello_secrets())
     found.update(svx_secrets())
+    found.update(node_secrets())
+    try:
+        with open(os.path.join(settings.FILEBROWSER_PATH, "sdr", "receivers.conf"), encoding="utf-8", errors="replace") as f:
+            for line in f.read(16384).splitlines():
+                fields = line.split("\t")
+                if len(fields) == 5:
+                    found.add(fields[3])
+    except OSError:
+        pass
     found.update(dmr_secrets())
+    try:
+        with open(os.path.join(settings.ECHOLINK_DIR, "password"), encoding="utf-8", errors="replace") as f:
+            found.add(f.readline(64).rstrip("\r\n"))
+    except OSError:
+        pass
+    found.update(wireguard.secrets())
+    return found
+
+
+def node_secrets():
+    """The SvxLink repeater's password and its private keys' lines. The GUI alone writes them (src/node_conf.h)"""
+    found = set()
+    for path in [os.path.join(settings.NODE_DIR, "repeater.conf"), *glob.glob(settings.NODE_DIR + "/pki/*/*.key")]:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = f.read(16384).splitlines()
+        except OSError:
+            continue
+        found.update(line[9:] for line in lines if line.startswith("password="))
+        if path.endswith(".key"):
+            found.update(line for line in lines if len(line) >= 8 and "-----" not in line)
     return found
 
 
@@ -2357,14 +2544,23 @@ def wavelog_sync():
 
 # The live link, both ways (#245): its routes and the thread that posts the radio's frequency
 from . import wavelog_live   # noqa: E402  (it takes app, the Wavelog settings and the GUI socket from here)
+from . import gma    # noqa: E402  (Field Ops live logging)
+from . import eqsl   # noqa: E402  (direct eQSL upload settings)
 from . import uploads   # noqa: E402  (read-only status of the automatic uploads)
+
+
+def field_state():
+    try:
+        with open(field_path("state"), errors="replace") as f:
+            return dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
+    except FileNotFoundError:
+        return {}
 
 
 def field_active_log():
     """The log of the activation running on the radio ("" when none), from the GUI's state file."""
     try:
-        with open(field_path("state"), errors="replace") as f:
-            kv = dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
+        kv = field_state()
     except OSError:
         return ""
     return os.path.basename(kv.get("log", "")) if kv.get("active") == "1" else ""
@@ -2591,7 +2787,7 @@ QSO_DB_MODES = {"SSB": 1, "AM": 2, "FM": 3, "CW": 4, "FT8": 5, "FT4": 6, "RTTY":
 # The bands as qso_log.db numbers them, edges in kHz (src/qso_log.c); 0 any other
 QSO_DB_BANDS = ((1800, 2000, 160), (3500, 4000, 80), (5351, 5367, 60), (7000, 7300, 40), (10100, 10150, 30),
                 (14000, 14350, 20), (18068, 18168, 17), (21000, 21450, 15), (24890, 24990, 12), (28000, 29700, 10),
-                (50000, 54000, 6))
+                (50000, 54000, 6), (2300000, 2450000, 13))
 
 
 def qso_key(rec):
@@ -2835,19 +3031,73 @@ def adif_fields(rec):
     return out
 
 
-def log_records(name):
+def log_records(name, strict=False):
     """The QSO records of a log, bytes (records without CALL do not count, as in edit_qso)."""
     try:
         with open(field_path("logs", name), "rb") as f:
             data = f.read()
-    except OSError:
+    except OSError as ex:
+        if strict and not isinstance(ex, FileNotFoundError):
+            raise
         return []
     return [p for p in adif_split(data)[1][:-1] if re.search(rb'<call:\d+', p, re.I)]
+
+
+def log_row(name, n, rec):
+    q = adif_fields(rec)
+    if q.get("submode"):   # MFSK with SUBMODE FT4, JS8, FT2, JTTY, PSK with PSK31: the submode names it
+        q["mode"] = q["submode"]
+    return dict(q, file=name, n=n, id=rec_id(rec))
+
+
+@app.get('/api/field/activation')
+def panel_activation():
+    """The Panel's log destination and the last complete QSO in it, independent of browser receipts."""
+    bottle.response.set_header("Cache-Control", "no-store")
+    state = field_state()
+    wl = wavelog_read()
+    sid = wl.get("station_id", "")
+    active, calls, keys = qrz_read()
+    result = dict(context="", station=read_callsign(), grid=read_param("qth"),
+                  profile="Automatic" if sid == "auto" else wl.get("station_name") or sid,
+                  qrz_profile=calls[active - 1] if keys[active - 1] else "")
+    if state.get("active") != "1":
+        return result
+
+    name = os.path.basename(state.get("log", ""))
+    prog, _, rest = state.get("ref", "").partition("\t")
+    ref = rest.partition("\t")[0]
+    start = state.get("start", "")
+    if not name.endswith(".adi") or not ref or not prog or not start.isdigit():
+        return api_error(409, "Incomplete activation on the radio")
+    programme = {"S": "SOTA", "L": "LH"}.get(prog, REF_SIG.get(prog, prog))
+    result.update(context=f"{start}:{prog}:{ref}", ref=ref, programme=programme,
+                  spot=state.get("spot", ""), upload=state.get("upload", ""), count=0, last=None)
+    # Wait for the radio's fsync or the Logs editor's rename. A new activation has no file yet.
+    lock = os.open(field_path("logs"), os.O_RDONLY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        records = log_records(name, strict=True)
+    finally:
+        os.close(lock)
+    if records:
+        last = log_row(name, len(records) - 1, records[-1])
+        key = uploads.qso(last)
+        # QRZ's key omits the mode. Never take another contact's most recent upload result.
+        qrz = next((v[0] for k, v in uploads.qrz_rows().items() if k[:4] + k[5:] == key[:4] + key[5:]), "")
+        result.update(count=len(records), last=last, qrz=qrz, wavelog=uploads.wavelog_rows().get(key, ("", ""))[0])
+    return result
 
 
 @app.route('/logs')
 def logs_page():
     return bottle.template('logs')
+
+
+def ft_log_id():
+    """Identify the copy shown on the Logs page without reading the whole file."""
+    st = os.stat(settings.FT_LOG)
+    return f"{st.st_ino}-{st.st_size}-{st.st_mtime_ns}"
 
 
 @app.get('/api/logs')
@@ -2857,13 +3107,37 @@ def get_logs():
     qsos, keys = [], []
     for log in field_logs():
         for n, rec in enumerate(log_records(log["name"])):
-            q = adif_fields(rec)
-            if q.get("submode"):   # MFSK with SUBMODE FT4, JS8, FT2, JTTY, PSK with PSK31: the submode names it
-                q["mode"] = q["submode"]
-            qsos.append(dict(q, file=log["name"], n=n, id=rec_id(rec)))
+            qsos.append(log_row(log["name"], n, rec))
             keys.append(qso_key(rec))
     extra, total = worked_extra(keys)
-    return {"qsos": qsos, "active": field_active_log(), "worked": {"total": total, "extra": len(extra)}}
+    try:
+        ft_log = ft_log_id()
+    except OSError:
+        ft_log = None
+    return {"qsos": qsos, "active": field_active_log(), "worked": {"total": total, "extra": len(extra)},
+            "ft_log": ft_log}
+
+
+@app.delete('/api/logs/ft')
+def delete_ft_log():
+    """Remove only the FT app's ADIF file. Confirm the same copy under field_log_append's directory lock."""
+    confirmed = bottle.request.query.get("confirm")
+    if not confirmed:
+        return api_error(400, "Confirm deletion of ft_log.adi first.")
+    try:
+        lock = os.open(os.path.dirname(settings.FT_LOG) or ".", os.O_RDONLY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if confirmed != ft_log_id():
+                return api_error(409, "ft_log.adi changed. Reload the page and check for new contacts before deleting.")
+            os.remove(settings.FT_LOG)
+        finally:
+            os.close(lock)
+    except FileNotFoundError:
+        return api_error(404, "There is no ft_log.adi to delete.")
+    except OSError as ex:
+        return api_error(500, f"Could not delete ft_log.adi. {ex.strerror}")
+    return {"status": "OK"}
 
 
 @app.post('/api/logs/delete')
@@ -3308,6 +3582,94 @@ def display_set():
     return {"status": "OK"}
 
 
+def winlink_readiness(call, app, storage_ok):
+    st = winlink_state()
+    if st.get("data2g") == "running":
+        return "Data2G · experimental in APP > Mail, receive unavailable"
+    m, radio = st["modem_choice"], st["radio"]
+    names = {"ardop": "ARDOP", "mercury": "Mercury", "xara": "XARA", "verityrf": "VerityRF"}
+    account = st["mycall"] or max(call.upper().split("/"), key=len)
+    checks = [account or "set a callsign"]
+    for other in WINLINK_MODEMS:
+        if other != m and st[other] == "running":
+            checks.append(names[m] + " selected but " + names[other] + " still running")
+    if not storage_ok:
+        checks.append("check mail storage")
+    if app:
+        checks.append("close " + app)
+    if not st["enabled"]:
+        checks.append("Winlink off")
+    elif st["state"] == "error":
+        checks.append(st["text"])
+    elif st["pat"] != "running":
+        checks.append("Pat " + st["pat"])
+    elif st[m] != "running":
+        checks.append("modem " + st[m])
+    elif st.get("service") != "running":
+        checks.append("check Winlink service")
+    elif st.get("modem") not in ("ready", "behind") or radio.get("modem") != "connected":
+        checks.append("waiting for radio audio")
+    else:
+        checks.append("audio connected" if st["modem"] == "ready" else "audio fell behind")
+        if radio.get("simplex"):
+            checks.append(radio["simplex"])
+        if radio.get("locked"):
+            checks.append("unlock tuning")
+        if radio.get("swr_hold") and radio.get("swr_hold_here", 1):
+            checks.append("SWR hold")
+    return names[m] + " · " + ", ".join(checks)
+
+
+@app.get('/api/station/readiness')
+def station_readiness():
+    """Advisory only. Never start an app, set the clock or key the radio to test it."""
+    bottle.response.set_header("Cache-Control", "no-store")
+    r = display_call({"cmd": "readiness_get"})
+    if not r or r.get("t") != "readiness":
+        return api_error(503, "Station checks unavailable")
+
+    clock = r["clock"] or "unknown accuracy"
+    if r.get("last_sync"):
+        clock += " · last set by " + r["last_by"] + time.strftime(" %Y-%m-%d %H:%M UTC", time.gmtime(r["last_sync"]))
+    try:
+        path = settings.FILEBROWSER_PATH
+        fs = os.statvfs(path)
+        free = fs.f_bavail * fs.f_frsize
+        writable = not (fs.f_flag & os.ST_RDONLY) and os.access(path, os.W_OK | os.X_OK)
+        space = f"{free / 1073741824:.1f} GB" if free >= 1073741824 else fmt_size(free)
+        access = "read-only" if not writable else "writable" if free else "full"
+        storage = access + " · " + space + " free"
+        storage_ok = writable and free > 0
+    except OSError:
+        storage, storage_ok = "unknown", False
+
+    app = r["app"]
+    ft8, cw = [], []
+    if not r["callsign"]:
+        ft8.append("set a callsign to transmit")
+    if not r["clock"]:
+        ft8.append("check clock sync")
+    if app != "FT8":
+        ft8.append("switch from " + app + " to FT8" if app else "open FT8")
+    if not storage_ok:
+        ft8.append("check card for logging")
+    if app:
+        cw.append("close " + app)
+    if r["mode"] not in ("CW", "CWR"):
+        cw.append("select CW or CWR (now " + r["mode"] + ")")
+    if r["train"]:
+        cw.append("turn off KEY > Train")
+    if r["refusal"]:
+        cw.append(r["refusal"])
+        if app == "FT8":
+            ft8.append(r["refusal"])
+
+    return dict(station=(r["callsign"] or "No callsign") + " · " + (r["grid"] or "no locator"),
+                clock=clock, storage=storage, mic=r["mic"], app=app or "none",
+                winlink=winlink_readiness(r["callsign"], app, storage_ok),
+                ft8=", ".join(ft8) or "FT8 open", cw=", ".join(cw) or r["mode"] + " · Train off")
+
+
 # Phone station API (martinoIU2IJW). The saved callsign and QTH are read-only here.
 def station_reply(reply):
     if not reply:
@@ -3510,8 +3872,7 @@ def delete_boot_picture():
     return dict(boot_picture_state(), status="OK")
 
 
-# Ethernet: the USB adapter's address, as Settings > Wireless > Ethernet. Read and applied through the
-# GUI socket (eth_get / eth_set, src/cfg_socket.cpp); the GUI checks the values as its own page does
+# Ethernet and saved WiFi networks, as Settings > Wireless. The GUI checks the values as its own page does.
 
 ETH_FIELDS = ("ip", "mask", "gw", "dns")
 
@@ -3613,23 +3974,43 @@ def own_names_set():
 
 
 @app.get('/api/network')
-def network_get():
-    reply = display_call({"cmd": "eth_get"})
-    if not reply or reply.get("t") != "eth":
+@app.get('/api/network/<kind:re:wifi|hotspot>')
+def network_get(kind="eth"):
+    reply = display_call({"cmd": kind + "_get"})
+    if not reply or reply.get("t") != kind:
         return api_error(503, "Radio GUI not reachable")
     reply.pop("t", None)
     return reply
 
 
+@app.post('/api/network/hotspot')
+def hotspot_set():
+    data = bottle.request.json
+    if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
+        return api_error(400, "Invalid hotspot switch")
+    reply = display_call({"cmd": "hotspot_set", "on": data["on"]})
+    if reply is None:
+        return api_error(503, "Radio GUI not reachable")
+    if reply.get("t") != "ok":
+        return api_error(409, reply.get("err", "Rejected by the radio"))
+    return {"status": "OK"}
+
+
 @app.post('/api/network')
-def network_set():
+@app.post('/api/network/<kind:re:wifi>')
+def network_set(kind="eth"):
     try:
         data = bottle.request.json
     except ValueError:
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("dhcp"), bool):
         return api_error(400, "Invalid mode")
-    cmd = {"cmd": "eth_set", "dhcp": data["dhcp"]}
+    cmd = {"cmd": kind + "_set", "dhcp": data["dhcp"]}
+    if kind == "wifi":
+        uuid = data.get("uuid")
+        if not isinstance(uuid, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", uuid):
+            return api_error(400, "Select a saved WiFi network")
+        cmd["uuid"] = uuid
     for k in ETH_FIELDS:
         v = data.get(k, "")
         if not isinstance(v, str) or len(v) > 15:
@@ -4166,12 +4547,58 @@ def channel_entry(old, new):
     return entry
 
 
-def channels_read():
-    """channels.json's bytes, None for no file"""
+# channel_list.c reads this same index of stable IDs to display names. Only APP > Channels
+# writes active. A card from before named lists needs no conversion, even after a rename.
+def channel_dir():
+    return os.path.join(os.path.dirname(settings.CHANNELS_FILE), "channel-lists")
+
+
+def channel_path(key):
+    if key == "default":
+        return settings.CHANNELS_FILE
+    if not re.fullmatch(r"[a-f0-9]{16}", key):
+        raise ValueError("Invalid channel list ID")
+    return os.path.join(channel_dir(), key + ".json")
+
+
+def channel_catalog():
     try:
-        with open(settings.CHANNELS_FILE, "rb") as f:
+        with open(os.path.join(channel_dir(), "index.json"), encoding="utf-8") as f:
+            lists = json.load(f)
+    except FileNotFoundError:
+        lists = {"default": "Default"}
+    if not isinstance(lists, dict):
+        raise ValueError("Invalid channel list index")
+    for key, name in lists.items():
+        channel_path(key)
+        if not isinstance(name, str) or not name.strip() or not CHANNEL_NAME_RE.fullmatch(name):
+            raise ValueError("Invalid channel list name")
+    try:
+        with open(os.path.join(channel_dir(), "active"), encoding="ascii") as f:
+            active = f.read().rstrip("\n")
+    except FileNotFoundError:
+        active = "default"
+    if active not in lists:
+        raise ValueError("Unknown active channel list")
+    return lists, active
+
+
+def channel_target():
+    lists, active = channel_catalog()
+    key = bottle.request.query.get("list", active)
+    if key not in lists:
+        raise ValueError("Channel list no longer available. Reload the page.")
+    return channel_path(key), lists[key]
+
+
+def channels_read(path):
+    """Only the original file may be absent on a new card."""
+    try:
+        with open(path, "rb") as f:
             return f.read()
     except FileNotFoundError:
+        if path != settings.CHANNELS_FILE:
+            raise
         return None
 
 
@@ -4199,9 +4626,9 @@ def channels_unreadable(ex):
            "radio writes it anew"
 
 
-def write_channels(doc, ready):
+def write_channels(path, doc, expected):
     """The file whole again, the bytes of each string as they were read: an entry left as it was means to the GUI
-    what it meant (a name not in UTF-8 too). No NaN or Infinity, which the GUI can't read. ready: replace_file's.
+    what it meant (a name not in UTF-8 too). No NaN or Infinity, which the GUI can't read. expected: bytes we read before editing.
     The GUI sees a change of the file by its time (channels_reload_if_changed), which FAT keeps to 2 s: a second
     write within those left it the same, and the radio on the list before until APP > Channels was opened. So the
     new file's time is later than the one it replaces"""
@@ -4211,23 +4638,28 @@ def write_channels(doc, ready):
     before = []
 
     def check():
-        ready()
+        if expected is not None and channels_read(path) != expected:
+            raise ChannelsWritten()
+        if expected is None and os.path.exists(path):
+            raise ChannelsWritten()
         try:
-            before.append(os.stat(settings.CHANNELS_FILE).st_mtime_ns)
+            before.append(os.stat(path).st_mtime_ns)
         except FileNotFoundError:
             pass
-    replace_file(settings.CHANNELS_FILE, write, ready=check, encoding="utf-8", errors="surrogateescape")
+    replace_file(path, write, ready=check, encoding="utf-8", errors="surrogateescape")
     try:
-        st = os.stat(settings.CHANNELS_FILE)
+        st = os.stat(path)
         if before and st.st_mtime_ns <= before[0]:
-            os.utime(settings.CHANNELS_FILE, ns=(st.st_atime_ns, before[0] + 2_000_000_000))
+            os.utime(path, ns=(st.st_atime_ns, before[0] + 2_000_000_000))
     except OSError:
         pass   # saved all the same
 
 
-def channels_state():
+def channels_state(path=None):
     try:
-        return {"channels": [c for _, c in channels_load(channels_read())[1]], "max": CHANNELS_MAX}
+        if path is None:   # WeFax follows the radio, independent of any browser selection
+            path = channel_path(channel_catalog()[1])
+        return {"channels": [c for _, c in channels_load(channels_read(path))[1]], "max": CHANNELS_MAX}
     except (OSError, ValueError) as ex:
         return {"channels": [], "max": CHANNELS_MAX, "error": channels_unreadable(ex)}
 
@@ -4251,13 +4683,14 @@ def channels_edit(change):
     never drops what it doesn't show. ChannelsChanged: 409 with the list as it is, and nothing written.
     A save of the GUI's that lands between the read and the write is not written over: the change is made again
     on the GUI's list, once; a second one is a 409 too"""
-    def unchanged():
-        if channels_read() != data:
-            raise ChannelsWritten()
     with config_lock:
+        try:
+            path, _ = channel_target()
+        except (OSError, ValueError) as ex:
+            return api_error(400, str(ex))
         for last in (False, True):
             try:
-                data = channels_read()
+                data = channels_read(path)
                 doc, kept = channels_load(data)
             except (OSError, ValueError) as ex:
                 return api_error(500, channels_unreadable(ex))
@@ -4268,16 +4701,16 @@ def channels_edit(change):
             except ValueError as ex:
                 return api_error(400, str(ex))
             try:
-                write_channels(doc, unchanged)
+                write_channels(path, doc, data)
                 break
             except ChannelsWritten:
                 if last:
-                    return dict(api_error(409, CHANNELS_CHANGED), **channels_state())
+                    return dict(api_error(409, CHANNELS_CHANGED), **channels_state(path))
             except (OSError, ValueError) as ex:
                 return api_error(500, f"Can't save: {ex}")
             except RecursionError:   # json.dump, on a file this Python reads but can't write back
                 return api_error(500, "Can't save: channels.json is nested too deep for the page")
-    return dict(channels_state(), **(more or {}))
+        return dict(channels_state(path), **(more or {}))
 
 
 def shown_place(kept, i, was):
@@ -4297,9 +4730,133 @@ def channel_request():
     return data
 
 
+def channel_page(lists, active, key):
+    if key not in lists:
+        return api_error(404, "Channel list no longer available. Reload the page.")
+    return dict(channels_state(channel_path(key)), lists=lists, active=active, selected=key)
+
+
 @app.get('/api/channels')
 def get_channels():
-    return channels_state()
+    with config_lock:
+        try:
+            lists, active = channel_catalog()
+            return channel_page(lists, active, bottle.request.query.get("list", active))
+        except (OSError, ValueError) as ex:
+            return api_error(500, str(ex))
+
+
+def update_channel_catalog(folder, method):
+    lists, active = channel_catalog()
+    key = bottle.request.query.get("list")
+    if method != "POST" and key not in lists:
+        return api_error(404, "Channel list no longer available. Reload the page.")
+    if method == "DELETE":
+        if key == active:
+            return api_error(409, "Choose another active list in APP → Channels before deleting this one.")
+        del lists[key]
+    else:
+        name = channel_request().get("name")
+        if not isinstance(name, str) or not name.strip() or not CHANNEL_NAME_RE.fullmatch(name.strip()):
+            raise ValueError("Use 1 to 31 printable ASCII characters for the list name")
+        name = name.strip()
+        if method == "POST":
+            key = secrets.token_hex(8)
+            while key in lists or os.path.exists(channel_path(key)):
+                key = secrets.token_hex(8)
+        if any(n.lower() == name.lower() for k, n in lists.items() if k != key):
+            raise ValueError("A channel list already has that name")
+        lists[key] = name
+        lists = dict(sorted(lists.items(), key=lambda pair: pair[1].lower()))
+
+    # Publish a new list only after its file is on the card. Remove the index entry
+    # before unlinking, so a failed index write cannot lose a list.
+    path = channel_path(key)
+    if method == "POST":
+        write_channels(path, {"version": 1, "channels": []}, None)
+    try:
+        replace_file(os.path.join(folder, "index.json"), lambda f: json.dump(lists, f, indent=2))
+    except OSError:
+        if method == "POST":
+            os.unlink(path)
+        raise
+    if method == "DELETE":
+        if os.path.exists(path):
+            os.unlink(path)
+        key = active
+    return channel_page(lists, active, key)
+
+
+@app.post('/api/channel-lists')
+@app.put('/api/channel-lists')
+@app.delete('/api/channel-lists')
+def change_channel_lists():
+    folder = channel_dir()
+    with config_lock:
+        try:
+            os.makedirs(folder, exist_ok=True)
+            lock = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                # Match channels_select(): a list cannot become active between the check and Delete.
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                return update_channel_catalog(folder, bottle.request.method)
+            finally:
+                os.close(lock)
+        except ChannelsWritten:
+            return api_error(409, CHANNELS_CHANGED)
+        except ValueError as ex:
+            return api_error(400, str(ex))
+        except OSError as ex:
+            return api_error(500, f"Can't change channel lists: {ex}")
+
+
+@app.get('/api/channels/export')
+def export_channels():
+    with config_lock:
+        try:
+            path, name = channel_target()
+            doc, _ = channels_load(channels_read(path))
+        except (OSError, ValueError) as ex:
+            return api_error(400, str(ex))
+        filename = re.sub(r"[^a-zA-Z0-9_-]+", "-", name).strip("-") or "channels"
+        bottle.response.set_header("Content-Disposition", f'attachment; filename="{filename}.json"')
+        return doc
+
+
+@app.post('/api/channels/import')
+def import_channels():
+    # A shared file must be a complete JSON document. The tolerant on-card reader
+    # would silently skip bad rows, ignore trailing text or stop at the hundredth.
+    limit = 1024 * 1024
+    if bottle.request.content_length > limit:
+        return api_error(413, "Channel list over 1 MiB")
+    raw = bottle.request.body.read(limit + 1)
+    if len(raw) > limit:
+        return api_error(413, "Channel list over 1 MiB")
+    try:
+        json.loads(raw.decode("utf-8-sig"))
+        doc, kept = channels_load(raw)
+        version = doc.get("version", 1)
+        if type(version) is not int or version != 1:
+            raise ValueError("Unknown channel list version")
+        if len(doc["channels"]) > CHANNELS_MAX:
+            raise ValueError(f"At most {CHANNELS_MAX} channels")
+        if len(kept) != len(doc["channels"]):
+            raise ValueError("Invalid channel in file")
+        for i, channel in kept:
+            entry = doc["channels"][i]
+            if any(entry[k] != v for k, v in channel.items()) or entry.get("app", "") != channel.get("app", ""):
+                raise ValueError(f"Channel {i + 1} would be truncated or lose its app")
+        with config_lock:
+            path, _ = channel_target()
+            write_channels(path, doc, channels_read(path))
+            return channels_state(path)
+    except ChannelsWritten:
+        return api_error(409, CHANNELS_CHANGED)
+    except (ValueError, RecursionError) as ex:
+        return api_error(400, f"Can't import: {ex}")
+    except OSError as ex:
+        return api_error(500, f"Can't import: {ex}")
 
 
 @app.post('/api/channels')
@@ -4847,8 +5404,8 @@ def backup_files():
             "cw_trainer.json": ("cw", settings.CW_TRAINER_FILE),
             "bootlogo.png": ("bootpic", settings.BOOT_PICTURE),
             # The apps' own lists and settings, none of their accounts or keys (Zello's account.conf and
-            # private_key.pem, SVXConnect's pki/, the DMR hotspot password stay out): the GUI reads each again when
-            # its app opens, GhostNet's when it changes
+            # private_key.pem, SVXConnect's pki/, the SvxLink repeater's folder, the DMR hotspot password stay out): the
+            # GUI reads each again when its app opens, GhostNet's when it changes
             "ghostnet.conf": ("apps", settings.GHOSTNET_CONF),
             "ghostnet_nets.txt": ("apps", settings.GHOSTNET_NETS_USER),
             "iradio/favorites.tsv": ("apps", settings.IRADIO_FAV_FILE),
@@ -5456,7 +6013,7 @@ def restore_backup():
 
 
 # Flights: the aircraft around the radio, as APP > Flights shows them (src/dialog_flights.c), from the same helper
-# (rootfs/usr/sbin/x6100-flights: airplanes.live, else adsb.lol; the position sent rounded to 0.1 degree). Asked only
+# (rootfs/usr/sbin/x6100-flights). The helper sends the position rounded to 0.1 degree to adsb.lol. Asked only
 # while the page is open and seen: its script asks again when the helper says, nothing runs here between.
 
 FLIGHTS_RANGES = (25, 50, 100, 200, 400)
@@ -5525,7 +6082,7 @@ def flights_get():
         ver = ""
     env = dict(os.environ, X6100_FW=ver) if ver else dict(os.environ)
     try:
-        # the helper's two services at 10 s each, a wait for the GUI's request at most: a little longer here
+        # Allow time for the helper to wait for the GUI's request and then make its own.
         r = subprocess.run([settings.FLIGHTS_CMD, "update", "%.5f" % pos[0], "%.5f" % pos[1], str(km),
                             settings.FLIGHTS_FILE], capture_output=True, text=True, timeout=45, env=env)
         line = (r.stdout or "").strip().splitlines()[-1:] or [""]

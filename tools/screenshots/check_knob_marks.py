@@ -17,7 +17,7 @@ from PIL import Image
 
 # VOL starts on Volume with RF gain also listed. MFK starts on Zoom alone.
 # Hold Squelch through none -> VOL -> MFK -> none, selecting it with each knob.
-# On MFK 1:4, pressing RIT selects an unlisted control and deselects Zoom.
+# On MFK 1:5, pressing RIT selects an unlisted control and deselects Zoom.
 STEPS = """
 shot volume
 key F3

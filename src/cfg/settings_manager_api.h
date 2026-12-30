@@ -66,9 +66,9 @@ tx_ranges_own_t cfg_tx_ranges_load(void);
 /* What follows the TX ranges looks again after a read of the own list (s_tx_ranges_read: the hold at 0 W, the
  * status bar's colour). GUI thread */
 void        cfg_tx_ranges_changed(void);
-/* What keeps the radio from transmitting on any frequency for now, its words or NULL: the X6200's WR12 out of its
- * bypass or asked out of it (wr12_tx_block, #134). Set once at the start (radio.c); the function is called on any
- * thread. The get: its words now, NULL nothing */
+/* What keeps the radio from transmitting on any frequency for now, its words or NULL: Settings > TX Cal > RX only, then
+ * the function set here, the X6200's WR12 out of its bypass or asked out of it (wr12_tx_block, #134). Set once at the
+ * start (radio.c); the function is called on any thread. The get: its words now, NULL nothing */
 void        cfg_tx_block_set(const char *(*block)(void));
 const char *cfg_tx_block(void);
 /* freq as a refusal names it, "27.185 MHz", with the Hz when there are any, "7.3005 MHz": 500 Hz past 40 m read
@@ -122,6 +122,18 @@ bool cfg_band_key(bool up, int (*plan_type)(int32_t));
 typedef bool (*cfg_dial_span_fn)(int32_t probe, int type, bool up, int32_t *lo, int32_t *hi, bool *covered);
 // True consumes the detent, including a stop at the end of the plan. False uses ordinary tuning.
 bool cfg_main_dial(int32_t here, int32_t proposed, int32_t step, bool allow_jump, cfg_dial_span_fn span);
+
+/* Waterfall Cursor (cfg_wf_cursor, #243, cursor_tune.h). GUI thread, but cfg_cursor_on: any */
+/* It is on, and the base can listen away from its LO: false on every other base, whatever was chosen */
+bool cfg_cursor_on(void);
+/* The dial's frequency as the main dial sets it, in receive: with Cursor the LO stays where it is as long as the line
+ * keeps inside the span received (cfg_main_dial does the same). Without, as cparam_i_set(cfg_fg_freq) */
+void cfg_dial_set(int32_t freq);
+/* The LO less the frequency the picture is centred on, Hz: a step of the dial finer than the IF shift's moves the LO
+ * by less than that, and the picture stays */
+int32_t cfg_cursor_lo_off(void);
+/* The zoom changed: with the line out of the narrower span the LO goes under it */
+void cfg_cursor_fit(void);
 
 /* TX power in W (p_pwr, 0.1..cfg_pwr_max_get()), saved and applied as Settings does it */
 void cfg_pwr_set(float watts);

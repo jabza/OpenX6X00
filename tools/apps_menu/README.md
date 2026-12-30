@@ -17,9 +17,12 @@ reopening with a remembered selection, and repeated unchanged selections.
 The title and description must be vertically centred together for every tile,
 including wrapped descriptions and larger font line heights. `build/menu.ppm`
 previews the production layout with fixture icons and colours.
-Local moves must invalidate only the two affected tiles. No app is launched
-and no radio or RF device is accessed.
+Local moves must invalidate only the two affected tiles. Clicks on the voice
+tiles must reach the startup stub with the corresponding app action. No app
+is launched and no radio or RF device is accessed.
 
-Pointer swipes fully or partly clip the selected first and last tiles. An
-outward encoder detent must bring the whole tile back with focus on the grid.
-Repeated outward detents on the visible tile must produce zero display flushes.
+Pointer swipes fully or partly clip the selected first and last tiles. One
+encoder step left from the first visible app must select Settings, and one
+step right from Settings must select the first visible app, even with Modes
+hidden. The selected tile must scroll fully into view, and reversing the
+step must restore the original image with focus on the grid.

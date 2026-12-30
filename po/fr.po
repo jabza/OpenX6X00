@@ -2774,9 +2774,17 @@ msgid "key held 10 s"
 msgstr "manip. tenu 10 s"
 
 #: src/cw_encoder.c
+msgid "key held 19 s"
+msgstr "manip. tenu 19 s"
+
+#: src/cw_encoder.c
 #, c-format
-msgid "QRSS3 stopped: %s"
-msgstr "QRSS3 arrêté : %s"
+msgid "%s stopped: %s"
+msgstr "%s arrêté : %s"
+
+#: src/cw_encoder.c src/cw_messages.c
+msgid "Opera"
+msgstr ""
 
 #: src/cw_encoder.c
 #, c-format
@@ -2877,13 +2885,25 @@ msgstr ""
 
 #: src/cw_messages.c
 msgid ""
-"QRSS3\n"
+"Opera\n"
 "On"
 msgstr ""
 
 #: src/cw_messages.c
 msgid ""
 "QRSS3\n"
+"On"
+msgstr ""
+
+#: src/cw_messages.c
+msgid ""
+"QRSS6\n"
+"On"
+msgstr ""
+
+#: src/cw_messages.c
+msgid ""
+"QRSS\n"
 "Off"
 msgstr ""
 
@@ -2931,6 +2951,13 @@ msgstr ""
 "l'arrêt"
 
 #: src/cw_messages.c
+#, c-format
+msgid ""
+"Opera\n"
+"OP%i"
+msgstr ""
+
+#: src/cw_messages.c
 msgid ""
 "Freq\n"
 "30/80 m"
@@ -2946,6 +2973,11 @@ msgid ""
 msgstr ""
 "Fréq.\n"
 "%s"
+
+#: src/cw_messages.c
+#, c-format
+msgid "CW KEYER - #%06x Opera OP%i#"
+msgstr "MANIPULATEUR CW - #%06x Opera OP%i#"
 
 #: src/cw_messages.c
 #, c-format
@@ -2954,13 +2986,13 @@ msgstr "MANIPULATEUR CW - #%06x %i MPM#"
 
 #: src/cw_messages.c
 #, c-format
-msgid "CW KEYER - #%06x QRSS3 %s MHz#"
-msgstr "MANIPULATEUR CW - #%06x QRSS3 %s MHz#"
+msgid "CW KEYER - #%06x %s %s MHz#"
+msgstr "MANIPULATEUR CW - #%06x %s %s MHz#"
 
 #: src/cw_messages.c
 #, c-format
-msgid "CW KEYER - #%06x QRSS3: 30 m or 80 m#"
-msgstr "MANIPULATEUR CW - #%06x QRSS3 : 30 m ou 80 m#"
+msgid "CW KEYER - #%06x %s: 30 m or 80 m#"
+msgstr "MANIPULATEUR CW - #%06x %s : 30 m ou 80 m#"
 
 #: src/cw_messages.c
 #, c-format
@@ -3028,8 +3060,20 @@ msgid "New: write the first message"
 msgstr "Nouveau : écrivez le premier message"
 
 #: src/cw_messages.c
+msgid ""
+"Opera cannot send\n"
+"this callsign"
+msgstr ""
+"Opera ne peut pas\n"
+"envoyer cet indicatif"
+
+#: src/cw_messages.c
 msgid "On 30 m or 80 m only"
 msgstr "Sur 30 m ou 80 m seulement"
+
+#: src/cw_messages.c
+msgid "Your callsign only"
+msgstr "Votre indicatif seulement"
 
 #: src/cw_messages.c
 #, c-format
@@ -3039,22 +3083,22 @@ msgstr "Fenêtre %s-%s"
 #: src/cw_messages.c
 #, c-format
 msgid ""
-"About %.0f s in QRSS3\n"
+"About %.0f s in %s\n"
 "Beacon: %s\n"
 "%s"
 msgstr ""
-"Environ %.0f s en QRSS3\n"
+"Environ %.0f s en %s\n"
 "Balise : %s\n"
 "%s"
 
 #: src/cw_messages.c
 #, c-format
 msgid ""
-"About %.0f min in QRSS3\n"
+"About %.0f min in %s\n"
 "Beacon: %s\n"
 "%s"
 msgstr ""
-"Environ %.0f min en QRSS3\n"
+"Environ %.0f min en %s\n"
 "Balise : %s\n"
 "%s"
 
@@ -3086,33 +3130,43 @@ msgid "Empty message"
 msgstr "Message vide"
 
 #: src/cw_messages.c
-msgid "QRSS3: in CW or CW-R only"
-msgstr "QRSS3 : en CW ou CW-R seulement"
-
-#: src/cw_messages.c
-msgid "QRSS3: on 30 m or 80 m only"
-msgstr "QRSS3 : sur 30 m ou 80 m seulement"
-
-#: src/cw_messages.c
-msgid "QRSS3: split or TX shift on"
-msgstr "QRSS3 : split ou décalage TX actif"
+#, c-format
+msgid "Opera cannot send %s"
+msgstr "Opera : %s impossible"
 
 #: src/cw_messages.c
 #, c-format
-msgid "QRSS3: XIT is set (%+i Hz)"
-msgstr "QRSS3 : XIT réglé (%+i Hz)"
+msgid "%s: in CW or CW-R only"
+msgstr "%s : en CW ou CW-R seulement"
+
+#: src/cw_messages.c
+#, c-format
+msgid "%s: on 30 m or 80 m only"
+msgstr "%s : sur 30 m ou 80 m seulement"
+
+#: src/cw_messages.c
+#, c-format
+msgid "%s: split or TX shift on"
+msgstr "%s : split ou décalage TX actif"
+
+#: src/cw_messages.c
+#, c-format
+msgid "%s: XIT is set (%+i Hz)"
+msgstr "%s : XIT réglé (%+i Hz)"
 
 #: src/cw_messages.c src/radio.c
 msgid "No TX"
 msgstr "Pas de TX"
 
 #: src/cw_messages.c
-msgid "QRSS3: frequency locked"
-msgstr "QRSS3 : fréquence verrouillée"
+#, c-format
+msgid "%s: frequency locked"
+msgstr "%s : fréquence verrouillée"
 
 #: src/cw_messages.c
-msgid "QRSS3: not started"
-msgstr "QRSS3 : non démarré"
+#, c-format
+msgid "%s: not started"
+msgstr "%s : non démarré"
 
 #: src/cw_messages.c
 msgid "Press Delete again to delete the message"
@@ -5813,7 +5867,7 @@ msgid "%d aircraft   %d km"
 msgstr "%d avions   %d km"
 
 #: src/dialog_flights.c
-msgid "airplanes.live, adsb.lol (ODbL)"
+msgid "adsb.lol (ODbL)"
 msgstr ""
 
 #: src/dialog_flights.c
@@ -12324,6 +12378,34 @@ msgstr ""
 "Mode :\n"
 "NAVTEX"
 
+#: src/node.c
+msgid "Repeater off"
+msgstr ""
+
+#: src/node.c
+msgid "No TX here"
+msgstr ""
+
+#: src/node.c
+msgid "The radio stopped the transmission"
+msgstr ""
+
+#: src/node.c src/settings_window.cpp
+msgid "Repeater"
+msgstr ""
+
+#: src/node.c src/settings_window.cpp
+msgid "Reflector"
+msgstr ""
+
+#: src/node.c
+msgid "REPEATER"
+msgstr ""
+
+#: src/node.c
+msgid "The repeater's program does not start"
+msgstr ""
+
 #: src/olivia_macro.c src/psk_macro.c
 msgid "CQ CQ CQ de <MYCALL> <MYCALL> <MYCALL> pse k"
 msgstr ""
@@ -12463,6 +12545,15 @@ msgid "TX power %0.0f W on battery"
 msgstr "Puissance TX %0.0f W sur batterie"
 
 #: src/radio.c
+#, c-format
+msgid "%s: QO-100 with two IFs"
+msgstr "%s : QO-100 avec deux FI"
+
+#: src/radio.c
+msgid "Use the radio's PTT key"
+msgstr "Utilisez la touche PTT de la radio"
+
+#: src/radio.c
 msgid "base: its pins or its line could not be opened"
 msgstr ""
 
@@ -12489,13 +12580,41 @@ msgid "base: TEST ONLY base, compressor and CESSB off, TX filter 300-3000 Hz"
 msgstr ""
 
 #: src/radio.c
+msgid "X6200: no reception on that IF"
+msgstr "X6200 : pas de réception sur cette FI"
+
+#: src/radio.c
+msgid "X6200 needs WR12 on HOST for it"
+msgstr "X6200 : il faut WR12 sur HOST"
+
+#: src/radio.c
+msgid "X6100 receives only to 55 MHz"
+msgstr "X6100 ne reçoit que jusqu'à 55 MHz"
+
+#: src/radio.c
+msgid "X6200 transmits only to 55 MHz"
+msgstr "X6200 n'émet que jusqu'à 55 MHz"
+
+#: src/radio.c
+msgid "X6100 transmits only to 55 MHz"
+msgstr "X6100 n'émet que jusqu'à 55 MHz"
+
+#: src/radio.c
 msgid "Speaker always off: Settings > Audio"
 msgstr "Haut-parleur toujours coupé : Réglages > Audio"
+
+#: src/radio.c
+msgid "No tuner on QO-100"
+msgstr "Pas de coupleur sur QO-100"
 
 #: src/radio.c
 #, c-format
 msgid "No tuner: %.1f W transverter"
 msgstr "Pas de coupleur : transverter %.1f W"
+
+#: src/radio.c
+msgid "No SWR scan on QO-100"
+msgstr "Pas de balayage ROS sur QO-100"
 
 #: src/radio.c
 #, c-format
@@ -13734,6 +13853,27 @@ msgid "TX shift %s, kHz"
 msgstr "Décalage TX %s, kHz"
 
 #: src/settings_window.cpp
+#, c-format
+msgid ""
+"Dial %d.%03d\n"
+"to %d.%03d MHz"
+msgstr ""
+"Cadran %d.%03d\n"
+"à %d.%03d MHz"
+
+#: src/settings_window.cpp
+msgid "RX IF of 10489.500, MHz"
+msgstr "FI RX de 10489.500, MHz"
+
+#: src/settings_window.cpp
+msgid "TX IF of 2400.000, MHz"
+msgstr "FI TX de 2400.000, MHz"
+
+#: src/settings_window.cpp
+msgid "Satellite frequencies"
+msgstr "Fréquences du satellite"
+
+#: src/settings_window.cpp
 msgid "Spectrum"
 msgstr "Spectre"
 
@@ -14101,6 +14241,18 @@ msgid "Forget all"
 msgstr "Tout oublier"
 
 #: src/settings_window.cpp
+msgid "Not set"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Password set"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Off: nothing is keyed, nothing is sent"
+msgstr ""
+
+#: src/settings_window.cpp
 msgid "no client"
 msgstr "aucun client"
 
@@ -14216,6 +14368,18 @@ msgstr "50.85, 4.35 ou JO20ft"
 #: src/settings_window.cpp
 msgid "Not a place: degrees (50.85, 4.35) or a locator (JO20ft)"
 msgstr "Lieu non reconnu : degrés (50.85, 4.35) ou un locator (JO20ft)"
+
+#: src/settings_window.cpp
+msgid "Name or address, :port if not 5300"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Empty: the station's callsign"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Empty: a certificate"
+msgstr ""
 
 #: src/settings_window.cpp
 msgid "Auto ("
@@ -14375,6 +14539,42 @@ msgid "Enable 10 W"
 msgstr ""
 
 #: src/settings_window.cpp
+msgid ""
+"Off\n"
+"Transmit, from the reflector\n"
+"Receive, to the reflector\n"
+"Simplex, both in turn"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Node callsign"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "The station's"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "Talkgroup"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "None: a certificate"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "TX time limit"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "CW ID every, 0 none"
+msgstr ""
+
+#: src/settings_window.cpp
+msgid "CTCSS tone, FM"
+msgstr ""
+
+#: src/settings_window.cpp
 msgid "STATION"
 msgstr "STATION"
 
@@ -14433,6 +14633,10 @@ msgstr "SERVEUR TCI"
 #: src/settings_window.cpp
 msgid "BROWSER REMOTE"
 msgstr "ACCÈS NAVIGATEUR"
+
+#: src/settings_window.cpp
+msgid "SVXLINK REPEATER"
+msgstr ""
 
 #: src/settings_window.cpp
 msgid "TEXT LOG"
@@ -15133,6 +15337,10 @@ msgid "WATERFALL"
 msgstr "CASCADE"
 
 #: src/settings_window.cpp
+msgid "Cursor"
+msgstr "Curseur"
+
+#: src/settings_window.cpp
 msgid "Smooth scroll"
 msgstr "Défilement fluide"
 
@@ -15234,6 +15442,10 @@ msgid ""
 msgstr ""
 
 #: src/settings_window.cpp
+msgid "Low external voltage"
+msgstr "Tension externe basse"
+
+#: src/settings_window.cpp
 msgid "Frequency"
 msgstr "Fréquence"
 
@@ -15248,6 +15460,20 @@ msgid ""
 msgstr ""
 " Spectre \n"
 " Bandeau fréquence "
+
+#: src/settings_window.cpp
+msgid "CW bar position"
+msgstr "Position des barres CW"
+
+#: src/settings_window.cpp
+msgid ""
+" Top \n"
+" Middle \n"
+" Bottom "
+msgstr ""
+" Haut \n"
+" Milieu \n"
+" Bas "
 
 #: src/settings_window.cpp
 msgid "INTERFACE"
@@ -19629,6 +19855,80 @@ msgstr "déconnecté"
 msgid "connecting"
 msgstr "connexion"
 
+#: src/node.c
+#, c-format
+msgid "%s talks"
+msgstr ""
+
+#: src/node.c
+#, c-format
+msgid "%s, talkgroup %u"
+msgstr ""
+
+#: src/node_conf.c
+msgid "Not an address: a name, or a name:port"
+msgstr ""
+
+#: src/node_conf.c
+msgid "Letters, digits and - only, like ON0XXX-1"
+msgstr ""
+
+#: src/node_conf.c
+msgid "Not a talkgroup: a number from 1 up"
+msgstr ""
+
+#: src/node_conf.c
+msgid "The password is too long"
+msgstr ""
+
+#: src/node_conf.c
+msgid "The password has a character that cannot be sent"
+msgstr ""
+
+#: src/node_conf.c
+msgid "That is too long"
+msgstr ""
+
+#: src/node_conf.c
+msgid "The repeater's settings cannot be saved"
+msgstr ""
+
+#: src/node_rules.c
+msgid "On 4 m only through a transverter (Settings > General)"
+msgstr ""
+
+#: src/node_rules.c
+msgid "The transmit frequency is not on 10 m, 8 m, 6 m or 4 m"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Only on 10 m, 8 m, 6 m and 4 m"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the reflector's address first"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the talkgroup first"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the node callsign first"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set the squelch (SQL) first, it tells when a station is on"
+msgstr ""
+
+#: src/node_rules.c
+msgid "It transmits in LSB, USB, AM or FM only"
+msgstr ""
+
+#: src/node_rules.c
+msgid "Set your callsign first, it is sent as the CW ID"
+msgstr ""
+
 #. not in the list: a line or a word of a longer text
 msgid "saved"
 msgstr "enregistré"
@@ -19878,16 +20178,16 @@ msgid "AUTO:"
 msgstr "AUTO :"
 
 #. not in the list: a line or a word of a longer text
-msgid "About %.0f min in QRSS3"
-msgstr "Environ %.0f min en QRSS3"
+msgid "About %.0f min in %s"
+msgstr "Environ %.0f min en %s"
 
 #. not in the list: a line or a word of a longer text
 msgid "About %.0f s at %i WPM"
 msgstr "Environ %.0f s à %i WPM"
 
 #. not in the list: a line or a word of a longer text
-msgid "About %.0f s in QRSS3"
-msgstr "Environ %.0f s en QRSS3"
+msgid "About %.0f s in %s"
+msgstr "Environ %.0f s en %s"
 
 #. not in the list: a line or a word of a longer text
 msgid "Beacon: %s"
