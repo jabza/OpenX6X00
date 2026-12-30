@@ -197,7 +197,7 @@ const makeCard = function(x) {
     pickItems(shown.indexOf(x), pick ? e.target.checked : !selected.has(key(x)), e.shiftKey);
   });
   const thumb = $("<div class='thumb'>");
-  if (x.kind == "rec") thumb.text("MP3");
+  if (x.kind == "rec") thumb.text(x.name.split(".").pop().toUpperCase());
   else if (isMp4) thumb.text("MP4");
   else thumb.append($("<img loading='lazy' alt=''>").attr("src", fileUrl(x, "thumb")).on("error", function() { $(this).remove(); thumb.text("AVI"); }));
   card.append(thumb);

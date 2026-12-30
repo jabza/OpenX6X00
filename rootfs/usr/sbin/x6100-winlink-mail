@@ -294,7 +294,7 @@ def mid_path(box, mid):
     return f"/api/mailbox/{box}/{urllib.parse.quote(mid, safe='')}"
 
 
-def cmd_read(box, mid):
+def cmd_read(box, mid, mark=True):
     check_box(box, mid)
     m = get_json(mid_path(box, mid))
     if not isinstance(m, dict):
@@ -304,7 +304,7 @@ def cmd_read(box, mid):
     out.update({"cc": one_line(addrs(m.get("Cc")), 160), "body": body[:BODY_MAX], "cut": len(body) > BODY_MAX,
                 "attachments": [{"name": one_line(f.get("Name"), 80), "size": int(f.get("Size") or 0)}
                                 for f in (m.get("Files") or []) if isinstance(f, dict)]})
-    if box == "in" and m.get("Unread"):
+    if mark and box == "in" and m.get("Unread"):
         status, data = request("POST", mid_path(box, mid) + "/read", body=json.dumps({"Read": True}),
                                headers={"Content-Type": "application/json"})
         if status != 200:
@@ -750,6 +750,7 @@ def main(argv):
     cmds = {"status": (cmd_status, 0), "list": (cmd_list, 1), "read": (cmd_read, 2), "send": (cmd_send, 0),
             "delete": (cmd_delete, 2), "gateways": (cmd_gateways, None), "session": (cmd_session, 1),
             "view": (cmd_view, 1), "abort": (cmd_abort, 0), "busy": (cmd_busy, 0)}
+    cmds["peek"] = (lambda box, mid: cmd_read(box, mid, False), 2)     # read, but left unread: the MCP server's tools
     if not argv or argv[0] not in cmds:
         sys.stderr.write("usage: x6100-winlink-mail " + "|".join(cmds) + " ...\n")
         return 2

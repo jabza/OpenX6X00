@@ -573,6 +573,21 @@ static void look_keyed(void) {
     keyed_at_modem = atomic_load(&txs.keyed);
 }
 
+/* What a Cloudflare tunnel on the radio brings comes from 127.0.0.1, as a program on the radio does: no TCI for it */
+static void cloudflare_refused(void) {
+    static const char *const more[] = {"", "Cf-Ray: 8f1a2b3c4d5e6f70-LHR\r\n", "cf-ray: 8f1a2b3c4d5e6f70-LHR\r\n"};
+    char      req[512], resp[512];
+    ws_peer_t peer;
+
+    for (int i = 0; i < 3; i++) {
+        snprintf(req, sizeof(req), "GET / HTTP/1.1\r\nHost: radio.example.com\r\nUpgrade: websocket\r\n"
+                 "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
+                 "%s\r\n", more[i]);
+        int r = ws_handshake(req, strlen(req), resp, sizeof(resp), &peer);
+        check(i ? r < 0 : r > 0, i ? "a connection through Cloudflare refused" : "the same without Cloudflare answered");
+    }
+}
+
 static void tci_modem_first(void) {
     const char *h;
 
@@ -1727,6 +1742,7 @@ int main(void) {
         {"A question (Hamlib's poll) takes no control, a set does", questions_take_no_control},
         {"Over Funnel, an unkey or a question from a client that keyed nothing", funnel_takes_no_control},
         {"Over Funnel, the same browser back from another network", funnel_same_browser_back},
+        {"Through a Cloudflare tunnel", cloudflare_refused},
         {"A client on the network asks: Allow once", ask_allow_once},
         {"A client on the network asks: Always, kept across a reconnect and a restart, then forgotten", ask_always},
         {"A client on the network asks: No", ask_no},

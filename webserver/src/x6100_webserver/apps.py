@@ -42,7 +42,7 @@ app = bottle.Bottle()   # the configurator pages and their API
 # Reads that hand out what is the owner's own, taken only by its own names as the changes are: the Files page serves
 # /mnt (the Winlink mail, the logs; not the files with the keys and passwords, config_pages.secret_file), the Backup
 # download can hold the WiFi passwords, and the Winlink logs your mail's subjects and gateways
-HOST_ONLY_READS = ("/api/wfview", "/api/markers", "/api/station", "/files/", "/api/backup/download", "/api/winlink/logs",
+HOST_ONLY_READS = ("/api/mcp", "/api/wfview", "/api/markers", "/api/station", "/files/", "/api/backup/download", "/api/winlink/logs",
                    "/api/field/wrl", "/api/field/activation", "/api/network/wifi", "/api/eqsl", "/api/field/gma", "/uploads")
 # Reads sent as a POST (a form with the selection), with no secret in them: by any name, as the GET reads are (the
 # QSOs and the pictures are on the pages by any name). The cross-site check still applies
@@ -72,6 +72,16 @@ def funnel_refused():
     return bottle.HTTPError(403, msg)
 
 
+def via_tunnel():
+    """The request came from the internet by a Cloudflare tunnel that runs on the radio and leads to these pages: a
+    route set wrong in Cloudflare (x6100-tunnel turns such a tunnel off), or a tunnel started by hand. One on another
+    computer of the network is its owner's to guard, and not refused here"""
+    if all(bottle.request.get_header(name) is None for name in sites.TUNNEL_HEADERS):
+        return False
+    peer = bottle.request.environ.get("REMOTE_ADDR", "")
+    return sites.is_loopback(peer) or peer == radio_address()      # by 127.0.0.1, or by the radio's own address
+
+
 @app.hook('before_request')
 def refuse_other_sites():
     """A request that changes something, sent by a page from another site (a form a browser on the
@@ -91,6 +101,8 @@ def refuse_other_sites():
     req = bottle.request
     if via_funnel():
         raise funnel_refused()
+    if via_tunnel():
+        bottle.abort(403, "The radio's web pages are not on the internet: a tunnel leads to its MCP server alone")
     write = req.method not in ("GET", "HEAD", "OPTIONS")
     change = write and req.path not in POST_READS
     if (change or req.path.startswith(HOST_ONLY_READS)) and not local_host_ok():
@@ -5134,7 +5146,7 @@ def delete_cluster_server(index):
 
 # Gallery: screen recordings, audio recordings and screenshots
 
-GALLERY_DIRS = {"screenrec": ("screenrec", (".avi", ".mp4")), "rec": ("rec", (".mp3", ".wav")), "shots": ("", (".png",)),
+GALLERY_DIRS = {"screenrec": ("screenrec", (".avi", ".mp4")), "rec": ("rec", (".mp3", ".wav", ".csv")), "shots": ("", (".png",)),
                 "sstv": ("sstv", (".png",)), "sstv_tx": ("sstv/tx_pics", (".png",)),
                 "wefax": ("wefax", (".png",)), "wefax_tx": ("wefax/tx_pics", (".png",))}
 GALLERY_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._ -]*$')

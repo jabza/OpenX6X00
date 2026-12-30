@@ -13,7 +13,8 @@
  *  '*' marks a WAE-only entity), then the entity's prefixes, separated by
  *  commas and ended by ';'. "=CALL" is a whole callsign, not a prefix.
  *  Overrides in (), [], <>, {} and ~~ after an entry (zones, position,
- *  continent, UTC offset) are not needed here and are cut off.
+ *  continent, UTC offset) are not needed here and are cut off, so the
+ *  continent of a call is that of its whole entity.
  *
  *  The whole file is read into one buffer and parsed in place; two sorted
  *  arrays point into it (prefixes, whole calls). A lookup is a binary
@@ -43,6 +44,7 @@ typedef struct {
     const char *name;
     const char *prefix;
     float       lat, lon;   /* its centre, east positive (cty.dat has west positive) */
+    const char *continent;  /* "EU" */
 } entity_t;
 
 typedef struct {
@@ -221,6 +223,7 @@ static void parse(char *p)
             }
             ents[n_ents - 1].lat = strtof(field[4], NULL);
             ents[n_ents - 1].lon = -strtof(field[5], NULL);
+            ents[n_ents - 1].continent = trim(field[3]);
         }
         ent = n_ents - 1;
 
@@ -461,6 +464,19 @@ bool dxcc_prefix_entity(const char *prefix, const char **entity)
     }
     *entity = wae_parent(ents[ent].prefix);
     return true;
+}
+
+const char *dxcc_continent(const char *call)
+{
+    const char *prefix;
+    unsigned    i;
+
+    if (!dxcc_lookup(call, NULL, &prefix)) {
+        return NULL;
+    }
+    for (i = 0; i < n_ents && ents[i].prefix != prefix; i++) {
+    }
+    return i < n_ents ? ents[i].continent : NULL;
 }
 
 bool dxcc_pos(const char *call, double *lat, double *lon)

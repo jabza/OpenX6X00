@@ -425,8 +425,14 @@ thread_local int ring_pos;
 
 }  // namespace
 
+static thread_local bool english;
+
+extern "C" void i18n_english(bool on) {
+    english = on;
+}
+
 extern "C" const char *i18n_tr(const char *s) {
-    const lang_t *l = cur.load(std::memory_order_acquire);
+    const lang_t *l = english ? nullptr : cur.load(std::memory_order_acquire);
 
     if (!l || !s || !*s || wordless(s))
         return s;
@@ -446,7 +452,7 @@ extern "C" const char *i18n_tr(const char *s) {
 }
 
 extern "C" const char *i18n_tr_static(const char *s) {
-    lang_t *l = cur.load(std::memory_order_acquire);
+    lang_t *l = english ? nullptr : cur.load(std::memory_order_acquire);
 
     if (!l || !s || !*s || wordless(s))
         return s;
@@ -523,7 +529,7 @@ extern "C" bool i18n_load(const char *code) {
 }
 
 extern "C" const char *i18n_code(void) {
-    const lang_t *l = cur.load(std::memory_order_acquire);
+    const lang_t *l = english ? nullptr : cur.load(std::memory_order_acquire);
     return l ? l->code.c_str() : "";
 }
 

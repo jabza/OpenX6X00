@@ -151,6 +151,9 @@ void radio_set_tx_filter(uint16_t from_hz, uint16_t to_hz);
 /* true: NR, NB, DNF and auto DNF off in the baseband (it uses them in DIGI modes too);
  * false: back to what the settings say. Not saved */
 void radio_set_rx_dsp_off(bool all_off);
+/* The RX filter's edges sent to the baseband in place of the mode's own, in any mode, until high is 0. The settings and
+ * the filter on the screen stay the operator's. LVGL thread */
+void radio_hold_rx_filter(int32_t low, int32_t high);
 
 void radio_set_charger(bool on);
 

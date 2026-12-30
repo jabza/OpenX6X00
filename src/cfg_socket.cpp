@@ -40,6 +40,7 @@
  *                                                        saved identity and the locator of station_position()
  *    {"cmd":"station_pos","lat":..,"lon":..,"acc":m}  -> as station_get. Update only the Field Ops phone fix, as the
  *                                                        Panel's "pos" does. Accuracy optional. Refused during TX
+ *    {"cmd":"rx_..."}, {"cmd":"mcp_pair"}             the web server's MCP server, receive only: mcp_socket.h
  *  The values are checked here and applied on the LVGL thread through the scheduler, as the
  *  Settings pages apply them.
  *
@@ -70,6 +71,7 @@ extern "C" {
     #include "countries.h"
     #include "digi_freqs.h"
     #include "gps.h"
+    #include "mcp_socket.h"
     #include "i18n.h"
     #include "meteo.h"
     #include "params/params.h"
@@ -929,6 +931,10 @@ static std::string handle_line(const char *line) {
         l = wavelog_cat_state(out, size);
     } else if (!strcmp(name->valuestring, "tune")) {
         err = tune(req);
+    } else if (mcp_socket_is(name->valuestring)) {
+        char *text = mcp_socket_answer(name->valuestring, req, &err);
+        reply      = text ? text : "";
+        free(text);
     } else if (!strcmp(name->valuestring, "pos_get")) {
         err = pos_get(out, size, &l);
     } else if (!strcmp(name->valuestring, "readiness_get")) {
