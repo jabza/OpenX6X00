@@ -14,32 +14,47 @@
 #
 # One thing goes on the internet: the port ENTRANCE, on 127.0.0.1 alone, where the web server answers MCP to a paired
 # client and nothing else (x6100_webserver/mcp_server.py). Where a tunnel leads is set in Cloudflare's dashboard, not
-# here, so the supervisor reads it back from the program (its /config): a tunnel that leads to any other port, the web
-# pages without a login or TCI, is turned off and says why. The web server and the GUI's sockets refuse what comes by
-# a tunnel besides (Cf-Ray), for the seconds before that.
+# here, and whoever has that account could lead it to the web pages without a login, to TCI or, as a private network,
+# to every computer at home. So the program runs shut in: in a network of its own (a network namespace) that has the
+# loopback interface alone, where the supervisor hands on two things, connections to ENTRANCE and the program's own to
+# Cloudflare (Relay), and with a root directory that has the program and no file or socket of the radio (shut_in).
+# Any other address, set there in whatever way, is not there for it; what is, besides, is its own page of figures
+# about itself. When the system cannot do this it does not run.
 #
-# The program runs as nobody. Its key is on the root filesystem, where the web pages cannot read it, as Tailscale's
-# login is: a new card image asks for it again. The program is on the DATA partition, which the web pages can write
-# (Backup restore), so its SHA-256 is checked before every start.
+# The supervisor still reads back where the tunnel leads (the program's /config): one that leads a name to anything
+# else is turned off and says so, since that can only be a mistake.
 #
-# On and off only change the setting: the supervisor follows it within a poll. SIGTERM (S97tunnel stop) stops it and
-# keeps the setting.
+# The program runs as nobody, and the kernel ends it with the supervisor, however that ends. Its key is on the root
+# filesystem, where the web pages cannot read it, as Tailscale's login is: a new card image asks for it again. The
+# program is on the DATA partition, which the web pages can write (Backup restore), so its SHA-256 is checked before
+# every start.
+#
+# On, off and key only change what is kept: the supervisor follows it within a poll. SIGTERM (S97tunnel stop) stops it
+# and keeps the setting.
 #
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import base64
+import collections
+import contextlib
+import ctypes
 import fcntl
 import hashlib
+import http.client
 import io
+import itertools
 import json
 import os
 import re
+import select
 import shutil
 import signal
+import socket
+import struct
 import subprocess
 import sys
 import tarfile
+import threading
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -50,17 +65,21 @@ DEB_SIZE = 18514452
 BIN_SHA256 = "b27d4805874a1731e11ef0830a586e3bc522fd17530c3feecc897897fcb6d7ab"     # usr/bin/cloudflared in it
 
 ENTRANCE = 50080                                # x6100_webserver/settings.py, MCP_PORT
-METRICS = 50081                                 # the program's own /ready and /config, on 127.0.0.1
+METRICS = 50081                                 # the program's own /ready and /config, in its own network
+EDGE = ("region1.v2.argotunnel.com", "region2.v2.argotunnel.com")       # Cloudflare's end, one place each
+EDGE_PORT = 7844
 CONF = "/mnt/tunnel.conf"                       # enabled=0|1
 DIR = "/mnt/cloudflared"
 BIN = os.path.join(DIR, f"cloudflared-{VERSION}")
 KEY = "/etc/x6100-tunnel/key"
 RUN = "/run/x6100-tunnel"
 STATUS, LOCK, LOG = (os.path.join(RUN, n) for n in ("status", "lock", "log"))
-LOG_MAX = 512 * 1024
+LOG_MAX = 256 * 1024                            # of each of the log's two files
+CERTS = "/etc/ssl/certs/ca-certificates.crt"
 NOBODY = 65534
 POLL = 2                                        # s between looks at the program
 RETRY = 60                                      # s before a failed download or start is tried again, at most
+SILENT = 60                                     # s without an answer from the program until it is started again
 KEY_RE = re.compile(r"eyJ[A-Za-z0-9+/=_-]{60,1000}")
 
 
@@ -97,12 +116,17 @@ def stopping():
 
 
 def say(state, text, **more):
-    os.makedirs(RUN, mode=0o755, exist_ok=True)
+    """The status line. One that cannot be written (/run is full) is no reason to stop the tunnel, or not to"""
     tmp = f"{STATUS}.{os.getpid()}"
-    with open(tmp, "w") as f:
-        for k, v in dict(state=state, text=text, version=VERSION, **more).items():
-            f.write(f"{k}={' '.join(str(v).split())}\n")
-    os.replace(tmp, STATUS)
+    try:
+        os.makedirs(RUN, mode=0o755, exist_ok=True)
+        with open(tmp, "w") as f:
+            for k, v in dict(state=state, text=text, version=VERSION, **more).items():
+                f.write(f"{k}={' '.join(str(v).split())}\n")
+        os.replace(tmp, STATUS)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
 
 
 def nap(seconds):
@@ -241,58 +265,325 @@ def download():
             os.remove(os.path.join(DIR, name))
 
 
-def start():
-    """The program on the key, behind the GUI and the audio (nice), as nobody. Its key goes in its environment: argv
-    is for everyone to read"""
-    if os.path.exists(LOG) and os.path.getsize(LOG) > LOG_MAX:
-        os.replace(LOG, LOG + ".old")
-    args = [BIN, "tunnel", "--no-autoupdate", "--metrics", f"127.0.0.1:{METRICS}", "run"]
-    how = dict(stdin=subprocess.DEVNULL, cwd="/", preexec_fn=lambda: os.nice(10),
-               env={"PATH": "/usr/bin:/bin", "HOME": "/", "TUNNEL_TOKEN": key_read()})
-    with open(LOG, "ab") as log:
-        how.update(stdout=log, stderr=log)
+# ---- the program's own network and root directory ----
+
+CLONE_NEWNS, CLONE_NEWNET = 0x20000, 0x40000000
+MS_RDONLY, MS_NOSUID, MS_NODEV, MS_REMOUNT, MS_BIND, MS_REC, MS_PRIVATE = 1, 2, 4, 32, 4096, 16384, 1 << 18
+MNT_DETACH = 2
+PR_SET_PDEATHSIG = 1
+SIOCSIFFLAGS, IFF_UP = 0x8914, 1
+LIBC = ctypes.CDLL(None, use_errno=True)
+
+
+def system(name, *args):
+    """A call to the system that Python has no function for before 3.12; its error raised"""
+    if getattr(LIBC, name)(*[os.fsencode(a) if isinstance(a, str) else a for a in args]) == -1:
+        e = ctypes.get_errno()
+        raise OSError(e, f"{name}: {os.strerror(e)}")
+
+
+@contextlib.contextmanager
+def visit(*kinds):
+    """Whatever network ("net") and root directory ("mnt") this thread enters, it is back in the radio's after. They
+    are a thread's own: the relay's threads stay where they are"""
+    with contextlib.ExitStack() as files:
+        home = [files.enter_context(open(f"/proc/self/ns/{kind}")) for kind in kinds]
         try:
-            return subprocess.Popen(args, user=NOBODY, group=NOBODY, extra_groups=[], **how)
-        except PermissionError:                 # a DATA partition mounted for root alone; or not root (the tests)
-            return subprocess.Popen(args, **how)
+            yield
+        finally:
+            try:
+                for ns in home:
+                    system("setns", ns.fileno(), 0)
+            except OSError as e:
+                raise RuntimeError(e) from None     # nothing to try again after: the supervisor ends
 
 
-def stop(p):
-    if p and p.poll() is None:
-        p.terminate()
+def bind(path, at):
+    """A file or directory of the radio, at a second place too, to read alone"""
+    system("mount", path, at, None, MS_BIND, None)
+    system("mount", None, at, None, MS_REMOUNT | MS_BIND | MS_RDONLY | MS_NOSUID | MS_NODEV, None)
+
+
+def furnish(root):
+    """What the program's root directory has: itself, the certificates it knows Cloudflare by, and the one name its
+    route needs. There is no /tmp and no /run: the GUI's socket there takes settings from anyone, and a route can lead
+    to a socket (unix:)"""
+    os.makedirs(root + os.path.dirname(CERTS))
+    with open(root + "/etc/hosts", "w") as f:
+        f.write("127.0.0.1 localhost\n")
+    if os.path.exists(CERTS):
+        shutil.copyfile(CERTS, root + CERTS)
+    open(root + "/cloudflared", "w").close()
+    bind(BIN, root + "/cloudflared")
+
+
+def shut_in(listen):
+    """This thread into a new network and a new root directory. Returns the network, to make sockets in later, and a
+    socket that listens there at each address of `listen`"""
+    system("unshare", CLONE_NEWNET | CLONE_NEWNS)
+    with contextlib.ExitStack() as undo:
+        net = undo.enter_context(open("/proc/self/ns/net"))
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            fcntl.ioctl(s, SIOCSIFFLAGS, struct.pack("16sh22x", b"lo", IFF_UP))
+        doors = [undo.enter_context(socket.create_server(at, backlog=16)) for at in listen]
+        root = os.path.join(RUN, "root")
+        os.makedirs(root, mode=0o755, exist_ok=True)
+        system("mount", None, "/", None, MS_REC | MS_PRIVATE, None)     # what is mounted from here on stays in here
+        system("mount", "tmpfs", root, "tmpfs", MS_NOSUID | MS_NODEV, b"mode=755,size=4m")
+        furnish(root)
+        os.chdir(root)
+        system("pivot_root", ".", ".")
+        system("umount2", ".", MNT_DETACH)      # the radio's own root, which lay over it
+        os.chdir("/")
+        system("mount", None, "/", None, MS_REMOUNT | MS_RDONLY | MS_NOSUID | MS_NODEV, None)
+        undo.pop_all()
+    return net, doors
+
+
+# ---- the two ways out of it ----
+
+def entrance():
+    return socket.create_connection(("127.0.0.1", ENTRANCE), timeout=5)
+
+
+class Edge:
+    """Connections to one of Cloudflare's two places"""
+
+    def __init__(self, name):
+        self.name, self.turn = name, itertools.count()
+
+    def dial(self):
+        """Each time begins at the next address: Cloudflare refuses a second connection at one of its servers. An
+        address that is silent costs 4 s, and the program gives up after 15"""
+        found = socket.getaddrinfo(self.name, EDGE_PORT, type=socket.SOCK_STREAM)
+        v4, v6 = (list(dict.fromkeys(a[4][0] for a in found if a[0] == family))
+                  for family in (socket.AF_INET, socket.AF_INET6))
+        first = next(self.turn) % max(1, len(v4))
+        end, why = time.monotonic() + 9, OSError("no address")
+        for ip in v4[first:] + v4[:first] + v6:
+            try:
+                s = socket.create_connection((ip, EDGE_PORT), timeout=4)
+            except OSError as e:
+                why = e
+                if time.monotonic() > end:
+                    break
+                continue
+            # The program's own connection ends here now, so it no longer notices when WiFi went and the other end
+            # with it: this one has to, within 90 s. It cuts nothing that is only quiet, the other end answers
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            for option, value in ((socket.TCP_KEEPIDLE, 30), (socket.TCP_KEEPINTVL, 15), (socket.TCP_KEEPCNT, 4),
+                                  (socket.TCP_USER_TIMEOUT, 90000)):
+                s.setsockopt(socket.IPPROTO_TCP, option, value)
+            return s
+        raise why
+
+
+class Relay:
+    """The only ways out of the program's network: what connects to a door there goes on to the one place that door
+    is for, dialled here, in the radio's network. Its contents are not looked at: to Cloudflare they are TLS from end
+    to end. A thread for each connection; the doors count theirs, so that visitors cannot fill the radio with them"""
+    CONNECTIONS = 32                            # at one door
+    HALF = 300                                  # s that an answer may still take after its asker hung up its side
+
+    def __init__(self, doors):
+        self.doors = dict(doors)                # socket that listens -> function that dials
+        self.open = {door: {} for door in self.doors}   # {its end there: the other one, once dialled}
+        self.lock, self.closed, self.why = threading.Lock(), False, ""
+        self.thread = threading.Thread(target=self.answer, daemon=True)
+        self.thread.start()
+
+    def answer(self):
+        while not self.closed:
+            for door in select.select(list(self.doors), [], [])[0]:
+                try:
+                    near = door.accept()[0]
+                except OSError:
+                    if self.closed:
+                        return
+                    time.sleep(0.2)             # out of files for the moment
+                    continue
+                with self.lock:
+                    full = self.closed or len(self.open[door]) >= self.CONNECTIONS
+                    if not full:
+                        self.open[door][near] = None
+                if full:
+                    near.close()
+                    continue
+                try:
+                    threading.Thread(target=self.serve, args=(door, near), daemon=True).start()
+                except RuntimeError:            # no more threads
+                    self.drop(door, near)
+
+    def drop(self, door, near):
+        with self.lock:
+            del self.open[door][near]
+        near.close()
+
+    def serve(self, door, near):
         try:
-            p.wait(5)                           # it lets the requests under way end; the radio may be shutting down
-        except subprocess.TimeoutExpired:
-            p.kill()
-            p.wait()
+            dial = self.doors[door]
+            try:
+                far = dial()
+            except OSError as e:
+                if dial is not entrance:
+                    self.why = e.strerror or str(e)
+                return
+            with far:
+                with self.lock:
+                    if self.closed:
+                        return
+                    self.open[door][near] = far
+                if dial is not entrance:
+                    self.why = ""
+                with contextlib.suppress(OSError):      # an end that broke off: the other one is closed as well
+                    self.carry(near, far)
+        finally:
+            self.drop(door, near)
+
+    def carry(self, near, far):
+        """Both ways, until both ends have said all they had. One that hung up its side still gets its answer"""
+        other, held, talk = {near: far, far: near}, {near: b"", far: b""}, {near, far}
+        for s in other:
+            s.setblocking(False)
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        while talk or any(held.values()):
+            r, w, _ = select.select([s for s in talk if not held[s]], [other[s] for s in held if held[s]], [],
+                                    None if len(talk) == 2 else self.HALF)
+            if not r and not w:
+                return
+            for s in w:
+                with contextlib.suppress(BlockingIOError):
+                    held[other[s]] = held[other[s]][s.send(held[other[s]]):]
+            for s in r:
+                with contextlib.suppress(BlockingIOError):
+                    held[s] = s.recv(65536)
+                    if not held[s]:
+                        talk.discard(s)
+                        other[s].shutdown(socket.SHUT_WR)
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            ends = [s for door in self.open.values() for pair in door.items() for s in pair if s]
+        for s in [*self.doors, *ends]:          # wakes the threads that wait for them, which close them
+            with contextlib.suppress(OSError):
+                s.shutdown(socket.SHUT_RDWR)
+        self.thread.join(5)
+        for door in self.doors:
+            door.close()
 
 
-def last_error():
-    """The last error in the program's log, without its time"""
-    try:
-        with open(LOG, "rb") as f:
-            f.seek(max(0, os.path.getsize(LOG) - 16384))
-            lines = f.read().decode("utf-8", "replace").splitlines()
-    except OSError:
+# ---- the program, running ----
+
+class Log:
+    """What the program says: its last lines here, and in a file for whoever looks on the radio. The file starts anew
+    at LOG_MAX (the one before it stays): anyone who finds the tunnel's name can make the program write, and /run is
+    the radio's memory"""
+
+    def __init__(self, pipe):
+        self.lines = collections.deque(maxlen=200)
+        self.thread = threading.Thread(target=self.read, args=(pipe,), daemon=True)
+        self.thread.start()
+
+    def read(self, pipe):
+        with pipe:
+            for line in iter(lambda: pipe.readline(4096), b""):
+                self.lines.append(line.decode("utf-8", "replace").rstrip())
+                with contextlib.suppress(OSError):      # /run is full: the pipe has to be read on all the same
+                    if os.path.exists(LOG) and os.path.getsize(LOG) + len(line) > LOG_MAX:
+                        os.replace(LOG, LOG + ".old")
+                    with open(LOG, "ab") as f:
+                        f.write(line)
+
+    def last_error(self):
+        """The last error, without its time. Not those the program has at every start here: it asks the DNS for things
+        it does without, and there is none in its network"""
+        for line in reversed(self.lines.copy()):
+            m = re.match(r"\S+ (?:ERR|FTL) (.*)", line)
+            if m and not re.match(r"\s|Initiating|Please try|Failed to \w+ (feature|DNS)|edge discovery: error looking",
+                                  m.group(1)):
+                return m.group(1)[:200]
         return ""
-    for line in reversed(lines):
-        m = re.match(r"\S+ (?:ERR|FTL) (.*)", line)
-        if m and not re.match(r"\s|Initiating|Please try", m.group(1)):
-            return m.group(1)[:200]
-    return ""
 
 
-def local(path):
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{METRICS}/{path}", timeout=3) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:         # /ready answers 503 with the same JSON while nothing is connected
+class Program:
+    """Cloudflare's program on the key, shut in with its two ways out, as nobody, behind the GUI and the audio (nice)"""
+
+    def __init__(self, key):
+        # Its two connections, and an address to spare for each: it leaves one that failed for another. They belong to
+        # Cloudflare's two places in turn, as the program takes them to
+        edges = [(f"127.0.0.{n + 1}", EDGE_PORT) for n in range(4)]
+        dial = [Edge(name).dial for name in EDGE]
+        # TCP (http2) because that is what the relay hands on. The pre-checks look at ways this network does not have
+        args = ["/cloudflared", "tunnel", "--no-autoupdate", "--no-prechecks", "--metrics", f"127.0.0.1:{METRICS}",
+                "--protocol", "http2", "--ha-connections", "2", *(f"--edge={ip}:{port}" for ip, port in edges), "run"]
+        # The key goes in its environment: argv is for everyone to read
+        env = {"PATH": "/", "HOME": "/", "TUNNEL_TOKEN": key}
+        supervisor, prctl = os.getpid(), LIBC.prctl     # looked up here: between fork and exec it could hang
+
+        def last():
+            """In the new process, once it is nobody, which would undo this: it ends when the supervisor does"""
+            os.nice(10)
+            if prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0) or os.getppid() != supervisor:
+                os._exit(1)
+
+        with open(os.devnull) as null, visit("net", "mnt"):
+            try:
+                self.net, doors = shut_in([("127.0.0.1", ENTRANCE), *edges])
+            except OSError as e:
+                raise Fail("The radio's system cannot shut Cloudflare's program in, so it does not run "
+                           f"({e.strerror})") from None
+            try:
+                self.p = subprocess.Popen(args, env=env, cwd="/", user=NOBODY, group=NOBODY, extra_groups=[],
+                                          preexec_fn=last, stdin=null, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            except BaseException:
+                for s in (self.net, *doors):
+                    s.close()
+                raise
+        self.log = Log(self.p.stdout)
+        self.relay = Relay(zip(doors, [entrance, *dial, *dial]))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.stop(5)                            # it lets the requests under way end; the radio may be shutting down
+
+    def stop(self, wait=0):
+        if self.p.poll() is None:
+            try:
+                if wait:
+                    self.p.terminate()
+                    self.p.wait(wait)
+            except subprocess.TimeoutExpired:
+                pass
+            finally:
+                self.p.kill()
+                self.p.wait()
+        self.relay.close()
+        self.log.thread.join(1)
+        self.net.close()
+
+    def ask(self, path):
+        """The program's own word on /config or /ready; {} when it gives none. Only the socket is made in its network"""
+        conn = http.client.HTTPConnection("127.0.0.1", METRICS)
         try:
-            return json.load(e)
-        except ValueError:
+            with visit("net"):
+                system("setns", self.net.fileno(), 0)
+                conn.sock = socket.socket()
+            conn.sock.settimeout(3)
+            conn.sock.connect((conn.host, conn.port))
+            conn.request("GET", "/" + path)
+            got = json.loads(conn.getresponse().read(1 << 20))  # /ready: 503 with the same JSON while not connected
+            return got if isinstance(got, dict) else {}
+        except (OSError, ValueError, http.client.HTTPException):
             return {}
-    except (OSError, ValueError):
-        return {}
+        finally:
+            conn.close()
+
+    def why(self):
+        """Why it is not connected, as far as anyone here knows"""
+        return f"Cloudflare does not answer ({self.relay.why})" if self.relay.why else self.log.last_error()
 
 
 def leads(config):
@@ -315,66 +606,84 @@ def leads(config):
     return names, others
 
 
-def watch(p):
-    """The program while it runs. Returns when it ends; Stopped when it is turned off"""
-    since = time.monotonic()
-    while p.poll() is None:
-        config = local("config")
+def watch(program, key):
+    """The program while it runs. Returns why it ended, or None to start it again at once; Stopped when it is turned
+    off"""
+    began = heard = time.monotonic()
+    while program.p.poll() is None:
+        if key_read() != key:                   # another was pasted, and off and on went by between two looks
+            return None
+        config = program.ask("config")
         names, others = leads(config)
         if others:
+            program.stop()
             set_enabled(False)
-            say("refused", f"Turned off: in Cloudflare the tunnel leads {others[0][0]} to {others[0][1]}. Change that "
-                           f"route's service to http://localhost:{ENTRANCE}, then turn it on again")
+            say("refused", f"Turned off: in Cloudflare the tunnel leads {others[0][0]} to {others[0][1]}, which it "
+                           f"cannot reach. Change that route's service to http://localhost:{ENTRANCE}, then turn it "
+                           "on again")
             raise Stopped
-        if not local("ready").get("readyConnections"):
-            slow = time.monotonic() - since > 30 and last_error()
+        # No answer says nothing about where it leads, and need not: it can only lead to the entrance. It is a program
+        # still on its way up, or one that hangs
+        if config:
+            heard = time.monotonic()
+        elif time.monotonic() - heard > SILENT:
+            return "Cloudflare's program does not answer"
+        if not program.ask("ready").get("readyConnections"):
+            slow = time.monotonic() - began > 30 and program.why()
             say("starting", f"Not connected yet: {slow}" if slow else "Connecting to Cloudflare")
         elif names and config.get("version", -1) >= 0:
             say("running", "Connected", host=names[0].lower())
-        else:
+        elif config:
             say("route", "Connected. Now give the tunnel a route in Cloudflare: a name of your domain, service "
                          f"http://localhost:{ENTRANCE}")
         nap(POLL)
+    program.log.thread.join(1)
+    return program.why() or f"Cloudflare's program stopped ({program.p.returncode})"
 
 
 def run():
+    os.umask(0o022)
     os.makedirs(RUN, mode=0o755, exist_ok=True)
     lock = open(LOCK, "a+")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        lock.close()
-        return 0                                # one runs already: it follows the setting
+    for left in range(10, -1, -1):
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if not left:
+                lock.close()
+                return 0                        # one runs already: it follows the setting
+            time.sleep(0.05)                    # or `status` was just looking (watched)
     lock.seek(0)
     lock.truncate()
     lock.write(str(os.getpid()))
     lock.flush()
     signal.signal(signal.SIGTERM, lambda *_: _stop.append(1))
-    p, wait = None, 5
+    wait = 5
     try:
         while True:
             began = time.monotonic()
             try:
                 if stopping():
                     raise Stopped
-                if not key_read():
+                key = key_read()
+                if not key:
                     set_enabled(False)
                     raise Stopped
                 if sha256(BIN) != BIN_SHA256:
                     say("download", "Downloading Cloudflare's program", pct=0)
                     download()
                 say("starting", "Connecting to Cloudflare")
-                p = start()
-                watch(p)
-                why = last_error() or f"Cloudflare's program stopped ({p.returncode})"
+                with Program(key) as program:
+                    why = watch(program, key)
+                if why is None:
+                    continue
             except (Fail, OSError, tarfile.TarError, ValueError) as e:
-                stop(p)
                 why = f"{type(e).__name__}: {e}" if not isinstance(e, Fail) else str(e)
             wait = 5 if time.monotonic() - began > 300 else min(RETRY, wait * 2)
             say("error", f"{why}. Trying again")
             nap(wait)
     except Stopped:
-        stop(p)
         if status().get("state") != "refused":
             say("off", "Off")
     finally:
@@ -395,6 +704,18 @@ def status():
     except OSError:
         pass
     return out
+
+
+def watched():
+    """Whether a supervisor runs: it holds the lock. The status it wrote stays behind when it is killed"""
+    try:
+        with open(LOCK) as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        pass
+    return False
 
 
 def launch():
@@ -421,6 +742,8 @@ def cmd_on():
 
 def cmd_off():
     set_enabled(False)
+    if not watched():                           # nobody to follow the setting, and to say so
+        say("off", "Off")
     return 0
 
 
@@ -429,20 +752,17 @@ def cmd_key():
     if not key:
         raise Fail("No tunnel key in that text: it starts with eyJ")
     os.makedirs(os.path.dirname(KEY), mode=0o700, exist_ok=True)
-    was = key_read()
     tmp = f"{KEY}.{os.getpid()}"
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         f.write(key + "\n")
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, KEY)
-    if was and was != key and enabled():        # the program that runs has the old one
-        set_enabled(False)
+    os.replace(tmp, KEY)                        # a program that runs on another is started again (watch)
     return 0
 
 
 def cmd_forget():
-    set_enabled(False)
+    cmd_off()
     try:
         os.remove(KEY)
     except FileNotFoundError:
@@ -452,6 +772,11 @@ def cmd_forget():
 
 def cmd_status():
     st = status() or {"state": "off", "text": "Off", "version": VERSION}
+    if st.get("state") not in ("off", "refused") and not watched():
+        if not enabled():
+            st = {"state": "off", "text": "Off", "version": VERSION}
+        elif st.get("state") != "starting" or abs(time.time() - os.path.getmtime(STATUS)) > 15:  # else: on its way up
+            st = {"state": "error", "text": "It ended unexpectedly. Turn it off and on again", "version": VERSION}
     st.update(enabled=int(enabled()), key=int(bool(key_read())))
     sys.stdout.write("".join(f"{k}={v}\n" for k, v in st.items()))
     return 0

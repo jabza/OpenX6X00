@@ -10,9 +10,10 @@ case "$1" in
     /usr/sbin/x6100-tunnel && echo "OK"
     ;;
   stop)
-    # The supervisor stops the program on its way out; the setting stays on
+    # The supervisor stops the program on its way out; the setting stays on. When it was killed its number is still
+    # in the file, and may be another process's by now
     pid=$(cat /run/x6100-tunnel/lock 2>/dev/null)
-    [ -n "$pid" ] && kill "$pid" 2>/dev/null
+    if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q x6100-tunnel; then kill "$pid"; fi
     ;;
 esac
 

@@ -4,7 +4,8 @@
 # mcp_info_test.py: the same for what is stored on the radio and its own state (mcp_info.py), with files made for it.
 # picture_test.c: src/mcp_picture.c, a received picture as a small JPEG (libpng and libjpeg of the PC). It leaves its
 # program and pictures here, which git ignores.
-# tunnel_test.py: rootfs/usr/sbin/x6100-tunnel with a stand-in for Cloudflare's program and its download.
+# tunnel_test.py: rootfs/usr/sbin/x6100-tunnel with a stand-in for Cloudflare's program and its download. As root it
+# also runs it shut in, as the radio does; as another user it says what it skipped.
 # no_tx.py: src/mcp_radio.c, mcp_info.c and mcp_picture.c, what they name: nothing that transmits.
 # BOTTLE: a folder with bottle.py, as in tools/wavelog_live.
 TOP    := ../..

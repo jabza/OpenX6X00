@@ -71,7 +71,7 @@
         <form id="keyform" class="actions" autocomplete="off"><input id="tkey" type="password" spellcheck="false" aria-label="The command or key from Cloudflare" placeholder="cloudflared … eyJ…"><button type="submit" class="primary" id="tsave">Save and turn on</button></form></li>
       <li>Back in Cloudflare, open the tunnel's <b>Routes</b> and add a <b>Published application</b>: a name such as <code>radio</code> on your domain, and the service <code id="service"></code></li>
     </ol>
-    <p class="sub" style="margin:8px 0 0">Only Claude's entrance goes on the internet, and it answers only to a key from this page. A tunnel that leads anywhere else on the radio is turned off. Turning it on downloads Cloudflare's program once (18 MB). Cloudflare can read what passes through. If Claude can't connect, look for Bot Fight Mode in your domain's security settings: it can block Claude.</p>
+    <p class="sub" style="margin:8px 0 0">Cloudflare's program runs shut in on the radio: Claude's entrance is all it can reach, whatever your Cloudflare account says, and that answers only to a key from this page. Turning it on downloads Cloudflare's program once (18 MB). Cloudflare can read what passes through. If Claude can't connect, look for Bot Fight Mode in your domain's security settings: it can block Claude.</p>
     <div class="actions"><button type="button" class="sm" id="tforget" hidden>Forget the tunnel's key</button><span class="status" id="tstatus" role="status"></span></div>
   </div>
 </section>
