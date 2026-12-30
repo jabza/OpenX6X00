@@ -76,6 +76,7 @@ static lv_obj_t *nr_label, *nb_label, *dnf_label, *rit_label, *xit_label;
 static lv_obj_t *wr12_label;        /* WR12 while the X6200's WR12 is in use, kept over a new strip */
 static lv_obj_t *log_label;
 static lv_obj_t *rx_label;          /* RX while Settings > TX Cal > RX only is on */
+static lv_obj_t *rx_gap;            /* after it, with it: its box ends where the others' unseen padding does */
 static lv_obj_t *call_label;        /* the callsign, in front of the locator (main_call.h) */
 static bool      wr12_shown;
 static lv_obj_t *freq_small, *other_label, *vfo_badge;   /* deck: the 10 Hz digits, the other VFO, A or B */
@@ -183,8 +184,11 @@ static void ind_update_cb(Subject *subj, void *user_data) {
     else lv_obj_add_flag(rit_label, LV_OBJ_FLAG_HIDDEN);
     if (param_i_get(cfg_xit) && !theme_shape.deck) lv_obj_clear_flag(xit_label, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(xit_label, LV_OBJ_FLAG_HIDDEN);
-    if (param_i_get(cfg_rx_only)) lv_obj_clear_flag(rx_label, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(rx_label, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *rx[] = {rx_label, rx_gap};
+    for (int i = 0; i < 2; i++) {
+        if (param_i_get(cfg_rx_only)) lv_obj_clear_flag(rx[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(rx[i], LV_OBJ_FLAG_HIDDEN);
+    }
     call_fit();
     vision_fit();
 }
@@ -799,6 +803,11 @@ lv_obj_t *freq_strip_init(lv_obj_t *parent) {
     lv_obj_set_style_text_color(rx_label, TC(bg), 0);
     lv_obj_set_style_bg_color(rx_label, TC(err), 0);
     lv_obj_set_style_bg_opa(rx_label, LV_OPA_COVER, 0);
+    /* Its filled box stood 6 px from NR's letters, which are 9 px from NB's (an unlit one's padding shows as space):
+     * nothing, 0 px wide, but with the row's 3 px of its own */
+    rx_gap = lv_obj_create(top);
+    lv_obj_remove_style_all(rx_gap);
+    lv_obj_set_size(rx_gap, 0, 0);
     wr12_label = ind_create(top, "WR12");
     lv_obj_set_style_text_color(wr12_label, TC(bg), 0);     /* as the deck's A/B badge */
     lv_obj_set_style_bg_color(wr12_label, TC(info), 0);
@@ -863,8 +872,8 @@ lv_obj_t *freq_strip_init(lv_obj_t *parent) {
         lv_obj_add_flag(mode_label, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_font(band_label, &sony_20, 0);
         lv_obj_align(band_label, LV_ALIGN_TOP_LEFT, 310, 4);
-        lv_obj_t *hide[] = {nr_label, nb_label, dnf_label, rit_label, xit_label, right};
-        for (int i = 0; i < 6; i++) lv_obj_add_flag(hide[i], LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN);
+        lv_obj_t *hide[] = {rx_gap, nr_label, nb_label, dnf_label, rit_label, xit_label, right};
+        for (int i = 0; i < 7; i++) lv_obj_add_flag(hide[i], LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN);
         lv_obj_align(col, LV_ALIGN_TOP_RIGHT, -10, 6);
         other_label = make_label(col, LV_ALIGN_DEFAULT, 0, &sony_24, theme_hex(TC_text_dim));
         lv_label_set_recolor(other_label, true);
