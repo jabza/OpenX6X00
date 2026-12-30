@@ -1971,7 +1971,7 @@ Over the waterfall. Where: Settings > Display > MAIN SCREEN.
 | Calling marks | regional calling frequencies in place of DX tags |
 | Custom markers | show your saved labels. **Edit markers** opens the list |
 | Hold VOL to mark | hold the volume knob to open the marker prompt at the dial frequency (off by default) |
-| Memory channels | mark saved [channels](#channels) by name on the waterfall and spectrum (off by default) |
+| Memory channels | mark saved [channels](#channels) by name at the top of the waterfall (off by default) |
 | Cluster spots | the DX cluster calls at their frequencies (see [DX Cluster](#dx-cluster)) |
 | Cluster column | the spot list in a box on the right |
 | VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
@@ -7954,7 +7954,8 @@ PRE and ATT match a saved channel. Tune away or change any of those settings
 and the name disappears. If several channels match, the first in the list wins.
 
 Turn on **Settings > Display > MAIN SCREEN > Memory channels** to see
-channel names at their frequencies on the waterfall and spectrum. Where
+channel names at their frequencies at the top of the waterfall, each
+with a thin line to its frequency. Where
 names would overlap, a short line still marks the frequency. This switch
 starts off and has no effect on the name beside the main frequency.
 

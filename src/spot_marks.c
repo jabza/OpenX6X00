@@ -31,6 +31,7 @@
 #define POOL     (SPOT_LIMIT + MARKER_LIMIT + CHANNELS_MAX)
 #define GAP      6      /* between labels of a row */
 #define LINE_W   4      /* the line from a call to its frequency */
+#define CH_LINE_W 1     /* and a memory channel's */
 #define SPOT_COLOR theme_hex(TC_spot)
 /* line height 17: fits ROW_H; VISION: the size of the other themes, its bigger one ran the two rows into each other */
 #define SPOT_FONT  (*(theme_shape.vision ? font_down(&sony_22, VISION_FONT_STEPS) : &sony_22))
@@ -252,7 +253,9 @@ static void redraw(void) {
             if (s) shown_hz[shown_n++] = hz;
             lv_coord_t bottom = row == ROWS ? tag_y0 : tag_y0 + row * ROW_H + 2;
             if (covered) bottom = col.y1;
-            lv_obj_set_pos(m->line, x - LINE_W / 2, line_y0);
+            lv_coord_t line_w = i >= own && i < local ? CH_LINE_W : LINE_W;
+            lv_obj_set_pos(m->line, x - line_w / 2, line_y0);
+            lv_obj_set_width(m->line, line_w);
             lv_obj_set_height(m->line, LV_MAX(bottom - line_y0, 1));
             lv_obj_set_style_bg_color(m->line, lv_color_hex(color), 0);
             lv_obj_clear_flag(m->line, LV_OBJ_FLAG_HIDDEN);
@@ -342,48 +345,6 @@ void spot_marks_layout(lv_coord_t line_y, lv_coord_t tag_y) {
     tag_y0  = tag_y;
     if (ready) {
         redraw();
-    }
-}
-
-/* The spectrum's ticks point up from its bottom edge. Its span can differ
- * from the waterfall's when waterfall zoom is off. */
-void spot_marks_spectrum(lv_draw_ctx_t *ctx, const lv_area_t *area, int32_t span) {
-    label_rows_t        rows = {0};
-    lv_coord_t          width = lv_area_get_width(area);
-    lv_draw_label_dsc_t label;
-    lv_draw_rect_dsc_t  tick, bg;
-
-    lv_draw_label_dsc_init(&label);
-    label.font = &SPOT_FONT;
-    label.color = TC(spot);
-    lv_draw_rect_dsc_init(&tick);
-    tick.bg_color = label.color;
-    lv_draw_rect_dsc_init(&bg);
-    bg.bg_color = TC(panel);
-    bg.bg_opa = LV_OPA_80;
-
-    for (uint16_t i = 0; i < channels_count(); i++) {
-        lv_coord_t x = mark_x(channels_get(i)->freq, span, width);
-        if (x < 0) continue;
-
-        lv_coord_t tx = area->x1 + x;
-        lv_area_t line = {tx - LINE_W / 2, area->y2 - 7, tx + LINE_W / 2 - 1, area->y2};
-        /* Contrast against the trace fill as well as the panel. */
-        lv_area_t edge = {line.x1 - 1, line.y1, line.x2 + 1, line.y2};
-        lv_draw_rect(ctx, &bg, &edge);
-        lv_draw_rect(ctx, &tick, &line);
-
-        const char *name = channels_display_name(i);
-        lv_coord_t w = lv_txt_get_width(name, strlen(name), label.font, 0, LV_TEXT_FLAG_NONE) + 4;
-        lv_coord_t lx;
-        int row = place_label(&rows, width, x, w, true, &lx);
-        if (row == ROWS) continue;
-        lv_coord_t y = line.y1 - (row + 1) * ROW_H;
-        lv_area_t box = {area->x1 + lx, y, area->x1 + lx + w - 1, y + ROW_H - 1};
-        lv_draw_rect(ctx, &bg, &box);
-        box.x1 += 2;
-        box.y1 += (ROW_H - lv_font_get_line_height(label.font)) / 2;
-        (lv_draw_label)(ctx, &label, &box, name, NULL);
     }
 }
 
