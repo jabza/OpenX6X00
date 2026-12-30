@@ -23,6 +23,9 @@ extern "C" {
 extern buttons_page_t rtty_page_send;
 extern buttons_page_t rtty_page_log;
 
+/* One of RTTY's pages, the first too; NULL is none */
+bool rtty_send_page(const buttons_page_t *page);
+
 /* RTTY opens: the macros read again (the web configurator may have changed them), the buttons' labels with them.
  * LVGL thread */
 void rtty_send_open(void);

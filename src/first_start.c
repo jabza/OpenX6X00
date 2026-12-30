@@ -1332,6 +1332,10 @@ static void mark_done(void) {
     param_i_set(cfg_first_start_done, 1);
 }
 
+void first_start_going_off(void) {
+    if (shown) detour = true;       /* nobody left the guide: it comes up again at the next start */
+}
+
 static void finish(void) {
     finished = true;
     dialog_destruct();
