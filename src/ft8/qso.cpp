@@ -423,6 +423,7 @@ void FTxQsoProcessor::save_current() {
 }
 
 void FTxQsoProcessor::process_cq(ftx_msg_meta_t *meta, std::vector<std::string> &tokens, const int snr) {
+    if (tokens.size() < 2) return;
     meta->type = FTX_MSG_TYPE_CQ;
     size_t call_de_pos;
     if (is_cq_modifier(tokens[1].c_str()) && tokens.size() > 2) {
@@ -431,8 +432,9 @@ void FTxQsoProcessor::process_cq(ftx_msg_meta_t *meta, std::vector<std::string> 
         call_de_pos = 1;
     }
     if (is_unknown_call(tokens[call_de_pos])) return;     /* a CQ, of no station we could answer (#228) */
+    if (tokens[call_de_pos].size() >= sizeof(meta->call_de)) return;
     strcpy(meta->call_de, tokens[call_de_pos].c_str());
-    if (tokens.size() > call_de_pos + 1) {
+    if (tokens.size() > call_de_pos + 1 && tokens[call_de_pos + 1].size() < sizeof(meta->grid)) {
         strcpy(meta->grid, tokens[call_de_pos + 1].c_str());
     }
 }

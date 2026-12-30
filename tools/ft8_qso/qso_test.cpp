@@ -1881,6 +1881,14 @@ static void typed_call(void) {
     check(!ftx_qso_processor_start_call(qso, "W1AW", &tx) && !tx.msg[0], "no call without our own callsign");
 }
 
+static void cq_alone(void) {
+    begin("Free text of \"CQ\" alone, or with a word too long for a call: no station, and no crash");
+    for (const char *t : {"CQ", "CQ TEST", "CQ ABCDEFGHIJKLMNOPQRSTUVWXYZ", "CQ A1AAA ABCDEFGHIJKLMNOP"}) {
+        rx(t);
+        check(logged.empty() && !tx.msg[0], "\"%s\": nothing queued or logged", t);
+    }
+}
+
 int main(int argc, char **argv) {
     verbose = argc > 1 && !strcmp(argv[1], "-v");
     good_paths();
@@ -1896,6 +1904,7 @@ int main(int argc, char **argv) {
     cb_calls();
     own_qth();
     bare_sign();
+    cq_alone();
     unknown_call();
     no_call_press();
     story_228();
