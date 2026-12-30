@@ -1124,9 +1124,11 @@ low while the base is reset, as Xiegu's own X6100 updater does. More in
 
 ### Web SDRs
 
-Tap **RX / SDR** above the bottom buttons on the right. **Radio** is first
-and is selected every time the radio starts. Connect to WiFi or Ethernet
-to listen to a web receiver. Two UberSDRs are already in the list.
+Press **Choose** under Settings > General > WEB SDR: Settings closes and the
+list of receivers opens. **Radio** is first and is selected every time the
+radio starts. Connect to WiFi or Ethernet to listen to a web receiver. Two
+UberSDRs are already in the list. (There is no **RX / SDR** button on the
+main screen: it covered a corner of the waterfall.)
 
 | Name | Receiver URL |
 |---|---|
@@ -1863,7 +1865,7 @@ Where: Settings > Display > WATERFALL.
 | Cursor | off by default; the dial moves the VFO line and where you listen, and the radio's oscillator stays where it is (below). Shown only on an X6100 whose base has an IF shift: 1.1.9 or later, or the patched base from r8 on |
 | Auto level, offset | the levels follow the noise floor; the offset makes it darker or brighter |
 | Min / max | the manual levels, used when auto level is off |
-| Line, zoom | The line marks the VFO: as wide on the waterfall as on the spectrum, at any zoom (3 px, or what [VFO line width](#waterfall) under MAIN SCREEN says), and 1 px on both in CW and CW-R, where the signal tuned in is under it (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
+| Line, zoom | The line marks the VFO: as wide on the waterfall as on the spectrum, at any zoom (3 px, or what [VFO line width](#waterfall) under MAIN SCREEN says), in every mode (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
 | Smooth scroll | scrolls by pixels instead of lines |
 | Speed | 3 = 15 lines/s (default), 4 = 20, 5 = 30; 2 = 7.5 and 1 = 5 average the frames into a line: less noise and less CPU |
 | 3D | the last 6 seconds as traces one behind the other, the newest in front (below); on by default, off for the flat waterfall; off and greyed under Amber Trey, which draws no 3D |
@@ -2018,7 +2020,7 @@ Over the waterfall. Where: Settings > Display > MAIN SCREEN.
 | Memory channels | mark saved [channels](#channels) by name on the waterfall and spectrum (off by default) |
 | Cluster spots | the DX cluster calls at their frequencies (see [DX Cluster](#dx-cluster)) |
 | Cluster column | the spot list in a box on the right |
-| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. In CW and CW-R it is 1 px whatever is chosen, and the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
+| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
 
 **Custom markers**
 
@@ -2455,6 +2457,7 @@ shift row after a band change, the labels in another language.
 | DATE / TIME | date, time, time zone, 12-hour clock (the clock at the top right as `1:05:30 PM`, off as `13:05:30`, the default; VISION shows `1:05 PM`, Ops Room's digits the hours 1 to 12 without AM or PM; Field Ops' clock and its QSO times and Walkie Talkie's clock follow it, `1:05 PM`; the logs, FT8 and the other digital modes stay on UTC; #54) |
 | NETWORK GPS | GPS from network and NMEA TCP port (50000 by default). Takes the phone's position for this session. See [GPS / Clock](#gps--clock). |
 | CONTROLS | Freq acceleration, Accel. onset, Charger (Off, On, Shadow), Per band S-meter cal, TX shift of the band the radio is on (see [TX shift](#tx-shift)), Walkie Talkie (see [Walkie Talkie mode](#walkie-talkie-mode)) |
+| WEB SDR | Receiver: Choose opens the list, this radio or a web SDR to listen to (see [web SDRs](#web-sdrs)) |
 | TRANSVERTERS | two transverters: from, to, shift in MHz; a shift of 0 is off, the default on both radios (see [Amateur bands only](#amateur-bands-only) and [WR12 receiver](#wr12-receiver-x6200)); TX power limit, W: Off, or 0.1 W up to the radio's top (see [Transverter TX power limit](#transverter-tx-power-limit)) |
 | QO-100 | Satellite frequencies (off by default), RX IF of 10489.500 and TX IF of 2400.000, MHz: the satellite's frequencies on the screen and in the log, the radio on the converters' IF (see [QO-100](#qo-100)) |
 | WR12 RECEIVER | the X6200 only: WR12 on HOST (see [WR12 receiver](#wr12-receiver-x6200)) |
