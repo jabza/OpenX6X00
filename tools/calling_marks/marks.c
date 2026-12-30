@@ -26,7 +26,7 @@ enum { BOARD_DISP_W=800, SPOT_MARKS_H=44, CLUSTER_MAX_SPOTS=300,
        TC_spot=1, TC_alert=2, TC_text=3, TC_err=4, TC_panel=5, VISION_FONT_STEPS=1,
        LV_OBJ_FLAG_HIDDEN=1, LV_OPA_COVER=255, LV_OPA_TRANSP=0, LV_TEXT_FLAG_NONE=0 };
 typedef int16_t lv_coord_t;
-typedef struct { int x, y, h, hide, color; char text[32]; } lv_obj_t;
+typedef struct { int x, y, w, h, hide, color; char text[32]; } lv_obj_t;
 typedef struct { int x1, y1; } lv_area_t;
 typedef int lv_timer_t;
 typedef struct { int freq_hz; char dx[16]; } cluster_spot_t;
@@ -73,6 +73,7 @@ static int cluster_alert_match(const cluster_filter_t *f,const cluster_spot_t *s
 #define lv_obj_add_flag(o,f) ((o)->hide=1)
 #define lv_obj_clear_flag(o,f) ((o)->hide=0)
 #define lv_obj_set_height(o,v) ((o)->h=(v))
+#define lv_obj_set_width(o,v) ((o)->w=(v))
 #define lv_obj_set_style_text_color(o,c,p) ((o)->color=(c))
 #define lv_obj_set_style_bg_color(o,c,p) ((o)->color=(c))
 #define lv_obj_set_style_bg_opa(o,c,p) ((void)0)
@@ -278,7 +279,7 @@ static void check_channels(void) {
     settings[cfg_call_marks] = 0;
     spot_marks_update(7090000, 50000);
     assert(!labels[0].hide && !labels[1].hide && labels[2].hide);
-    assert(ticks[0].x + LINE_W/2 == 400 && ticks[1].x + LINE_W/2 == 404);
+    assert(ticks[0].x == 400 && ticks[1].x == 404 && ticks[0].w == 1 && ticks[1].w == 1);    // 1 px, on the frequency
     // Same centre, spectrum zoom 4 and the narrower CW spectrum in Amber Trey.
     assert(mark_x(channels[1].freq, 25000, 800) == 416);
     assert(mark_x(channels[1].freq, 25000, 400) == 208);
@@ -286,7 +287,7 @@ static void check_channels(void) {
     assert(labels[0].y != labels[1].y && !strcmp(labels[1].text, "Relay"));
     geometry();
     spot_marks_update(7090500, 500);
-    assert(ticks[0].x + LINE_W/2 == 0 && ticks[1].x + LINE_W/2 == 400);
+    assert(ticks[0].x == 0 && ticks[1].x == 400);
     channel_count = CHANNELS_MAX;
     for (int i = 0; i < channel_count; i++)
         channels[i] = (channel_t){.freq = 7090000 + i, .name = "Crowded"};

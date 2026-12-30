@@ -29,9 +29,6 @@ void spot_marks_update(int32_t center, int32_t half_width);
  * and the calling frequencies there are of */
 void spot_marks_own_only(bool on);
 
-/* Memory channels on the main spectrum, using its own span in Hz. */
-void spot_marks_spectrum(lv_draw_ctx_t *ctx, const lv_area_t *area, int32_t span);
-
 /* Built-in labels for the resolved plan, including those outside the current
  * span or hidden by a personal label. Start at cursor zero. GUI thread only. */
 const char *spot_marks_next_calling(int plan, unsigned *cursor, int32_t *hz);
