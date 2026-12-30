@@ -1030,6 +1030,7 @@ static void worker_finish(void)
     pthread_join(worker, NULL);
     worker_on = false;
     man_fail  = NULL;
+    if (pic_rows <= 0) pic_ready = false;   /* nothing found: "Decoding failed" came up after our own transmission */
     if (pic_ready && pic_shown < pic_rows) {
         show_picture();
         pic_shown = pic_rows;
