@@ -1,5 +1,6 @@
-# The changes this fork adds to each official release: one branch of this repository per line, applied in
-# this order. A change stays here until an official release has it (it is then skipped by itself) or the line goes.
+# The changes this fork adds to each official release: one branch of this repository per line, applied in this order;
+# a branch may stand on the one before it. A change stays here until an official release has it (it is then skipped by
+# itself) or the line goes.
 base-notice-skip-version
 band-keys-wrap
 battery-above-clock

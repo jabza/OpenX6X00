@@ -1,4 +1,5 @@
 {
   "upstream": "Guru-RF/OpenX6X00",
+  "commit": "d34b9750e7932b59d2a55f325f5bbd488a55d7d5",
   "rebuild": 1
 }

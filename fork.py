@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""This fork's builds of OpenX6X00 for the Xiegu X6200: an official release, the branches in changes.txt on top, and
-the radio's updater pointed at this repository. The workflow .github/workflows/build.yml runs it.
+"""This fork's builds of OpenX6X00 for the Xiegu X6200: an official release (or the official main up to the commit in
+settings.json, while no release has it), the branches in changes.txt on top, and the radio's updater pointed at this
+repository. The workflow .github/workflows/build.yml runs it.
 
-  plan      what to build: the newest official release, the changes, the next version; whether a build is needed
+  plan      what to build: the official source, the changes, the next version; whether a build is needed
   prepare   the source tree of a plan, in a folder
   sign      the update bundle signed (the one step that has the key: it runs none of the source's code)
   verify    the signed bundle checked with the radio's own updater code, and against the plan
@@ -92,6 +93,22 @@ def official_has(folder, ref, commit):
     return any(contains(folder, ref, c) for c in note)
 
 
+def official_base(folder, tag, commit):
+    """What to build on: the release, or the commit of the official main settings.json names, tested with this fork's
+    changes, until a release has it"""
+    release = out("git", "rev-parse", f"{tag}^{{commit}}", cwd=folder)
+    if not commit:
+        return release
+    if not re.fullmatch(r"[0-9a-f]{40}", commit) or not contains(folder, "origin/main", commit):
+        sys.exit(f"settings.json: {commit} is no commit of the official main")
+    return release if contains(folder, release, commit) else commit
+
+
+def source_name(plan):
+    """The official source in words: v0.3.17, or v0.3.17 and the main after it"""
+    return plan["official"] + (f" and the official main after it, up to {plan['main'][:8]}" if plan["main"] else "")
+
+
 def make_plan(repo, folder):
     conf = settings()
     up = conf["upstream"]
@@ -100,11 +117,14 @@ def make_plan(repo, folder):
     if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
         sys.exit(f"the official release {tag}: not a version this fork can number")
     fetch_all(repo, up, folder)
-    base = out("git", "rev-parse", f"{tag}^{{commit}}", cwd=folder)
-    changes = []
+    base = official_base(folder, tag, conf.get("commit"))
+    main = base if base == conf.get("commit") else ""
+    changes, taken = [], set()
     for b in branches():
         own = own_commits(folder, b)
-        todo = [c for c in own if not contains(folder, base, c) and not official_has(folder, base, c)]
+        # A branch may stand on the one before it in changes.txt: that one's commits come once
+        todo = [c for c in own if c not in taken and not contains(folder, base, c) and not official_has(folder, base, c)]
+        taken.update(todo)
         changes.append({"branch": b, "commits": todo,
                         "titles": [out("git", "log", "-1", "--format=%s", c, cwd=folder) for c in todo]})
     pub = ""
@@ -120,7 +140,7 @@ def make_plan(repo, folder):
     if len(refs) >= 100:
         sys.exit(f"{len(refs)} builds on {tag}: more than one page of tags, the next number would be wrong")
     used = [int(m.group(1)) for r in refs if (m := re.fullmatch(rf"refs/tags/{re.escape(tag)}\.(\d+)", r["ref"]))]
-    return {"repo": repo, "upstream": up, "official": tag, "base": base, "changes": changes, "recipe": recipe,
+    return {"repo": repo, "upstream": up, "official": tag, "base": base, "main": main, "changes": changes, "recipe": recipe,
             "version": f"{tag[1:]}.{max(used, default=0) + 1}", "needed": bool(pub) and (not done or done.group(1) != recipe)}
 
 
@@ -154,7 +174,7 @@ def prepare(plan, folder):
                 git("cherry-pick", "--skip")        # the release has the same change already
                 continue
             files = out("git", "diff", "--name-only", "--diff-filter=U", cwd=folder)
-            sys.exit(f"::error::{ch['branch']} does not fit on the official {official} any more, in: "
+            sys.exit(f"::error::{ch['branch']} does not fit on the official {source_name(plan)} any more, in: "
                      f"{' '.join(files.split())}. Nothing was released; the last release stays. Rebase the branch onto "
                      f"the official main (merging main into it does not help: merge commits are left out), or take "
                      f"it out of changes.txt")
@@ -250,10 +270,15 @@ def verify(plan, folder, signed, unsigned, official_pub):
 
 def notes(plan):
     up, official = plan["upstream"], plan["official"]
-    lines = [f"Unofficial build for the Xiegu X6200: OpenX6X00 {official} with this fork's changes. "
+    lines = [f"Unofficial build for the Xiegu X6200: OpenX6X00 {source_name(plan)}, with this fork's changes. "
              f"Not made or checked by the OpenX6X00 project; please don't report problems with it there.", "",
-             f"Official release: https://github.com/{up}/releases/tag/{official}", "", "Added:"]
-    added = [f"- {t}" for c in plan["changes"] for t in c["titles"]]
+             f"Official release: https://github.com/{up}/releases/tag/{official}", ""]
+    if plan["main"]:
+        lines += ["Not in an official release yet, so less tried than one: what the official project has added since: "
+                  f"https://github.com/{up}/compare/{official}...{plan['main']}", ""]
+    lines += ["Added:"]
+    # What only the tests or the build for the PC have is no news for the radio
+    added = [f"- {t}" for c in plan["changes"] for t in c["titles"] if not t.startswith(("Tests: ", "PC build: "))]
     lines += added or ["- nothing: every change is in the official release"]
     return "\n".join(lines + ["", f"<!-- recipe: {plan['recipe']} -->", ""])
 
@@ -265,14 +290,14 @@ def publish(plan, folder, files):
     run("git", "rm", "-r", "-q", "--cached", ".github/workflows", cwd=folder)
     tree = out("git", "write-tree", cwd=folder)
     run("git", "reset", "-q", cwd=folder)
-    msg = f"OpenX6X00 {tag}, unofficial X6200 build\n\nThe official {plan['official']} ({plan['base']}) and:\n" + \
+    msg = f"OpenX6X00 {tag}, unofficial X6200 build\n\nThe official {source_name(plan)} ({plan['base']}) and:\n" + \
           "".join(f"- {t}\n" for c in plan["changes"] for t in c["titles"])
     who = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
     commit = out("git", *who, "commit-tree", tree, "-m", msg, cwd=folder)
     run("git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "push", "-q",
         f"https://github.com/{repo}.git", f"{commit}:refs/tags/{tag}", cwd=folder)
     run("gh", "release", "create", tag, *files, "-R", repo, "--verify-tag", "--latest", "--notes-file", "-",
-        "--title", f"{tag} (unofficial): {plan['official']} with this fork's changes", data=notes(plan).encode())
+        "--title", f"{tag} (unofficial): {plan['official']}{' and newer' if plan['main'] else ''} with this fork's changes", data=notes(plan).encode())
     print(f"released {tag}")
 
 

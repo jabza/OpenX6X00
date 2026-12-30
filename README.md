@@ -35,6 +35,9 @@ builds there.
 - **Pictures of a change:** Actions > Screenshots builds a branch for the PC and saves pictures of its screens in any
   theme. It releases nothing.
 - **Build again with nothing changed:** raise `rebuild` in [settings.json](settings.json).
+- **Build on the official `main`, before the next official release:** put the commit to build on in `commit` in
+  [settings.json](settings.json) (all 40 digits), with the branches rebased onto it. It counts until an official release
+  has that commit; the builds are then on the releases again, and the line can go.
 - GitHub stops the daily look after 60 days without activity here; the Actions page has a button to start it again.
 - **The key:** `make-update-key.sh` made it; its file is in `~/.config/openx6x00-fork` on the computer it ran on. The
   builds need only the secret. A new key (`make-update-key.sh --new`, when the file and the secret are both lost) cuts
