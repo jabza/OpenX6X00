@@ -325,7 +325,7 @@ static button_data_t btn_flt_reset = {.type = BTN_TEXT_FN, .label_fn = filter_re
                                       .press = filter_reset_press, .hold = filter_reset_hold,
                                       .subj = &cfg_sm.cp_cur_mode};
 
-/* DFL 2:2: the current mode's three presets (filter_presets.h), the one the filter is at lit. CW's are widths around
+/* DFL 2:2: the current mode's four presets (filter_presets.h), the one the filter is at lit. CW's are widths around
  * the key tone, shown as the edges that gives, as Filter reset's are */
 static void preset_edges(const filter_preset_t &p, int32_t *lo, int32_t *hi) {
     int32_t mode = cfg_sm.cp_cur_mode.get();
@@ -356,7 +356,9 @@ static button_data_t btn_flt_preset[FILTER_PRESETS] = {
     fn_btn(preset_label<0>, preset_press<0>, &cfg_sm.cp_cur_mode),
     fn_btn(preset_label<1>, preset_press<1>, &cfg_sm.cp_cur_mode),
     fn_btn(preset_label<2>, preset_press<2>, &cfg_sm.cp_cur_mode),
+    fn_btn(preset_label<3>, preset_press<3>, &cfg_sm.cp_cur_mode),
 };
+static_assert(FILTER_PRESETS == 4, "DFL 2:2 has a button for each preset");
 
 /* The filter, the mode or the key tone changed, by whatever: which preset is lit, and CW's edges */
 static void presets_refresh_cb(Subject *, void *) {
@@ -550,8 +552,9 @@ buttons_page_t buttons_page_rtty = {{&btn_rtty_p1, &btn_rtty_rate, &btn_rtty_shi
 /* ---- pages and groups; buttons_init() links the page buttons of a group in a ring ---- */
 
 static button_data_t btn_vol_p1 = page_btn("(VOL 1:2)"), btn_vol_p2 = page_btn("(VOL 2:2)");
-static button_data_t btn_mfk_p1 = page_btn("(MFK 1:4)"), btn_mfk_p2 = page_btn("(MFK 2:4)"),
-                     btn_mfk_p3 = page_btn("(MFK 3:4)"), btn_mfk_p4 = page_btn("(MFK 4:4)");
+static button_data_t btn_mfk_p1 = page_btn("(MFK 1:5)"), btn_mfk_p2 = page_btn("(MFK 2:5)"),
+                     btn_mfk_p3 = page_btn("(MFK 3:5)"), btn_mfk_p4 = page_btn("(MFK 4:5)"),
+                     btn_mfk_p5 = page_btn("(MFK 5:5)");
 static button_data_t btn_app_p1 = page_btn("(APP 1:8)"), btn_app_p2 = page_btn("(APP 2:8)"),
                      btn_app_p3 = page_btn("(APP 3:8)"), btn_app_p4 = page_btn("(APP 4:8)"),
                      btn_app_p5 = page_btn("(APP 5:8)"), btn_app_p6 = page_btn("(APP 6:8)"),
@@ -606,10 +609,12 @@ static buttons_page_t page_mfk_1 = {{&btn_mfk_p1, &btn_rit, &btn_xit, &btn_zoom,
 static buttons_page_t page_mfk_2 = {{&btn_mfk_p2, &btn_agc, &btn_comp, &btn_if_shift, &btn_vox}};
 static buttons_page_t page_mfk_3 = {{&btn_mfk_p3, &btn_wf_mode, &btn_span_wider, &btn_span_narrower, &btn_screen_rec}};
 static buttons_page_t page_mfk_4 = {{&btn_mfk_p4, &btn_wf_3d, &btn_3d_depth, &btn_3d_tilt, &btn_3d_floor}};
+/* Step, the tuning step: on DFL up to v0.3.17.5, between the filter's buttons, where it read as one of them */
+static buttons_page_t page_mfk_5 = {{&btn_mfk_p5, &btn_step}};
 
 static buttons_page_t page_app_1 = {{&btn_app_p1, &btn_modes, &btn_cluster, &btn_freq, &btn_rec}};
 static buttons_page_t page_app_2 = {{&btn_app_p2, &btn_swr, &btn_settings, &btn_cwt, &btn_field}};
-/* Screen rec: the MFK 3:4 one too */
+/* Screen rec: the MFK 3:5 one too */
 static buttons_page_t page_app_3 = {{&btn_app_p3, &btn_chans, &btn_bands, &btn_gps, &btn_screen_rec}};
 static buttons_page_t page_app_4 = {{&btn_app_p4, &btn_cwkbd, &btn_prop, &btn_scan, &btn_iradio}};
 /* SVXConnect next to Zello, the voice links one after the other */
@@ -627,15 +632,15 @@ static buttons_page_t page_dfn_1 = {{&btn_dfn_p1, &btn_dnf, &btn_dnf_center, &bt
 static buttons_page_t page_dfn_2 = {{&btn_dfn_p2, &btn_nb, &btn_nb_level, &btn_nb_width}};
 static buttons_page_t page_dfn_3 = {{&btn_dfn_p3, &btn_nr, &btn_nr_level}};
 
-static buttons_page_t page_dfl_1 = {{&btn_dfl_p1, &btn_flt_low, &btn_flt_high, &btn_flt_bw, &btn_step}};
+static buttons_page_t page_dfl_1 = {{&btn_dfl_p1, &btn_flt_low, &btn_flt_high, &btn_flt_bw, &btn_flt_reset}};
 static buttons_page_t page_dfl_2 = {{&btn_dfl_p2, &btn_flt_preset[0], &btn_flt_preset[1], &btn_flt_preset[2],
-                                     &btn_flt_reset}};
+                                     &btn_flt_preset[3]}};
 
 static buttons_page_t page_mem_1 = {{&btn_mem_p1, &btn_mem[0], &btn_mem[1], &btn_mem[2], &btn_mem[3]}};
 static buttons_page_t page_mem_2 = {{&btn_mem_p2, &btn_mem[4], &btn_mem[5], &btn_mem[6], &btn_mem[7]}};
 
 buttons_group_t buttons_group_gen = {&buttons_page_vol_1, &page_vol_2,
-                                     &page_mfk_1, &page_mfk_2, &page_mfk_3, &page_mfk_4};
+                                     &page_mfk_1, &page_mfk_2, &page_mfk_3, &page_mfk_4, &page_mfk_5};
 buttons_group_t buttons_group_app = {&page_app_1, &page_app_2, &page_app_3, &page_app_4, &page_app_5, &page_app_6, &page_app_7, &page_app_8};
 buttons_group_t buttons_group_key = {&page_key_1, &page_key_2, &page_cw_1, &page_cw_2};
 buttons_group_t buttons_group_dfn = {&page_dfn_1, &page_dfn_2, &page_dfn_3};

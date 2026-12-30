@@ -167,7 +167,7 @@ Baseband shows which base the radio runs.
 | Band output gain | Settings > TX Cal > TX CALIBRATION | - | r8 and later | - | - |
 | IQ offsets | Settings > TX Cal > TX CALIBRATION | yes | yes | yes | - |
 | Mic gain | Settings > Audio > MICROPHONE | yes | yes | yes | yes |
-| Comp (the ratio) | the MFK 2:4 page | the button (see 4) | yes | yes | three levels |
+| Comp (the ratio) | the MFK 2:5 page | the button (see 4) | yes | yes | three levels |
 | Compressor, makeup | Settings > Audio > TX AUDIO | - | r3 and later | yes | - |
 | TX filter | Settings > Audio > TX AUDIO | - | r9 and later | yes | OpenX6X00's own base |
 | FM pre/de-emphasis | Settings > Audio > TX AUDIO | - | r8 and later | - | - |
@@ -252,7 +252,7 @@ computer, OpenX6X00's writer does both (see
 4. **Compressor**, for voice. It brings loud and soft syllables closer
    together, which raises the average power. The X6100's base leaves the
    data modes and CW out of it, and the digital apps transmit in a data mode.
-   - **Comp** on the MFK 2:4 page is the ratio: 1:1 is off, the default on
+   - **Comp** on the MFK 2:5 page is the ratio: 1:1 is off, the default on
      both radios. From 2:1 to 8:1 it compresses more and more: at 4:1, 4 dB
      more voice above the threshold gives 1 dB more out. On the X6200 the base
      has three levels: 2:1 and 3:1 go as 2:1, 4:1 to 7:1 as 4:1, 8:1 as 8:1.
@@ -428,8 +428,10 @@ Apps and the cluster column can take a knob temporarily.
   Squelch, RF gain, TX power, Brightness and the filter, the MFK for the
   others. A press of an on/off button (NB, NR, DNF, VOX, PRE, ATT, ATU)
   switches it; a press of AGC takes it to the next of Off, Slow, Fast, Auto.
-- AGC is on the MFK 2:4 page, PRE, ATT and ATU on VOL 2:2, Step (the tuning
-  step, as FST) on the DFL page. On the X6200, if the band has a
+- AGC is on the MFK 2:5 page, PRE, ATT and ATU on VOL 2:2, Step (the tuning
+  step, as FST) on MFK 5:5, a page of its own. Up to v0.3.17.5 Step was the
+  fifth button of DFL, between the filter's, where it read as one of them.
+  On the X6200, if the band has a
   [TX shift](#tx-shift) stored, holding AGC pauses or resumes the shift.
   To change its knob assignment, hold AGC on a band with zero shift.
   On a knob, a turn steps AGC and Step forward
@@ -444,36 +446,48 @@ Apps and the cluster column can take a knob temporarily.
   remembers one setting for all four modes. Filter BW still widens or
   narrows the passband around its centre. In CW and CW-R the filter stays
   centred on the key tone.
-- A short press of F5 (Filter reset) on DFL restores the current mode's
+- A short press of F5 (Filter reset) on DFL 1:2 restores the current mode's
   filter to the edges shown on the button, 50-2950 Hz in SSB and the
   digital modes, 0-4000 Hz in AM and NFM, 0-8000 Hz in WFM, 500 Hz around the
   key tone in CW. "Filter reset: ..." says it is done. The other modes keep
   their own filters.
 - DFL has two pages: DFL 1:2 with Filter low, Filter high, Filter BW and
-  Step, and DFL 2:2 with three filter presets for the mode in use (F2 to F4)
-  and Filter reset (F5). A press sets the filter at once and "Filter: ..."
-  says to what; the preset the filter is at is lit. The filter is the one
-  each kind of mode keeps, so LSB and USB share theirs, and LSB-D and USB-D
-  share another.
+  Filter reset, and DFL 2:2 with four filter presets for the mode in use (F2
+  to F5), from the narrowest to the widest, each named for what it is for with
+  its edges on the second line. A press sets the filter at once and
+  "Filter: ..." says to what; the preset the filter is at is lit. The filter
+  is the one each kind of mode keeps, so LSB and USB share theirs, and LSB-D
+  and USB-D share another.
 
-  | Mode | F2 | F3 | F4 |
-  |---|---|---|---|
-  | LSB, USB | 1.8 kHz: 400-2200 Hz | 2.2 kHz: 300-2500 Hz | 2.5 kHz: 200-2700 Hz |
-  | LSB-D, USB-D | 500 Hz: 1250-1750 Hz | 2.4 kHz: 300-2700 Hz | 3.1 kHz: 100-3200 Hz |
-  | CW, CW-R | 150 Hz | 250 Hz | 1 kHz (around the key tone) |
-  | AM, SAM | Narrow: 0-2500 Hz | Medium: 0-3200 Hz | Wide: 0-5000 Hz |
-  | NFM | Narrow: 0-3000 Hz | Medium: 0-5000 Hz | Wide: 0-6000 Hz |
-  | WFM (X6200) | Narrow: 0-4000 Hz | Medium: 0-5500 Hz | Wide: 0-7000 Hz |
+  | Mode | F2 | F3 | F4 | F5 |
+  |---|---|---|---|---|
+  | LSB, USB | Crowded: 400-2200 Hz | DX: 300-2500 Hz | Normal: 200-2700 Hz | Wide: 100-3100 Hz |
+  | LSB-D, USB-D | WSPR: 1400-1600 Hz | PSK: 1250-1750 Hz | VARA: 300-2700 Hz | FT8: 100-3200 Hz |
+  | CW, CW-R (around the key tone) | Weak: 150 Hz | Crowded: 250 Hz | Relaxed: 750 Hz | Search: 1200 Hz |
+  | AM, SAM | Weak: 0-2000 Hz | Crowded: 0-2500 Hz | Voice: 0-3200 Hz | Music: 0-5000 Hz |
+  | NFM | Weak: 0-2500 Hz | Narrow: 0-3000 Hz | 12.5k chan: 0-5000 Hz | 25k chan: 0-6000 Hz |
+  | WFM (X6200) | DX: 0-3000 Hz | Crowded: 0-4000 Hz | Medium: 0-5500 Hz | Wide: 0-7000 Hz |
+
+  What they are for. SSB: a crowded band or a contest; a weak station;
+  everyday; a clear band, for the fuller sound. The digital modes: WSPR's
+  200 Hz window; one PSK, Olivia or 500 Hz ARDOP signal; the 2300 Hz modems
+  (VARA, ARDOP, Mercury); the whole FT8 window. CW: one weak signal out of the
+  noise; a pile-up; easy listening; tuning along the band. AM: a weak station;
+  one with a neighbour 5 kHz away; speech, amateur AM and the air band; a
+  clear station with music. NFM: two for weak signals, then a 12.5 kHz and a
+  25 kHz channel. Up to v0.3.17.5 there were three presets, SSB's, the
+  digital modes' and CW's named by their width ("1.8 kHz"), and Filter reset
+  was the fifth button of this page.
 
   FT8, PSK and the other digital apps hear through the USB-D filter: after
-  500 Hz or 2.4 kHz there, press 3.1 kHz or Filter reset before FT8, or it
+  WSPR, PSK or VARA there, press FT8 or Filter reset before FT8, or it
   decodes only the stations inside the filter.
 - At first VOL has Volume, RF gain, the filter edges and TX power, and the MFK
   Spectrum Zoom and DNF. Volume never leaves VOL.
 - If you assigned any [main screen softkeys](#keys-tab), GEN shows your
   buttons first. GEN then steps through VOL and MFK, as it does by default.
   The standard pages are VOL 1:2 (Volume, Squelch, RF
-  gain, TX power), VOL 2:2 (Brightness, PRE, ATT, ATU), MFK 1:4 to 4:4.
+  gain, TX power), VOL 2:2 (Brightness, PRE, ATT, ATU), MFK 1:5 to 4:4.
 - Brightness (VOL 2:2, F2) is the screen's, the one of Settings > Display >
   BACKLIGHT: a press puts it on VOL, and a turn sets it from 0 to 9 and
   keeps it, as Settings does. Turned below the level the screen dims to,
@@ -1832,7 +1846,7 @@ stays at the frequency it was received on, so a retune or a new zoom moves
 them as it moves the waterfall, and a drifting signal leaves a slanted
 trail. Speed sets how far back the stack goes.
 Switched on and off live, also from the web configurator's Display page, the
-MFK 4:4 page (3D on/off, and Depth, Tilt and Floor on the knob), or a front
+MFK 4:5 page (3D on/off, and Depth, Tilt and Floor on the knob), or a front
 key's long press or a hand mic F key set to "WF 3D on/off" (Settings > Keys).
 3D is on by default: a radio updated from v0.3.8, which had no 3D, starts
 with it. Once switched off it stays off, over later updates too.
@@ -2786,7 +2800,7 @@ Line-in and Play / Rec gain are separate settings:
   change Line-in. After the update, a Line-in left that way goes back to 10.
   A Line-in you set on its own slider afterwards stays as it is.
 
-Compressor (Comp on the MFK 2:4 page): off (1:1) by default on both radios.
+Compressor (Comp on the MFK 2:5 page): off (1:1) by default on both radios.
 
 - It is for your voice: the X6100's base leaves the data modes and CW out of
   it, and the digital apps transmit in a data mode (see
@@ -3364,7 +3378,7 @@ Weather and SWL list. All are on by default.
 - Only the menus change. A key you gave to the app in Settings > Keys
   still opens it, and so does anything else that opens it directly. An app that is running goes on, and
   so does what it has under way: a recording, a screen recording, Winlink
-  switched on. Screen rec also stays on MFK 3:4, and Walkie Talkie in
+  switched on. Screen rec also stays on MFK 3:5, and Walkie Talkie in
   Settings > General and Settings > Walkie.
 - Modes is one app: off takes the whole Modes menu out of APP (a key set to
   it still opens it). The modes inside it are not hidden one by one.
@@ -3827,7 +3841,7 @@ column. The offset can be up to 10 MHz up or down (9999 kHz in Settings).
   Setting the offset to 0 clears it and turns split off. At 0 the switch
   is disabled so it leaves ordinary split alone.
 - To pause or resume a stored shift on the X6200, hold **AGC** (F2 on the
-  MFK 2:4 page). A tap still changes AGC. On the X6100, hold the physical
+  MFK 2:5 page). A tap still changes AGC. On the X6100, hold the physical
   AGC key. In Walkie Talkie mode, hold AGC on WLK 3.
 - The shift belongs to the band: another band has its own, or none. For
   repeaters in part of a band only, give them a band of their own on the web
@@ -6317,7 +6331,7 @@ the picture was off: the carrier went out on the dial. Measured at zoom 8
 on the reporter's radio; we haven't run it on a 1.1.9 base ourselves, nor
 at the other zooms.
 
-With an IF shift (the MFK 2:4 page, an X6100 with base 1.1.9 or later) the
+With an IF shift (the MFK 2:5 page, an X6100 with base 1.1.9 or later) the
 base is tuned that far from the dial and the received picture is centred
 there; while it transmits, around the dial, as without one. Up to v0.3.12
 the waterfall drew your carrier the IF shift off the line in every mode,

@@ -1,4 +1,4 @@
-# Host test of the filter presets (src/filter_presets.h, DFL 2:2): `make` builds it and runs it. Every mode's three
+# Host test of the filter presets (src/filter_presets.h, DFL 2:2): `make` builds it and runs it. Every mode's four
 # against what the mode takes (settings_manager.cpp, filter_low_validate() and filter_high_max()) and Filter reset's.
 TOP      := ../..
 SRC      := $(TOP)/src
