@@ -8317,18 +8317,21 @@ Local.
   and then 10 rows a step. The line under the list has the details of the row
   and, on the right, its place ("17 of 304 stations"). The station the radio
   is on is marked.
-- The mode comes with the station: WFM on FM, AM on medium and short wave
-  (SAM stays when the radio is in it), USB, LSB or CW for those the list has
-  in that mode. A station with DIGITAL in its name sends DRM, which the radio
-  cannot decode: "DRM: noise here".
+- The mode comes with the station, and stands in a column of its own behind
+  the frequency in every row: WFM on FM, AM on medium and short wave (SAM
+  stays when the radio is in it), USB, LSB or CW for those the list has in
+  that mode. A station with DIGITAL in its name sends DRM, which the radio
+  cannot decode: its rows say DRM, the line under the list "DRM: noise here".
+- While the app is open the frequency strip says Broadcasts alone, without the
+  band behind it as the other apps have it: the rows say where the radio is.
 - The dot in front of a station: green, it is due on the air now; grey, it is
   not, or has no fixed times. It can be tuned all the same. In the 1bit theme
   the grey one is a ring.
 - Save channel (F5): the station chosen into the [Channels](#channels) app,
   under its name, tuned or not. Of a station with several frequencies it is
   the one the radio is on, else the one in the row; the message says which.
-  On a country it is greyed.
-- Inside a country or a station F1 is **Back**. Back and ESC go one step up,
+  On a country or a group of Special it is greyed.
+- Inside a country, a group or a station F1 is **Back**. Back and ESC go one step up,
   to the row you came from; ESC in the first list closes the app. The radio
   stays on the station.
 
@@ -8386,9 +8389,13 @@ ways to look:
   time its next one ("Sat 13:30"); "All day"; and "No fixed times", for
   stations that are heard now and then. The list moves on with the minutes and
   the row chosen stays chosen.
-- **Grouped**: each station once, under Number stations, Military, Markers and
-  beacons, Jammers, Time signals and Other, those on the air first, then by
-  their next start. A press opens all the times of a station that has several.
+- **Grouped**: the groups first, Number stations, Military, Markers and
+  beacons, Jammers, Time signals and Other, each with how many stations it has
+  and how many of them are on the air now. A press opens a group: its stations,
+  each once, those on the air first, then by their next start. A press there
+  opens all the times of a station that has several. Back and ESC go a step
+  up, to the group and the station you came from. Up to v0.3.17.5 the groups
+  were headings in one long list.
 
 All times are UTC and need the right [clock](#gps--clock). A station that
 starts on several frequencies at once is one row, "+2" behind the frequency; a
