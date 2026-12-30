@@ -1,12 +1,12 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  Host test of the Broadcasts app's lists (src/broadcasts.c), with the real broadcast_db.c, local_stations.c and
- *  countries.c; the GUI's language, its queue and the band plan are stand-ins. The cases:
+ *  Host test of the Broadcasts app's lists (src/broadcasts.c, src/special_stations.c), with the real broadcast_db.c,
+ *  local_stations.c and countries.c; the GUI's language, its queue, the time and the band plan are stand-ins. The cases:
  *  - the parts of the dial: nothing below 525 kHz or above 30 MHz but FM;
  *  - the stations around: strongest first, FM and MW apart with their headings, MW alone (the X6100), a name's weaker
  *    transmitters, none; on the shipped list the same names as the frequency strip's, no locator, one far away, and
- *    while a locator is being read;
+ *    while a locator is being read; one that is on by day only and the one heard on its frequency by night;
  *  - the world on a list of its own: on the air over midnight and by the weekday, a time with two languages one row,
  *    hours in a row one too, countries in the order of the GUI's language, counts, stations and times on the air
  *    first, the modes, the days; no list, and one read again meanwhile;
@@ -15,6 +15,10 @@
  *  - the world on the shipped list at eight instants of a week: what is on the air against a plain scan, in both views,
  *    no country empty, every country and area with a name, every country with a flag but the three that are none, 95 %
  *    of the lines with a language's name.
+ *  - the special stations: the guide over midnight, a week and a season's end, a station round the clock on two
+ *    frequencies by turns, one without hours, several frequencies and a repeat, the first Saturday of a month, lines of
+ *    one season; by kind; a station's times; which of the list's lines count, the file's own ones, a list without a
+ *    station, no list, and no file or a broken one; the shipped file with the shipped list.
  *  `broadcasts_test bench`: the times only.
  */
 
@@ -24,6 +28,7 @@
 #include "cfg/parameter_api.h"
 #include "flags.h"
 #include "scheduler.h"
+#include "special_stations.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -31,7 +36,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LIST "broadcast.csv"
+#define LIST    "broadcast.csv"
+#define SPECIAL SPECIAL_STATIONS_FILE
 
 static int cases, bad;
 
@@ -82,6 +88,13 @@ bool scheduler_put(scheduler_fn_t fn, void *arg, size_t size) {
     return true;
 }
 
+static time_t clock_now;
+
+time_t time(time_t *t) {
+    if (t) *t = clock_now;
+    return clock_now;
+}
+
 /* The GUI's loop until the locator's stations are in */
 static const local_station_t *around_of(const char *qth, int *n) {
     const local_station_t *list = NULL;
@@ -116,7 +129,7 @@ static struct tm at(int day, int hour, int min) {
     return utc;
 }
 
-static char text[4000];
+static char text[16000];
 
 static void add(const char *fmt, ...) {
     size_t  n = strlen(text);
@@ -218,24 +231,41 @@ static void test_parts(void) {
         CHECK(bc_part_of(want[i].hz) == want[i].part, "%d Hz: part %d", want[i].hz, bc_part_of(want[i].hz));
 }
 
-/* "FM;name kHz;.." */
-static const char *local(const local_station_t *a, int n, bc_part_t part) {
+/* Minutes since 1970 of a time, UTC */
+static int32_t minute(int year, int mon, int day, int hour, int min) {
+    struct tm utc = {.tm_year = year - 1900, .tm_mon = mon - 1, .tm_mday = day, .tm_hour = hour, .tm_min = min};
+
+    return (int32_t)(timegm(&utc) / 60);
+}
+
+/* "FM;name kHz;..", one off the air with a -, and with a * when another is heard there */
+static const char *local_at(const local_station_t *a, int n, bc_part_t part, int32_t at, bool air) {
     static bc_local_t rows[600];
-    int               rows_n = bc_local_rows(a, n, part, rows, 600);
+    int               rows_n = bc_local_rows(a, n, part, (time_t)at * 60, air, rows, 600);
 
     text[0] = 0;
     for (int i = 0; i < rows_n; i++)
-        if (rows[i].hz) add("%s %d;", rows[i].name, rows[i].hz / 1000);
+        if (rows[i].hz) add("%s%s%s %d;", rows[i].on_air ? "" : "-", rows[i].covered ? "*" : "", rows[i].name, rows[i].hz / 1000);
         else add("[%s];", rows[i].name);
     return text;
 }
 
+static const char *local(const local_station_t *a, int n, bc_part_t part) {
+    return local_at(a, n, part, minute(2026, 12, 30, 17, 0), true);
+}
+
 static void test_local(void) {
     static const local_station_t a[] = {
-        {"Long", 198, 100, true},     {"Mid A", 909, 60, true},     {"Mid B", 1548, 90, true},   {"Radio 2", 88100, 70, true},
-        {"Radio 2", 89100, 55, true}, {"Radio 2", 90000, 49, true}, {"Small", 96000, 41, true},  {"Loud", 97400, 95, true},
-        {"Radio 2", 1300, 20, false},
+        {"Long", 198, 100, true, 0, 0, 0}, {"Mid A", 909, 60, true, 0, 0, 0}, {"Mid B", 1548, 90, true, 0, 0, 0},
+        {"Radio 2", 88100, 70, true, 0, 0, 0}, {"Radio 2", 89100, 55, true, 0, 0, 0}, {"Radio 2", 90000, 49, true, 0, 0, 0},
+        {"Small", 96000, 41, true, 0, 0, 0}, {"Loud", 97400, 95, true, 0, 0, 0}, {"Radio 2", 1300, 20, false, 0, 0, 0},
     };
+    /* Boston: its day is 12:13 to 21:20 UTC on 30 December */
+    static const local_station_t hours[] = {
+        {"All", 680, 80, true, 0, 42.4f, -71},   {"Day", 830, 90, true, 'D', 42.4f, -71}, {"Small", 830, 60, false, 0, 42.4f, -71},
+        {"Alone", 900, 70, true, 'D', 42.4f, -71}, {"Night", 1000, 65, true, 'N', 42.4f, -71},
+    };
+    int32_t noon = minute(2026, 12, 30, 17, 0), night = minute(2026, 12, 30, 5, 0);
 
     SAME(local(a, 9, BC_ALL), "[FM];Loud 97400;Radio 2 88100;Radio 2 89100;Small 96000;[MW];Mid B 1548;Mid A 909;Radio 2 1300;");
     SAME(local(a, 9, BC_FM), "Loud 97400;Radio 2 88100;Radio 2 89100;Small 96000;");
@@ -244,6 +274,11 @@ static void test_local(void) {
     SAME(local(a, 3, BC_FM), "");
     SAME(local(a, 1, BC_ALL), "");
     SAME(local(a, 0, BC_ALL), "");
+    SAME(local_at(hours, 5, BC_ALL, noon, true), "Day 830;All 680;Alone 900;");
+    SAME(local_at(hours, 5, BC_ALL, noon, false), "Day 830;All 680;Alone 900;-Night 1000;");
+    SAME(local_at(hours, 5, BC_ALL, night, true), "All 680;Night 1000;Small 830;");
+    SAME(local_at(hours, 5, BC_ALL, night, false), "-*Day 830;All 680;-Alone 900;Night 1000;Small 830;");
+    SAME(local_at(hours, 5, BC_FM, night, false), "");
     CHECK(bc_strength(97400000, 80) == 4 && bc_strength(97400000, 41) == 1 && bc_strength(1548000, 80) == 4 &&
           bc_strength(1548000, 60) == 2, "the bars");
 }
@@ -264,11 +299,15 @@ static void test_local_shipped(void) {
         for (int i = 0; i < n; i++) {
             local_station_t s;
 
+            if (i && a[i].khz == a[i - 1].khz) {        /* the one heard while the one before is off */
+                wrong += a[i].hours || !a[i - 1].hours;
+                continue;
+            }
             wrong += !local_stations_find(a[i].khz * 1000, &s) || strcmp(s.name, a[i].name) || s.khz != a[i].khz;
-            wrong += i && a[i].khz <= a[i - 1].khz;
+            wrong += i && a[i].khz < a[i - 1].khz;
         }
         CHECK(!wrong, "%s: %d not as the strip has them", qth[k], wrong);
-        rows_n = bc_local_rows(a, n, BC_ALL, rows, 600);
+        rows_n = bc_local_rows(a, n, BC_ALL, clock_now, true, rows, 600);
         for (int i = 1; i < rows_n; i++)
             wrong += rows[i].hz && rows[i - 1].hz && rows[i].field > rows[i - 1].field;
         CHECK(!wrong && rows_n > 20 && !rows[0].hz, "%s: %d rows, %d out of order", qth[k], rows_n, wrong);
@@ -560,6 +599,288 @@ static void test_shipped(void) {
     printf("%zu lines, %d countries, %zu rows\n", n, lands, rows);
 }
 
+/* ---- the special stations ---- */
+
+static void own_special(const char *lines) {
+    FILE *f = fopen(SPECIAL, "w");
+
+    fputs(lines, f);
+    fclose(f);
+}
+
+static void ship_special(void) {
+    FILE   *from = fopen(BOARD_SHARE "/special_stations.csv", "r"), *to = fopen(SPECIAL, "w");
+    char   s[4096];
+    size_t n;
+
+    while (from && (n = fread(s, 1, sizeof(s), from))) fwrite(s, 1, n, to);
+    if (from) fclose(from);
+    fclose(to);
+}
+
+/* The rows in one text: "[On now];until 15:00 name kHz+1;" */
+static const char *rows_text(const sp_row_t *r, int n, int32_t now, bool kinds) {
+    text[0] = 0;
+    for (int i = 0; i < n; i++) {
+        char when[48];
+
+        if (r[i].station < 0) {
+            add("[%s];", kinds ? sp_kind_head(&r[i]) : sp_guide_head(&r[i]));
+            continue;
+        }
+        sp_when_text(&r[i], now, when, sizeof(when));
+        add("%s %s %g", when, sp_name(r[i].station), r[i].hz / 1e3);
+        if (r[i].freqs > 1) add("+%d", r[i].freqs - 1);
+        add(";");
+    }
+    return text;
+}
+
+static const char *guide(int32_t now) {
+    const sp_row_t *r;
+    int            n = sp_guide(now, &r);
+
+    return rows_text(r, n, now, false);
+}
+
+static const char *kinds(int32_t now) {
+    const sp_row_t *r;
+    int            n = sp_kinds(now, &r);
+
+    return rows_text(r, n, now, true);
+}
+
+static int special(const char *name, int32_t now) {
+    const sp_row_t *r;
+    int            n = sp_kinds(now, &r);
+
+    for (int i = 0; i < n; i++)
+        if (r[i].station >= 0 && !strcmp(sp_name(r[i].station), name)) return r[i].station;
+    return -1;
+}
+
+/* "when kHz days hours name;" */
+static const char *special_times(const char *name, int32_t now) {
+    const sp_row_t *r;
+    int            n = sp_times(special(name, now), now, &r);
+
+    text[0] = 0;
+    for (int i = 0; i < n; i++) {
+        char when[48], hours[64];
+
+        sp_when_text(&r[i], now, when, sizeof(when));
+        sp_hours_text(&r[i], hours, sizeof(hours));
+        add("%s %g %s %s;", when, r[i].hz / 1e3, hours, sp_line_name(&r[i]));
+    }
+    return text;
+}
+
+/* Lists of these alone: the EiBi list's lines, and the file's */
+static bool both(const char *list, const char *file) {
+    own_list(list);
+    bc_world_open();
+    own_special(file);
+    return sp_open();
+}
+
+/* 1 February 2026 was a Sunday */
+#define FEB(day, hour, min) minute(2026, 2, day, hour, min)
+
+static void test_special(void) {
+    const sp_row_t *r;
+    int            n;
+
+    CHECK(both("5000;2300-0100;Sa,Su;RUS;Late;E;;;1;;\n", "numbers;Late one;Late;USB;;;A voice; by night\n"), "one station");
+    SAME(guide(FEB(1, 0, 30)), "[On now];until 01:00 Late one 5000;[Next ];23:00 Late one 5000;");      /* Saturday's */
+    SAME(guide(FEB(1, 1, 0)), "[Next ];23:00 Late one 5000;");
+    SAME(guide(FEB(1, 22, 15)), "[Next ];23:00 in 45 min Late one 5000;");
+    SAME(guide(FEB(1, 23, 0)), "[On now];until 01:00 Late one 5000;");
+    SAME(guide(FEB(1, 23, 59)), "[On now];until 01:00 Late one 5000;");
+    SAME(guide(FEB(2, 0, 59)), "[On now];until 01:00 Late one 5000;");
+    SAME(guide(FEB(2, 1, 0)), "[Next ];Sat 23:00 Late one 5000;");
+    SAME(sp_text(0), "A voice; by night");
+    CHECK(sp_mode(0) == BC_MODE_USB, "mode %d", sp_mode(0));
+    SAME(sp_country(0), "Russia");
+
+    /* One start on two frequencies one row, the nearer to 8 MHz shown; the repeat 20 minutes later another */
+    CHECK(both("5000;0010-0020;;G;Spy;E;;;1;;\n7000;0010-0020;;G;Spy;E;;;1;;\n9500;0030-0040;;G;Spy;E;;;1;;\n"
+               "6000;1200-1210;We;G;Weekly;E;;;1;;\n4625;0000-2400;;RUS;Buzz;;;;1;;\n3756;1400-0530;;RUS;Pip A;;;;1;;\n"
+               "5448;0530-1400;;RUS;Pip A;;;;1;;\n6925;0000-2400;irr;USA;Pirate;;;;1;;\n6930;0100-0200;irr;USA;Pirate;;;;1;;\n",
+               "marker;Pip;Pip*;USB;;;\nmarker;Buzzer;Buzz;USB;;;\nother;Pirate;Pirate;AM;;;\nnumbers;Weekly;Weekly;AM;;;\n"
+               "numbers;Spy;Spy;AM;;;\n"), "several");
+    SAME(guide(FEB(1, 23, 30)), "[Next ];00:10 in 40 min Spy 7000+1;tomorrow 00:30 Spy 9500;Wed 12:00 Weekly 6000;"
+                                "[All day];all day Pip 3756;all day Buzzer 4625;[No fixed times];no fixed times Pirate 6930+1;");
+    SAME(guide(FEB(2, 0, 15)), "[On now];until 00:20 Spy 7000+1;[Next ];00:30 in 15 min Spy 9500;tomorrow 00:10 Spy 7000+1;"
+                               "Wed 12:00 Weekly 6000;[All day];all day Pip 3756;all day Buzzer 4625;"
+                               "[No fixed times];no fixed times Pirate 6930+1;");
+    SAME(kinds(FEB(2, 0, 20)), "[Number stations];00:30 in 10 min Spy 9500;Wed 12:00 Weekly 6000;"
+                               "[Markers and beacons];all day Pip 3756;all day Buzzer 4625;"
+                               "[Other];no fixed times Pirate 6930+1;");
+    SAME(kinds(FEB(4, 12, 9)), "[Number stations];until 12:10 Weekly 6000;tomorrow 00:10 Spy 7000+1;"
+                               "[Markers and beacons];all day Pip 5448;all day Buzzer 4625;"
+                               "[Other];no fixed times Pirate 6930+1;");
+    CHECK(strstr(guide(FEB(3, 12, 1)), "tomorrow 12:00 Weekly 6000;"), "within a day: %s", text);
+    CHECK(strstr(guide(FEB(4, 12, 10)), "11 Feb 12:00 Weekly 6000;"), "a week on, with its date: %s", text);
+    CHECK(strstr(guide(FEB(4, 12, 0)), "until 12:10 Weekly 6000;"), "on from its first minute: %s", text);
+    SAME(special_times("Pip", FEB(4, 12, 0)), "until 14:00 5448 05:30-14:00 ;14:00 3756 14:00-05:30 ;");
+    SAME(special_times("Spy", FEB(4, 0, 20)), "00:30 in 10 min 9500 00:30-00:40 ;tomorrow 00:10 5000 00:10-00:20 ;"
+                                              "tomorrow 00:10 7000 00:10-00:20 ;");
+    n = sp_guide(FEB(2, 0, 15), &r);
+    CHECK(n > 1 && sp_row_has(&r[1], 5000000) && sp_row_has(&r[1], 7000000) && !sp_row_has(&r[1], 9500000) &&
+          !sp_row_has(&r[0], 5000000) && !sp_row_has(&r[1], 0), "the frequencies of a row");
+    CHECK(sp_times(99, FEB(2, 0, 15), &r) == 0 && sp_times(-1, FEB(2, 0, 15), &r) == 0, "no such station");
+}
+
+/* Seasons, and which lines count */
+static void test_special_lines(void) {
+    /* The frequency of winter and of spring, 27 February 2026 a Friday; the winter over the new year */
+    CHECK(both("8000;1000-1010;Fr;POL;S;E;;;1;0111;2802\n8100;1000-1010;Fr;POL;S;E;;;1;0103;3004\n", "numbers;S;S;USB;;;\n"),
+          "two seasons");
+    SAME(guide(FEB(27, 10, 5)), "[On now];until 10:10 S 8000;");
+    SAME(guide(FEB(27, 10, 10)), "[Next ];6 Mar 10:00 S 8100;");
+    SAME(guide(minute(2026, 12, 31, 12, 0)), "[Next ];tomorrow 10:00 S 8000;");
+    SAME(guide(minute(2026, 5, 1, 12, 0)), "[Next ];6 Nov 10:00 S 8000;");
+    /* 6: a part of this season alone; 4 and 5: every winter's, every summer's; a start and no end: from then on */
+    CHECK(both("8000;1000-1010;;POL;Once;E;;;6;0107;3112\n8100;1000-1010;;POL;Winter;E;;;4;;\n"
+               "8200;1000-1010;;POL;Summer;E;;;5;;\n8300;1000-1010;;POL;Since;E;;;1;0107;\n",
+               "numbers;Once;Once;USB;;;\nnumbers;Winter;Winter;USB;;;\nnumbers;Summer;Summer;USB;;;\n"
+               "numbers;Since;Since;USB;;;\n"), "the seasons' marks");
+    SAME(guide(minute(2026, 6, 20, 9, 30)), "[Next ];10:00 in 30 min Summer 8200;1 Jul 10:00 Once 8000;1 Jul 10:00 Since 8300;"
+                                            "28 Oct 10:00 Winter 8100;");
+    SAME(guide(minute(2026, 12, 30, 9, 30)), "[Next ];10:00 in 30 min Once 8000;10:00 in 30 min Winter 8100;"
+                                             "10:00 in 30 min Since 8300;28 Mar 10:00 Summer 8200;");
+    SAME(guide(minute(2027, 1, 2, 9, 30)), "[Next ];10:00 in 30 min Winter 8100;10:00 in 30 min Since 8300;"
+                                           "28 Mar 10:00 Summer 8200;");
+    /* The first Saturday of a month: 7 February, 7 March */
+    CHECK(both("6170;0000-1800;1.Sa;FIN;W;E;;;1;;\n6180;1000-1100;24Oct;FIN;W;E;;;1;;\n", "other;W;W;AM;;;\n"), "1.Sa");
+    SAME(guide(FEB(7, 17, 0)), "[On now];until 18:00 W 6170;");
+    SAME(guide(FEB(7, 18, 0)), "[Next ];7 Mar 00:00 W 6170;");
+
+    /* The words of which lines count */
+    CHECK(both("8000;1000-1010;Mo,Fr;POL;E1 Spy;E;;;1;;\n8100;1100-1110;Mo,Fr;POL;E1 Spy;E;;;1;;\n"
+               "8200.4;1200-1210;Fr;POL;E1 Spy;E;;;1;;\n6000;0000-2400;;RUS;Mark D;-CW;;;1;;\n"
+               "6000.1;0000-2400;;RUS;Mark P;-CW;;;1;;\n7000;0000-2400;;RUS;Mark D;-CW;;;1;;\n"
+               "9000;0000-2400;;RUS;Marker;-CW;;;1;;\n",
+               "numbers;Early;E1 *;USB;;-*@1100 -8200/Fr -8000@1000/Fr;\nnumbers;Eleven;E1 *;USB;;=*@1100;\n"
+               "numbers;Nine;E1 *;USB;;=8100@1000 =8200;\nmarker;Marks;Mark *;CW;-;;\nmarker;One;Mark D;CW;;=7000;\n"
+               "other;Unknown hours;E1 Spy;AM;;irr =8000;\n"), "which lines");
+    SAME(guide(FEB(1, 9, 0)), "[Next ];tomorrow 10:00 Early 8000;tomorrow 11:00 Eleven 8100;Fri 12:00 Nine 8200.4;"
+                              "[All day];all day Marks 7000+2;all day One 7000;[No fixed times];no fixed times Unknown hours 8000;");
+    SAME(special_times("Marks", FEB(1, 9, 0)), "all day 6000  Mark D;all day 6000.1  Mark P;all day 7000  Mark D;");
+    SAME(special_times("One", FEB(1, 9, 0)), "all day 7000  ;");
+    CHECK(sp_flag(special("Marks", FEB(1, 9, 0))) == -1, "no flag for more than one country");
+    SAME(sp_country(special("Marks", FEB(1, 9, 0))), "");
+    SAME(sp_country(special("One", FEB(1, 9, 0))), "Russia");
+
+    /* The file's own times: left out where the list has them by now, on another day or in another season not */
+    CHECK(both("8000;1000-1010;Mo;POL;E1 Spy;E;;;1;;\n8300;0000-2400;irr;POL;E1 Spy;E;;;1;;\n",
+               "numbers;Spy;E1 *;USB;;;\r\n+8000;1005-1015;Mo,Tu;POL;Spy;E;;;1;;\r\n+8000;1005-1015;Tu;POL;Spy;E;;;1;;\r\n"
+               "+8300;1300-1310;;POL;Spy;E;;;1;;\r\nother;Alone;;CW;;;\r\n+14100;0000-2400;;XUU;Alone;-CW;;;1;;\r\n"
+               "+18110;0000-2400;;XUU;Alone;-CW;;;1;;\r\nother;Not there;E99 *;AM;;;\r\n"), "own times");
+    SAME(guide(FEB(1, 9, 0)), "[Next ];tomorrow 10:00 Spy 8000;[All day];all day Alone 14100+1;");
+    SAME(special_times("Spy", FEB(1, 9, 0)), "tomorrow 10:00 8000 Mo 10:00-10:10 ;Tue 10:05 8000 Tu 10:05-10:15 ;"
+                                             "no fixed times 8300  ;");
+}
+
+static void test_special_broken(void) {
+    static const char *const nothing[] = {
+        "", "\n\n", "# only words\n", "numbers;Too short;X\n", "nonsense;Name;X *;USB;;;\n", "numbers;Name;X *;FT8;;;\n",
+        "+6000;0000-2400;;G;Name;E;;;1;;\n", "numbers;;X *;USB;;;\n", "numbers;Name;X *;USB;;;", "\x01\xFF\xFE;;;;;;;;\n;\n",
+    };
+
+    own_list("8000;1000-1010;;POL;Spy;E;;;1;;\n");
+    bc_world_open();
+    unlink(SPECIAL);
+    CHECK(!sp_open() && sp_stale(), "no file");
+    for (size_t i = 0; i < sizeof(nothing) / sizeof(nothing[0]); i++) {
+        own_special(nothing[i]);
+        CHECK(!sp_open() && sp_stale(), "nothing in it, %zu", i);
+    }
+    /* Broken lines among good ones */
+    own_special("numbers;Too short;X\nnumbers;Spy;Spy;USB;;-8000@ -x @ = /Q -9@9/Zz;Text\n+\n+abc;;;;\n+6000;0900-0910;;G;Spy;E;;;1;;\n"
+                "+6000;0900;;G;Spy;E;;;1;;\n+99999;0900-0910;;G;Spy;E;;;1;;");
+    CHECK(sp_open() && !sp_stale(), "the good lines of a broken file");
+    CHECK(strstr(guide(FEB(1, 8, 30)), "09:00 in 30 min Spy 6000;"), "its own time: %s", text);
+
+    /* No list of the world: the file's own times. The list is read again: open it first */
+    own_list("");
+    CHECK(sp_stale(), "the list was read again");
+    bc_world_close();
+    CHECK(!bc_world_open() && sp_open(), "no list");
+    SAME(guide(FEB(1, 8, 30)), "[Next ];09:00 in 30 min Spy 6000;");
+    sp_close();
+    CHECK(sp_stale(), "closed");
+}
+
+/* What the image has: every station with a time, a name and a text that fit; the modes as Global has them */
+static void test_special_shipped(void) {
+    int32_t        start = minute(2026, 12, 30, 0, 0);
+    const sp_row_t *r;
+    int            n, all, wrong = 0;
+
+    unlink(LIST);
+    broadcast_db_init();
+    bc_world_open();
+    ship_special();
+    CHECK(sp_open(), "the shipped file");
+    all = sp_kinds(start, &r);
+    CHECK(all > 40 && all < 80, "%d rows by kind", all);
+    for (int i = 0; i < all; i++) {
+        if (r[i].station < 0) continue;
+        CHECK(strlen(sp_name(r[i].station)) < 32 && sp_text(r[i].station)[0] && strlen(sp_text(r[i].station)) <= 90,
+              "%s: %s", sp_name(r[i].station), sp_text(r[i].station));
+        wrong += bc_part_of(r[i].hz) != BC_SW && bc_part_of(r[i].hz) != BC_MW;
+    }
+    /* Each hour of a week and one of July: the parts in order, what is on is on, a next one within a day unless it is
+     * the station's only row */
+    for (int h = 0; h < 14 * 24; h++) {
+        int32_t now = start + h * 60 + h % 60 + (h >= 7 * 24 ? 190 * 1440 : 0);
+
+        n = sp_guide(now, &r);
+        for (int i = 0; i < n; i++) {
+            int same = 0;
+
+            if (i) wrong += r[i].when < r[i - 1].when;
+            if (r[i].station < 0) continue;
+            for (int k = 0; k < n; k++) same += r[k].station == r[i].station;
+            if (r[i].when == SP_ON) wrong += r[i].start > now || r[i].stop <= now;
+            if (r[i].when == SP_NEXT) wrong += r[i].start <= now || (r[i].start >= now + 1440 && same > 1);
+            if (r[i].when == SP_NEXT && r[i - 1].station >= 0) wrong += r[i].start < r[i - 1].start;
+            wrong += r[i].freqs > 1 && !sp_row_has(&r[i], r[i].hz);
+        }
+        wrong += n < 50 || n > 150;
+    }
+    CHECK(!wrong, "%d wrong", wrong);
+
+    /* Hours the file has of its own: M01 on Thursdays by its winter's frequency; Bulgaria's an hour later in winter */
+    CHECK(strstr(guide(minute(2026, 12, 31, 17, 50)), "18:00 in 10 min M01 numbers in Morse 5320;"), "M01: %s", text);
+    CHECK(strstr(special_times("UM04 Bulgarian Morse", minute(2026, 12, 31, 7, 50)), "08:00 in 10 min 4735 08:00-08:15 ;"),
+          "UM04: %s", text);
+    CHECK(strstr(special_times("UM04 Bulgarian Morse", minute(2026, 7, 1, 6, 50)), "07:00 in 10 min 4735 07:00-07:15 ;"),
+          "UM04 in July: %s", text);
+
+    /* Global tunes these in the same mode */
+    struct tm utc = at(1, 12, 0);
+
+    bc_world_minute(&utc);
+    all = sp_kinds(start, &r);
+    static sp_row_t of[80];
+    memcpy(of, r, all * sizeof(*r));
+    for (int i = 0; i < all; i++) {
+        const bc_station_t *st;
+        bool               found = false;
+
+        if (of[i].station < 0) continue;
+        n = bc_world_stations(BC_WORLD, BC_ALL, false, &st);
+        for (int k = 0; k < n && !found; k++)
+            if (sp_is_named(of[i].station, st[k].name)) {
+                found = true;
+                CHECK(bc_time_mode(&st[k].first) == sp_mode(of[i].station), "%s: Global tunes mode %d, Special %d", st[k].name,
+                      bc_time_mode(&st[k].first), sp_mode(of[i].station));
+            }
+    }
+}
+
 static void bench(void) {
     struct tm           utc = at(1, 14, 0);
     const bc_country_t *c;
@@ -596,11 +917,23 @@ static void bench(void) {
     int                    a_n;
     const local_station_t *a = around_of("FN42", &a_n);
 
-    TIME("local, FN42", n = bc_local_rows(a, a_n, BC_ALL, rows, 600));
+    TIME("local, FN42", n = bc_local_rows(a, a_n, BC_ALL, clock_now, true, rows, 600));
     printf("  %d of %d\n", n, a_n);
+
+    const sp_row_t *r;
+    int32_t         m = clock_now / 60;
+
+    ship_special();
+    TIME("special, open", sp_open());
+    TIME("special, a new minute by time", n = sp_guide(++m, &r));
+    printf("  %d rows\n", n);
+    TIME("special, a new minute by kind", n = sp_kinds(++m, &r));
+    printf("  %d rows\n", n);
+    unlink(SPECIAL);
 }
 
 int main(int argc, char **argv) {
+    clock_now = (time_t)minute(2026, 12, 30, 18, 0) * 60;       /* day in all the US */
     if (argc > 1 && !strcmp(argv[1], "bench")) {
         bench();
         return 0;
@@ -611,8 +944,14 @@ int main(int argc, char **argv) {
     test_own();
     test_flat();
     test_shipped();
+    test_special();
+    test_special_lines();
+    test_special_broken();
+    test_special_shipped();
+    sp_close();
     bc_world_close();
     unlink(LIST);
+    unlink(SPECIAL);
     printf("%s: %d checks, %d failed\n", bad ? "FAILED" : "ok", cases, bad);
     return bad != 0;
 }

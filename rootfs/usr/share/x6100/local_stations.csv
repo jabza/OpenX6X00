@@ -2,7 +2,8 @@
 # Made by tools/local_stations/make_list.py
 # US: the FCC's FM Query and AM Query (US public data), 2026-12-30
 # UK: Ofcom, technical parameters of broadcast radio transmitters, 2026-11-11. Contains public sector information licensed under the Open Government Licence v3.0
-# kHz;latitude;longitude;kW;height in m;name;aerial: its loss from north on each 30 degrees, A 0 dB, B 2 dB ...
+# kHz;latitude;longitude;kW;height in m;name;aerial: its loss from north on each 30 degrees, A 0 dB, B 2 dB ...;
+# D there: sends by day only, N: by night only
 540;32.51;-96.57;1;;KDFT Ferris
 540;32.62;-92.06;4;;KMLB Monroe
 540;35.57;-105.17;5;;KNMX Las Vegas
@@ -27,7 +28,7 @@
 550;39.43;-97.66;5;;KFRM Salina
 550;33.39;-112.01;5;;KFYI Phoenix
 550;46.85;-100.54;5;;KFYR Bismarck
-550;37.18;-108.08;1.8;;KLLV Breen
+550;37.18;-108.08;1.8;;KLLV Breen;D
 550;20.79;-156.46;1;;KNUI Wailuku
 550;44.63;-123.19;5;;KOAC Corvallis
 550;40.55;-107.53;5;;KRAI Craig
@@ -242,7 +243,7 @@
 650;47.38;-93.02;10;;KDAH Nashwauk
 650;61.17;-149.83;50;;KENI Anchorage
 650;41.05;-104.83;8.5;;KGAB Orchard Valley
-650;29.69;-95.17;0.25;;KILT Pasadena
+650;29.69;-95.17;0.25;;KILT Pasadena;D
 650;39.29;-111.64;10;;KMTI Manti
 650;21.45;-158.06;10;;KPRP Honolulu
 650;38.48;-121.28;21.4;;KSTE Rancho Cordova
@@ -255,33 +256,33 @@
 660;33.04;-96.95;7.2;;KSKY Balch Springs
 660;35.89;-109.14;50;;KTNN Window Rock
 660;44.21;-123.18;10;;KXOR Junction City
-660;40.41;-79.85;1.4;;WAMO Wilkinsburg
+660;40.41;-79.85;1.4;;WAMO Wilkinsburg;D
 660;45.6;-94.14;10;;WBHR Sauk Rapids
 660;28.69;-81.35;3.5;;WDYZ Altamonte Springs
-660;34.87;-82.47;5;;WESC Greenville
+660;34.87;-82.47;5;;WESC Greenville;D
 660;40.86;-73.79;50;;WFAN New York
-660;36.92;-81.24;0.55;;WLOY Rural Retreat
-660;43.39;-82.83;1;;WMIC Sandusky
-660;39.13;-83.01;1;;WXIC Waverly
+660;36.92;-81.24;0.55;;WLOY Rural Retreat;D
+660;43.39;-82.83;1;;WMIC Sandusky;D
+660;39.13;-83.01;1;;WXIC Waverly;D
 660;30.6;-87.88;10;;WXQW Fairhope
 670;43.43;-116.33;50;;KBOI Boise
 670;59.04;-158.45;10;;KDLG Dillingham
-670;34.33;-93.56;5;;KHGZ Glenwood
+670;34.33;-93.56;5;;KHGZ Glenwood;D
 670;34.32;-118.72;5;;KIRN Simi Valley
 670;39.96;-104.73;50;;KLTT Commerce City
 670;36.38;-115.35;25;;KMZQ Las Vegas
 670;19.78;-155.09;5;;KPUA Hilo
-670;40.61;-77.58;5.4;;WLUI Lewistown
+670;40.61;-77.58;5.4;;WLUI Lewistown;D
 670;37.17;-76.9;12;;WRJR Claremont
 670;42.04;-87.87;50;;WSCR Chicago
 670;25.86;-80.48;50;;WWFE Miami
 680;71.26;-156.53;10;;KBRW Barrow
 680;39.83;-94.81;5;;KFEQ St. Joseph
-680;46.57;-111.91;5;;KKGR East Helena
+680;46.57;-111.91;5;;KKGR East Helena;D
 680;29.5;-98.83;50;;KKYX San Antonio
 680;37.55;-122.23;50;;KNBR San Francisco
-680;48.39;-119.53;5;;KOMW Omak
-680;47.06;-122.83;0.25;;KUTI Lacey
+680;48.39;-119.53;5;;KOMW Omak;D
+680;47.06;-122.83;0.25;;KUTI Lacey;D
 680;34.36;-103.22;0.5;;KWKA Clovis
 680;18.4;-65.95;10;;WAPA San Juan
 680;39.37;-76.86;50;;WCBM Baltimore
@@ -294,7 +295,7 @@
 680;40.88;-79.9;0.25;;WISR Butler
 680;38.32;-81.54;10;;WKAZ Charleston
 680;35.22;-90.04;8;;WMFS Memphis
-680;42.1;-83.33;2.5;;WNZK Dearborn Heights
+680;42.1;-83.33;2.5;;WNZK Dearborn Heights;N
 680;44.89;-91.38;2.5;;WOGO Hallie
 680;35.79;-78.76;50;;WPTF Raleigh
 680;42.49;-71.22;50;;WRKO Boston
@@ -309,12 +310,12 @@
 690;38.62;-90.17;1;;KSTL St. Louis
 690;31.97;-106.35;10;;KTSM El Paso
 690;38.3;-104.65;0.25;;KWRP Pueblo
-690;41.35;-73.11;3.2;;WADS Ansonia
+690;41.35;-73.11;3.2;;WADS Ansonia;D
 690;39.05;-79.01;3;;WELD Fisher
 690;33.45;-86.92;50;;WJOX Birmingham
-690;42.1;-83.33;2.5;;WNZK Dearborn Heights
+690;42.1;-83.33;2.5;;WNZK Dearborn Heights;D
 690;30.13;-81.7;50;;WOKV Jacksonville
-690;40.14;-75.56;1;;WPHE Phoenixville
+690;40.14;-75.56;1;;WPHE Phoenixville;D
 690;29.96;-89.96;9.1;;WQNO New Orleans
 690;44.08;-88.56;0.25;;WVCY Oshkosh
 690;36.63;-82.16;10;;WZAP Bristol
@@ -334,11 +335,11 @@
 700;36.46;-121.3;2.5;;KMBX Soledad
 700;30.19;-95.59;15;;KSEV Tomball
 700;47.61;-117.37;10;;KXLX Airway Heights
-700;31.44;-85.29;1.6;;WARB Dothan
-700;39.46;-77.32;5;;WDMV Walkersville
+700;31.44;-85.29;1.6;;WARB Dothan;D
+700;39.46;-77.32;5;;WDMV Walkersville;D
 700;39.35;-84.32;50;;WLW Cincinnati
-700;42.58;-72.28;2.5;;WQVD Orange-Athol
-700;35.76;-79.83;1;;WZOO Asheboro
+700;42.58;-72.28;2.5;;WQVD Orange-Athol;D
+700;35.76;-79.83;1;;WZOO Asheboro;D
 710;39.32;-94.5;10;;KCMO Kansas City
 710;32.68;-93.86;50;;KEEL Shreveport
 710;38.83;-121.32;25;;KFIA Carmichael
@@ -351,21 +352,21 @@
 710;25.97;-80.38;50;;WAQI Miami
 710;46.65;-92.15;10;;WDSM Superior
 710;18.17;-67.15;10;;WKJB Mayaguez
-710;34.86;-78.04;2.5;;WKOO Rose Hill
+710;34.86;-78.04;2.5;;WKOO Rose Hill;D
 710;30.72;-88.06;1;;WNTM Mobile
 710;40.8;-74.09;50;;WOR New York
-710;33.62;-80.78;1;;WPOG St. Matthews
-710;34.25;-85.16;1;;WROM Rome
-710;36.28;-88.34;0.75;;WTPR Paris
-710;32.22;-83.22;2.5;;WUFF Eastman
-710;35.98;-86.55;0.25;;WYJV Smyrna
+710;33.62;-80.78;1;;WPOG St. Matthews;D
+710;34.25;-85.16;1;;WROM Rome;D
+710;36.28;-88.34;0.75;;WTPR Paris;D
+710;32.22;-83.22;2.5;;WUFF Eastman;D
+710;35.98;-86.55;0.25;;WYJV Smyrna;D
 720;44.6;-123.13;10;;KFIR Sweet Home
 720;66.84;-162.57;10;;KOTZ Kotzebue
 720;29.53;-98.18;10;;KSAH Universal City
-720;35.25;-82.67;50;;WGCR Pisgah Forest
+720;35.25;-82.67;50;;WGCR Pisgah Forest;D
 720;42.01;-88.04;50;;WGN Chicago
-720;33.07;-84.96;7.97;;WGST Hogansville
-720;40.25;-76.87;2.2;;WHYF Shiremanstown
+720;33.07;-84.96;7.97;;WGST Hogansville;D
+720;40.25;-76.87;2.2;;WHYF Shiremanstown;D
 720;42.41;-71.09;5;;WJIB Cambridge
 720;28.92;-82.37;10;;WRZN Hernando
 730;32.76;-96.99;0.5;;KKDA Grand Prairie
@@ -405,7 +406,7 @@
 740;37.35;-108.54;1;;KVFC Cortez
 740;39.08;-104.71;3.3;;KVOR Colorado Springs
 740;36.56;-83.66;0.9;;WCXZ Harrogate
-740;44.97;-92.67;5;;WDGY Hudson
+740;44.97;-92.67;5;;WDGY Hudson;D
 740;35.34;-86.2;0.25;;WHMT Tullahoma
 740;18.35;-66.23;10;;WIAC San Juan
 740;39.88;-75.41;1;;WJFP Chester
@@ -419,69 +420,69 @@
 740;38.7;-88.08;0.25;;WVLN Olney
 740;28.48;-81.66;50;;WYGM Orlando
 750;31.78;-106.28;10;;KAMA El Paso
-750;37.69;-92.69;5;;KBNN Lebanon
+750;37.69;-92.69;5;;KBNN Lebanon;D
 750;47.64;-114.12;50;;KERR Polson
 750;61.34;-150.04;50;;KFQD Anchorage
-750;29.89;-90.08;0.25;;KKNO Gretna
+750;29.89;-90.08;0.25;;KKNO Gretna;D
 750;41.13;-97.99;10.5;;KMMJ Grand Island
 750;39.57;-110.8;10;;KOAL Price
-750;34.04;-96.43;0.22;;KSEO Durant
+750;34.04;-96.43;0.22;;KSEO Durant;D
 750;45.4;-122.45;50;;KXTG Portland
-750;35.79;-78.62;0.5;;WAUG New Hope
-750;39.31;-76.49;0.8;;WBMD Baltimore
-750;41.48;-75.49;1.6;;WGMF Olyphant
-750;41.56;-87.16;15;;WNDZ Portage
-750;37.14;-88.65;0.5;;WRIK Brookport
+750;35.79;-78.62;0.5;;WAUG New Hope;D
+750;39.31;-76.49;0.8;;WBMD Baltimore;D
+750;41.48;-75.49;1.6;;WGMF Olyphant;D
+750;41.56;-87.16;15;;WNDZ Portage;D
+750;37.14;-88.65;0.5;;WRIK Brookport;D
 750;33.84;-84.25;50;;WSB Atlanta
 760;39.04;-94.51;6;;KCCV Overland Park
 760;40.01;-104.94;50;;KDFD Thornton
 760;40.8;-124.13;0.5;;KEJY Eureka
 760;32.84;-117.03;5;;KGB San Diego
 760;21.29;-157.86;10;;KGU Honolulu
-760;34.83;-92.21;10;;KMTL Sherwood
+760;34.83;-92.21;10;;KMTL Sherwood;D
 760;29.45;-98.31;50;;KTKR San Antonio
 760;44.95;-73.43;35;;WCHP Champlain
-760;35.79;-81.72;3.5;;WCIS Morganton
-760;35.93;-77.57;1;;WCPS Tarboro
+760;35.79;-81.72;3.5;;WCIS Morganton;D
+760;35.93;-77.57;1;;WCPS Tarboro;D
 760;27;-80.19;3;;WEFL Tequesta
-760;36.14;-86.76;1;;WENO Nashville
-760;35.99;-83.84;2.4;;WETR Knoxville
+760;36.14;-86.76;1;;WENO Nashville;D
+760;35.99;-83.84;2.4;;WETR Knoxville;D
 760;42.17;-83.21;50;;WJR Detroit
 760;28.03;-82.28;10;;WLCC Brandon
 760;18.19;-67.16;5;;WORA Mayaguez
-760;33.59;-86.47;1;;WURL Moody
-760;42.25;-72.08;25;;WVNE Leicester
+760;33.59;-86.47;1;;WURL Moody;D
+760;42.25;-72.08;25;;WVNE Leicester;D
 770;46.4;-105.78;10;;KATL Miles City
 770;37.8;-120.88;50;;KCBC Manteca
 770;33.03;-96.58;10;;KCBI Garland
 770;61.11;-146.26;9.7;;KCHU Valdez
 770;35.2;-106.61;50;;KKOB Albuquerque
 770;47.39;-122.42;50;;KTTH Seattle
-770;45;-93.19;5;;KUOM Minneapolis
+770;45;-93.19;5;;KUOM Minneapolis;D
 770;40.88;-74.07;50;;WABC New York
-770;39.43;-82.2;1;;WAIS Buchtel
-770;37.89;-84.53;1;;WCGW Nicholasville
-770;38.62;-90.08;1;;WEW St. Louis
-770;40.29;-79.7;0.75;;WKFB Jeannette
-770;34.93;-79.79;5;;WLWL Rockingham
-770;43.22;-78.95;13;;WTOR Youngstown
-770;34.75;-86.8;7;;WVNN Athens
-770;37.08;-81.77;5;;WYRV Cedar Bluff
+770;39.43;-82.2;1;;WAIS Buchtel;D
+770;37.89;-84.53;1;;WCGW Nicholasville;D
+770;38.62;-90.08;1;;WEW St. Louis;D
+770;40.29;-79.7;0.75;;WKFB Jeannette;D
+770;34.93;-79.79;5;;WLWL Rockingham;D
+770;43.22;-78.95;13;;WTOR Youngstown;D
+770;34.75;-86.8;7;;WVNN Athens;D
+770;37.08;-81.77;5;;WYRV Cedar Bluff;D
 780;34.86;-111.82;5;;KAZM Sedona
 780;39.68;-119.8;50;;KKOH Reno
 780;38.82;-104.78;0.5;;KLVG Fountain
 780;64.49;-165.3;25;;KNOM Nome
-780;36.08;-97.05;0.25;;KSPI Stillwater
-780;38.98;-77.11;12;;WAVA Arlington
+780;36.08;-97.05;0.25;;KSPI Stillwater;D
+780;38.98;-77.11;12;;WAVA Arlington;D
 780;42.04;-87.87;45;;WBBM Chicago
 780;35.28;-78.6;7;;WCKB Dunn
-780;32.39;-90.16;4.4;;WIIN Ridgeland
-780;42.03;-97.5;1;;WJAG Norfolk
-780;36.16;-85.52;1;;WPTN Cookeville
-780;35.35;-81.9;10;;WWOL Forest City
+780;32.39;-90.16;4.4;;WIIN Ridgeland;D
+780;42.03;-97.5;1;;WJAG Norfolk;D
+780;36.16;-85.52;1;;WPTN Cookeville;D
+780;35.35;-81.9;10;;WWOL Forest City;D
 780;46.34;-67.82;5;;WXME Monticello
 790;34.02;-118.35;6.6;;KABC Los Angeles
-790;36.11;-115;0.5;;KBET Winchester
+790;36.11;-115;0.5;;KBET Winchester;D
 790;29.92;-95.46;5;;KBME Houston
 790;62.11;-145.54;5;;KCAM Glennallen
 790;46.72;-96.8;5;;KFGO Fargo
@@ -519,7 +520,7 @@
 790;43.95;-75.95;1;;WTNY Watertown
 790;33.19;-87.59;5;;WTSK Tuscaloosa
 790;33.31;-81.08;1;;WVCD Bamberg-Denmark
-800;33.13;-91.95;0.24;;KAGH Crossett
+800;33.13;-91.95;0.24;;KAGH Crossett;D
 800;35.35;-118.99;1;;KBFP Bakersfield
 800;42.64;-111.61;10;;KBRV Soda Springs
 800;35.86;-101.93;0.25;;KDDD Dumas
@@ -556,27 +557,27 @@
 810;40.03;-104.82;2.2;;KLVZ Brighton
 810;37.53;-122.1;50;;KSFO San Francisco
 810;35.7;-105.97;5;;KSWV Santa Fe
-810;47.36;-119.48;50;;KTBI Ephrata
+810;47.36;-119.48;50;;KTBI Ephrata;D
 810;31.48;-102.34;1;;KXOI Crane
 810;29.31;-98.51;0.25;;KYTY Somerset
 810;33.85;-85.76;50;;WCKA Jacksonville
-810;40.36;-79.81;1;;WEDO McKeesport
-810;37.58;-83.41;5;;WEKG Jackson
+810;40.36;-79.81;1;;WEDO McKeesport;D
+810;37.58;-83.41;5;;WEKG Jackson;D
 810;42.79;-74.01;50;;WGY Schenectady
 810;39.31;-94.58;50;;WHB Kansas City
 810;45.49;-89.73;0.94;;WJJQ Tomahawk
 810;18.36;-66.14;50;;WKVM San Juan
 810;35.84;-86.42;5;;WMGC Murfreesboro
-810;43.12;-85.58;3.6;;WMJH Rockford
-810;37.13;-80.62;4.2;;WPIN Dublin
+810;43.12;-85.58;3.6;;WMJH Rockford;D
+810;37.13;-80.62;4.2;;WPIN Dublin;D
 810;28.57;-81.43;2;;WRSO Orlovista
 810;31.87;-89.69;50;;WSJC Magee
-810;39.73;-86.19;0.25;;WSYW Indianapolis
-810;33.15;-80.56;5;;WWOS Walterboro
-810;38.97;-76.51;0.25;;WYRE Annapolis
-810;34.28;-83.12;0.23;;WYZI Royston
+810;39.73;-86.19;0.25;;WSYW Indianapolis;D
+810;33.15;-80.56;5;;WWOS Walterboro;D
+810;38.97;-76.51;0.25;;WYRE Annapolis;D
+810;34.28;-83.12;0.23;;WYZI Royston;D
 810;42.92;-90.14;0.25;;WZRK Dodgeville
-810;30.87;-83.25;2.5;;WZYN Hahira
+810;30.87;-83.25;2.5;;WZYN Hahira;D
 820;64.81;-147.5;10;;KCBF Fairbanks
 820;47.43;-122.47;50;;KGNW Burien-Seattle
 820;40.33;-112.07;50;;KUTR Taylorsville
@@ -587,7 +588,7 @@
 820;40.75;-74.1;10;;WNYC New York
 820;42.15;-76.85;4.1;;WPGO Horseheads
 820;39.41;-77.47;4.3;;WSHE Frederick
-820;37.96;-87.67;0.25;;WSWI Evansville
+820;37.96;-87.67;0.25;;WSWI Evansville;D
 820;39.91;-83.06;6.5;;WVSG Columbus
 820;27.91;-82.78;50;;WWBA Largo
 828;52.54;-2.14;0.2;;BBC Asian Network
@@ -597,16 +598,16 @@
 830;33.93;-117.62;50;;KLAA Orange
 830;39.21;-121.01;5;;KNCO Grass Valley
 830;55.35;-160.47;1;;KSDP Sand Point
-830;42.87;-106.2;25;;KUYO Evansville
+830;42.87;-106.2;25;;KUYO Evansville;D
 830;25.77;-80.42;4.1;;WACC Hialeah
 830;45.18;-93.35;50;;WCCO Minneapolis
 830;42.25;-71.93;50;;WCRN Worcester
 830;40.52;-76.12;20;;WEEU Reading
-830;41.42;-80.73;1;;WKTX Cortland
-830;43.56;-84.75;1;;WMMI Shepherd
+830;41.42;-80.73;1;;WKTX Cortland;D
+830;43.56;-84.75;1;;WMMI Shepherd;D
 830;36.21;-86.87;2.5;;WQZQ Goodlettsville
 830;36.2;-80.21;50;;WTRU Kernersville
-830;35.12;-90.02;3;;WUMY Memphis
+830;35.12;-90.02;3;;WUMY Memphis;D
 837;52.62;-1.13;0.7;;BBC Asian Network
 840;35.01;-106.72;1.8;;KDNF Belen
 840;44.08;-123.11;1;;KKNX Eugene
@@ -614,40 +615,40 @@
 840;37.71;-120.73;5;;KMPH Modesto
 840;60.51;-151.27;5;;KPEN Kenai
 840;45.98;-123.92;1;;KSWB Seaside
-840;41.78;-96.68;5;;KTIC West Point
+840;41.78;-96.68;5;;KTIC West Point;D
 840;26.32;-98.1;5;;KVJY Pharr
-840;31.38;-92.47;8;;KWDF Ball
+840;31.38;-92.47;8;;KWDF Ball;D
 840;36.4;-114.92;50;;KXNT North Las Vegas
-840;30.76;-88.11;10;;WBHY Mobile
-840;34.21;-80.83;50;;WCEO Columbia
+840;30.76;-88.11;10;;WBHY Mobile;D
+840;34.21;-80.83;50;;WCEO Columbia;D
 840;38.26;-85.43;50;;WHAS Louisville
-840;30.8;-83.94;10;;WHGH Thomasville
-840;38.9;-75.85;1;;WKDI Denton
-840;38.27;-78.41;8.2;;WKTR Earlysville
-840;40.97;-75.19;0.25;;WPCO Stroudsburg
-840;28.74;-80.88;1;;WPGS Mims
+840;30.8;-83.94;10;;WHGH Thomasville;D
+840;38.9;-75.85;1;;WKDI Denton;D
+840;38.27;-78.41;8.2;;WKTR Earlysville;D
+840;40.97;-75.19;0.25;;WPCO Stroudsburg;D
+840;28.74;-80.88;1;;WPGS Mims;D
 840;41.69;-72.73;1;;WRYM New Britain
 840;18.05;-65.87;5;;WXEW Yabucoa
 850;29.66;-95.67;10;;KEYH Houston
-850;38.52;-90.24;3.8;;KFUO Clayton
+850;38.52;-90.24;3.8;;KFUO Clayton;D
 850;47.23;-122.39;10;;KHHO Tacoma
 850;19.69;-155.05;5;;KHLO Hilo
 850;64.49;-165.31;50;;KICY Nome
-850;33.28;-96.82;5;;KJON Carrollton
+850;33.28;-96.82;5;;KJON Carrollton;D
 850;39.51;-104.77;50;;KOA Denver
 850;18.4;-67.16;5;;WABA Aguadilla
-850;41.29;-73.49;2.5;;WAXB Ridgefield
+850;41.29;-73.49;2.5;;WAXB Ridgefield;D
 850;42.28;-71.27;50;;WEEI Boston
 850;26.54;-80.74;50;;WFTL West Palm Beach
 850;35.79;-78.76;9;;WKIX Raleigh
 850;41.32;-81.73;50;;WKNR Cleveland
-850;34.95;-88.88;0.94;;WLRC Walnut
+850;34.95;-88.88;0.94;;WLRC Walnut;D
 850;32.47;-81.83;1;;WPTB Statesboro
-850;46.66;-92.21;50;;WQRM Duluth
+850;46.66;-92.21;50;;WQRM Duluth;D
 850;29.64;-82.42;0.086;;WRUF Gainesville
 850;43.13;-86.26;1;;WSMZ Muskegon
 850;37.06;-76.69;50;;WTAR Norfolk
-850;35.76;-83.98;1;;WVLZ Maryville
+850;35.76;-83.98;1;;WVLZ Maryville;D
 850;42.66;-77.12;1;;WYLF Penn Yan
 860;30.88;-102.89;0.25;;KFST Fort Stockton
 860;40.71;-111.93;10;;KKAT Salt Lake City
@@ -661,7 +662,7 @@
 860;41.44;-91.08;0.25;;KWPC Muscatine
 860;35.93;-81.17;0.25;;WACB Taylorsville
 860;40.49;-79.98;1;;WAOB Millvale
-860;36.7;-77.55;1;;WEVA Emporia
+860;36.7;-77.55;1;;WEVA Emporia;D
 860;34.52;-79.11;1;;WFMO Fairmont
 860;39.31;-76.49;2.5;;WFSI Baltimore
 860;28;-82.7;5;;WGUL Dunedin
@@ -672,21 +673,21 @@
 860;42.21;-73.34;2.7;;WSBS Great Barrington
 860;37.85;-87.54;0.5;;WSON Henderson
 860;35.95;-85.48;0.95;;WTZX Sparta
-860;40.15;-75.37;10;;WWDB Philadelphia
-870;40.26;-94.16;0.93;;KAAN Bethany
-870;32.6;-97.26;1;;KFJZ Fort Worth
+860;40.15;-75.37;10;;WWDB Philadelphia;D
+870;40.26;-94.16;0.93;;KAAN Bethany;D
+870;32.6;-97.26;1;;KFJZ Fort Worth;D
 870;46.23;-119.13;10;;KFLD Pasco
 870;40.61;-104.69;1.2;;KJMP Pierce
 870;46.93;-95.01;50;;KPRM Park Rapids
 870;34.14;-118.23;50;;KRLA Glendale
-870;37.33;-78.39;1;;WFLO Farmville
+870;37.33;-78.39;1;;WFLO Farmville;D
 870;42.47;-76.37;5;;WHCU Ithaca
-870;42.71;-84.48;10;;WKAR East Lansing
-870;37.51;-86.29;0.5;;WMTL Leitchfield
-870;36.46;-82.45;10;;WPWT Colonial Heights
+870;42.71;-84.48;10;;WKAR East Lansing;D
+870;37.51;-86.29;0.5;;WMTL Leitchfield;D
+870;36.46;-82.45;10;;WPWT Colonial Heights;D
 870;18.35;-66.2;5;;WQBS San Juan
-870;35.27;-80.86;5;;WTCG Mount Holly
-870;39.49;-88.96;0.5;;WTIM Assumption
+870;35.27;-80.86;5;;WTCG Mount Holly;D
+870;39.49;-88.96;0.5;;WTIM Assumption;D
 870;29.84;-90.13;50;;WWL New Orleans
 873;52.74;0.39;0.25;;BBC Radio Norfolk;BAAAAABCDEDC
 880;35.64;-109.02;10;;KHAC Tse Bonito
@@ -703,33 +704,33 @@
 880;38.76;-89.66;1.7;;WIJR Highland
 880;36.21;-86.82;2.5;;WMDB Nashville
 880;44.84;-91.85;10;;WMEQ Menomonie
-880;35.55;-82.47;5;;WPEK Fairview
-880;36.04;-80.18;1.8;;WPIP Winston-Salem
-880;39.94;-83.02;23;;WRFD Columbus-Worthington
-880;34.98;-78.3;1;;WRRZ Clinton
-880;37.17;-79.63;0.9;;WSLK Moneta
+880;35.55;-82.47;5;;WPEK Fairview;D
+880;36.04;-80.18;1.8;;WPIP Winston-Salem;D
+880;39.94;-83.02;23;;WRFD Columbus-Worthington;D
+880;34.98;-78.3;1;;WRRZ Clinton;D
+880;37.17;-79.63;0.9;;WSLK Moneta;D
 880;25.75;-80.55;4;;WXBN Sweetwater
 882;51.16;-3.35;10;;BBC Radio Wales;ABBCDCDCCCBB
 890;59.67;-151.45;10;;KBBI Homer
 890;38.82;-104.78;2.5;;KCEG Fountain
 890;37.7;-113.18;25;;KDXU St. George
 890;35.15;-120.52;5;;KIHC Arroyo Grande
-890;39.06;-94.51;1;;KMVG Gladstone
-890;46.61;-97.13;1.8;;KQLX Lisbon
+890;39.06;-94.51;1;;KMVG Gladstone;D
+890;46.61;-97.13;1.8;;KQLX Lisbon;D
 890;38.51;-121.58;10;;KSAC Olivehurst
-890;35.57;-97.47;1;;KTLR Oklahoma City
-890;32.29;-95.98;20;;KTXV Mabank
+890;35.57;-97.47;1;;KTLR Oklahoma City;D
+890;32.29;-95.98;20;;KTXV Mabank;D
 890;27.55;-99.37;10;;KVOZ Del Mar Hills
 890;43.46;-116.24;50;;KYWN Meridian
 890;42.25;-71.42;25;;WAMG Dedham
-890;34.11;-81.07;50;;WBAJ Blythewood
+890;34.11;-81.07;50;;WBAJ Blythewood;D
 890;18.2;-65.71;0.25;;WFAB Ceiba
-890;39.88;-77.34;0.89;;WFKJ Cashtown
-890;31.52;-89.24;10;;WHJA Laurel
-890;36.34;-78.37;1;;WHNC Henderson
-890;37.13;-80.62;10;;WKNV Fairlawn
+890;39.88;-77.34;0.89;;WFKJ Cashtown;D
+890;31.52;-89.24;10;;WHJA Laurel;D
+890;36.34;-78.37;1;;WHNC Henderson;D
+890;37.13;-80.62;10;;WKNV Fairlawn;D
 890;41.56;-87.85;50;;WLS Chicago
-890;34.57;-86.91;2.5;;WYAM Hartselle
+890;34.57;-86.91;2.5;;WYAM Hartselle;D
 900;34.03;-117.73;5;;KALI West Covina
 900;36.69;-119.68;1;;KBIF Fresno
 900;38.87;-91.95;1;;KFAL Fulton
@@ -862,7 +863,7 @@
 920;35.52;-82.81;0.5;;WPTL Canton
 920;37.15;-82.77;4.2;;WTCW Whitesburg
 920;38.57;-77.34;7;;WURA Quantico
-920;31.71;-86.22;0.45;;WXKD Brantley
+920;31.71;-86.22;0.45;;WXKD Brantley;D
 920;39.47;-80.21;5;;WZST Fairmont
 930;35.19;-111.68;5;;KAFF Flagstaff
 930;42.44;-123.36;5;;KAGI Grants Pass
@@ -897,7 +898,7 @@
 930;35.56;-97.51;5;;WKY Oklahoma City
 930;44.61;-90.04;5;;WLBL Auburndale
 930;27.36;-82.38;5;;WLSS Sarasota
-930;30.91;-84.55;5;;WMGR Bainbridge
+930;30.91;-84.55;5;;WMGR Bainbridge;D
 930;38.93;-75.49;0.5;;WNCL Milford
 930;41.27;-82;1;;WNCR Elyria
 930;40.85;-74.18;5;;WPAT Paterson
@@ -939,7 +940,7 @@
 940;38.37;-88.92;5;;WMIX Mount Vernon
 940;37.3;-82.12;5;;WNRG Grundy
 940;42.05;-71.83;1;;WQVR Webster
-940;45.69;-91.97;1;;WXNK Shell Lake
+940;45.69;-91.97;1;;WXNK Shell Lake;D
 940;29.9;-90;10;;WYLD New Orleans
 945;51.27;1.09;0.001;;Canterbury Hospital Radio
 950;38.86;-121.03;5;;KAHI Auburn
@@ -961,7 +962,7 @@
 950;38.52;-92.18;5;;KWOS Jefferson City
 950;34.98;-90.86;5;;KXJK Forrest City
 950;35.91;-86.91;5;;WAKM Franklin
-950;38.39;-81.71;1;;WBES Charleston
+950;38.39;-81.71;1;;WBES Charleston;D
 950;33.21;-80.06;10;;WCDC Moncks Corner
 950;43.74;-87.82;0.5;;WCLB Sheboygan
 950;39.04;-77.2;2.5;;WCTN Potomac-Cabin John
@@ -1033,7 +1034,7 @@
 970;35.45;-118.95;1;;KHTY Bakersfield
 970;32.8;-97.3;1;;KHVN Fort Worth
 970;41.16;-100.88;5;;KJLT North Platte
-970;42.6;-113.72;1;;KKRK Rupert
+970;42.6;-113.72;1;;KKRK Rupert;D
 970;35.85;-90.73;1;;KNEA Jonesboro
 970;36.01;-115.24;5;;KNIH Paradise
 970;33.69;-116.16;5;;KNWZ Coachella
@@ -1088,7 +1089,7 @@
 980;43.52;-112.01;5;;KSPZ Ammon
 980;38.79;-112.01;10;;KSVC Richfield
 980;46.64;-120.6;5;;KTCR Selah
-980;39.5;-118.81;5;;KVLV Fallon
+980;39.5;-118.81;5;;KVLV Fallon;D
 980;40.8;-124.13;5;;KWSW Eureka
 980;34.25;-78;5;;WAAV Leland
 980;42.46;-85.73;1;;WAKV Otsego
@@ -1138,7 +1139,7 @@
 990;34.15;-85.69;1;;WEIS Centre
 990;40.03;-79.09;10;;WGGI Somerset
 990;29.96;-90.16;0.6;;WGSO New Orleans
-990;33.95;-83.97;2.5;;WISK Lawrenceville
+990;33.95;-83.97;2.5;;WISK Lawrenceville;D
 990;38.35;-86.94;1;;WITZ Jasper
 990;33.69;-87.82;1;;WLDX Fayette
 990;25.63;-80.52;7.5;;WMYM Kendall
@@ -1151,29 +1152,29 @@
 990;40.83;-81.56;0.25;;WTIG Massillon
 990;28.57;-81.46;50;;WTLN Orlando
 990;38.01;-84.15;1;;WWKY Winchester
-1000;29.57;-98.16;0.25;;KBIB Marion
+1000;29.57;-98.16;0.25;;KBIB Marion;D
 1000;33.23;-117.27;10;;KCEO Vista
-1000;35.17;-114.63;1;;KFLG Bullhead City
+1000;35.17;-114.63;1;;KFLG Bullhead City;D
 1000;35.05;-106.64;10;;KKIM Albuquerque
 1000;47.46;-122.44;50;;KNWN Seattle
 1000;43.49;-96.6;10;;KSOO Sioux Falls
-1000;31.85;-99.43;0.25;;KSTA Coleman
+1000;31.85;-99.43;0.25;;KSTA Coleman;D
 1000;35.36;-97.46;5.8;;KTOK Oklahoma City
-1000;41.32;-81.77;0.5;;WABQ Parma
-1000;42.52;-71.73;1;;WCMX Leominster
-1000;34.78;-86.65;1.1;;WDJL Huntsville
-1000;37.12;-79.29;1;;WGVY Altavista
-1000;36.31;-88.29;5;;WHNY Paris
-1000;40.16;-77.2;15;;WIOO Carlisle
+1000;41.32;-81.77;0.5;;WABQ Parma;D
+1000;42.52;-71.73;1;;WCMX Leominster;D
+1000;34.78;-86.65;1.1;;WDJL Huntsville;D
+1000;37.12;-79.29;1;;WGVY Altavista;D
+1000;36.31;-88.29;5;;WHNY Paris;D
+1000;40.16;-77.2;15;;WIOO Carlisle;D
 1000;26.94;-80.12;0.65;;WJBW Jupiter
-1000;30.54;-87.7;1;;WJNZ Robertsdale
-1000;32.83;-86.69;1;;WKLF Clanton
-1000;42.15;-76.85;5;;WLNL Horseheads
+1000;30.54;-87.7;1;;WJNZ Robertsdale;D
+1000;32.83;-86.69;1;;WKLF Clanton;D
+1000;42.15;-76.85;5;;WLNL Horseheads;D
 1000;41.54;-88.03;50;;WMVP Chicago
-1000;35.73;-78.6;1;;WRTG Garner
+1000;35.73;-78.6;1;;WRTG Garner;D
 1000;18.34;-64.94;5;;WVWI Charlotte Amalie
-1000;33.11;-90.04;5;;WXTN Benton
-1000;30.45;-85.04;5;;WYBT Blountstown
+1000;33.11;-90.04;5;;WXTN Benton;D
+1000;30.45;-85.04;5;;WYBT Blountstown;D
 1010;31.57;-97;10;;KBBW Waco
 1010;39.76;-93.56;0.25;;KCHI Chillicothe
 1010;35.81;-119.32;5;;KCHJ Delano
@@ -1183,7 +1184,7 @@
 1010;37.26;-95.77;0.25;;KIND Independence
 1010;37.83;-122.31;10;;KIQI San Francisco
 1010;29.9;-95.29;5;;KLAT Houston
-1010;45.48;-122.41;4.5;;KOOR Milwaukie
+1010;45.48;-122.41;4.5;;KOOR Milwaukie;D
 1010;43.14;-93.11;0.76;;KRNI Mason City
 1010;40.31;-103.59;25;;KSIR Brush
 1010;33.51;-112.22;23;;KXXT Tolleson
@@ -1203,7 +1204,7 @@
 1010;35.24;-88.24;0.25;;WORM Savannah
 1010;44.54;-89.6;1;;WPCN Stevens Point
 1010;35.39;-80.19;1;;WSPC Albemarle
-1010;36.86;-81.5;1;;WUKZ Marion
+1010;36.86;-81.5;1;;WUKZ Marion;D
 1010;35.28;-77.66;1;;WWMC Kinston
 1010;33.7;-84.29;50;;WXKG Atlanta
 1020;33.46;-104.5;50;;KCKN Roswell
@@ -1215,15 +1216,15 @@
 1020;34.03;-117.98;50;;KTNQ Los Angeles
 1020;61.48;-149.77;10;;KVNT Eagle River
 1020;47.16;-119.36;2;;KWIQ Moses Lake North
-1020;37.73;-89.26;1;;WCIL Carbondale
-1020;41.98;-73.52;2.5;;WHDD Sharon
+1020;37.73;-89.26;1;;WCIL Carbondale;D
+1020;41.98;-73.52;2.5;;WHDD Sharon;D
 1020;26.47;-80.2;4.7;;WLVJ Boynton Beach
 1020;18.15;-66.71;1;;WOQI Adjuntas
-1020;40.7;-89.53;1;;WPEO Peoria
-1020;34.47;-82.63;10;;WRIX Homeland Park
-1020;39.23;-74.68;1.9;;WWAC Ocean City-Somers Point
+1020;40.7;-89.53;1;;WPEO Peoria;D
+1020;34.47;-82.63;10;;WRIX Homeland Park;D
+1020;39.23;-74.68;1.9;;WWAC Ocean City-Somers Point;D
 1030;38;-100.9;2.5;;KBUF Holcomb
-1030;27.93;-97.26;50;;KCTA Corpus Christi
+1030;27.93;-97.26;50;;KCTA Corpus Christi;D
 1030;39.05;-94.24;5;;KCWJ Blue Springs
 1030;43.74;-124.08;50;;KDUN Reedsport
 1030;36.11;-94.18;6;;KFAY Farmington
@@ -1233,41 +1234,41 @@
 1030;32.35;-111.07;10;;KVOI Cortaro
 1030;42.28;-70.88;50;;WBZ Boston
 1030;44.87;-92.9;50;;WCTS Maplewood
-1030;36.18;-78.76;50;;WDRU Creedmoor
+1030;36.18;-78.76;50;;WDRU Creedmoor;D
 1030;34.49;-84.92;5;;WEBS Calhoun
-1030;36.93;-80.28;1;;WGFC Floyd
-1030;35.18;-89.94;50;;WGSF Memphis
-1030;42.6;-82.91;5;;WKEG Sterling Heights
-1030;35.14;-80.6;9.4;;WNOW Mint Hill
+1030;36.93;-80.28;1;;WGFC Floyd;D
+1030;35.18;-89.94;50;;WGSF Memphis;D
+1030;42.6;-82.91;5;;WKEG Sterling Heights;D
+1030;35.14;-80.6;9.4;;WNOW Mint Hill;D
 1030;42.25;-88.4;10;;WNVR Vernon Hills
 1030;28.68;-81.17;45;;WONQ Oviedo
-1030;38.81;-82.1;10;;WTHQ Point Pleasant
+1030;38.81;-82.1;10;;WTHQ Point Pleasant;D
 1030;36.13;-87.22;1;;WYCZ White Bluff
 1035;51.5;-0.36;2.5;;Lyca Gold
-1040;32.78;-96.73;3.3;;KGGR Dallas
+1040;32.78;-96.73;3.3;;KGGR Dallas;D
 1040;21.33;-157.89;10;;KLHT Honolulu
-1040;38.82;-104.78;15;;KPPF Monument
+1040;38.82;-104.78;15;;KPPF Monument;D
 1040;32.69;-117.12;0.36;;KURS San Diego
 1040;45.47;-122.66;2.2;;KXPD Tigard
 1040;40.51;-74.98;15;;WCHR Flemington
 1040;27.85;-82.77;3.6;;WHBO Pinellas Park
 1040;41.65;-93.35;50;;WHO Des Moines
-1040;36.04;-84.05;10;;WJBE Powell
-1040;38;-85.68;1.5;;WLCR Mt Washington
-1040;33.68;-84.03;50;;WPBS Conyers
-1040;36.13;-80.5;1.1;;WSGH Lewisville
+1040;36.04;-84.05;10;;WJBE Powell;D
+1040;38;-85.68;1.5;;WLCR Mt Washington;D
+1040;33.68;-84.03;50;;WPBS Conyers;D
+1040;36.13;-80.5;1.1;;WSGH Lewisville;D
 1040;25.84;-80.42;50;;WURN Miami
 1040;42.85;-77.71;27;;WYSL Avon
 1040;18.28;-67.17;9;;WZNA Moca
 1050;47.56;-122.36;5;;KBLE Seattle
 1050;33.99;-117.19;1.4;;KCAA Loma Linda
-1050;29.88;-96.04;0.41;;KCHN Brookshire
+1050;29.88;-96.04;0.41;;KCHN Brookshire;D
 1050;36.16;-96.05;1;;KGTO Tulsa
 1050;34.77;-92.29;1;;KJBN Little Rock
-1050;35.02;-118.92;10;;KJPG Frazier Park
+1050;35.02;-118.92;10;;KJPG Frazier Park;D
 1050;34.59;-98.35;0.25;;KKRX Lawton
 1050;44;-96.35;9.38;;KLOH Pipestone
-1050;36.43;-89.69;0.6;;KMIS Portageville
+1050;36.43;-89.69;0.6;;KMIS Portageville;D
 1050;46.4;-105.65;10;;KMTA Miles City
 1050;44.08;-123.11;5;;KORE Springfield-Eugene
 1050;38.73;-93.23;1;;KSIS Sedalia
@@ -1289,7 +1290,7 @@
 1050;39.04;-77.05;2;;WHFS Silver Spring
 1050;27.51;-81.42;1;;WJCM Sebring
 1050;44.25;-88.3;1;;WJOK Kaukauna
-1050;30.77;-86.59;3.1;;WJSB Crestview
+1050;30.77;-86.59;3.1;;WJSB Crestview;D
 1050;42.55;-87.89;0.25;;WLIP Kenosha
 1050;35.49;-81.27;1;;WLON Lincolnton
 1050;41.26;-77.03;1;;WLYC Williamsport
@@ -1308,35 +1309,35 @@
 1053;52.3;-2.11;500;;talkSPORT;BAABCDEFEFEC
 1053;52.63;1.4;18;;talkSPORT;CBAAAAABCCCC
 1060;37.23;-93.36;0.47;;KBFL Springfield
-1060;43.72;-116.53;10;;KBGN Caldwell
+1060;43.72;-116.53;10;;KBGN Caldwell;D
 1060;33.36;-111.97;5;;KDUS Tempe
 1060;40.54;-112.08;10;;KDYL South Salt Lake
-1060;43.68;-92.14;1;;KFIL Preston
+1060;43.68;-92.14;1;;KFIL Preston;D
 1060;39.57;-119.85;5;;KFOY Sparks
 1060;44.29;-100.34;10;;KGFX Pierre
-1060;19.69;-155.05;1;;KIPA Hilo
+1060;19.69;-155.05;1;;KIPA Hilo;D
 1060;36.16;-115.26;5;;KKVV Las Vegas
 1060;41.57;-98.92;1;;KNLV Ord
 1060;40.28;-104.94;50;;KRCN Longmont
 1060;37.3;-119.61;5;;KTNS Oakhurst
-1060;30.32;-97.65;2;;KTSN Lockhart
+1060;30.32;-97.65;2;;KTSN Lockhart;D
 1060;40.1;-75.25;50;;KYW Philadelphia
 1060;17.99;-66.48;5;;WCGB Juana Diaz
-1060;36.48;-81.09;1.1;;WCOK Sparta
+1060;36.48;-81.09;1.1;;WCOK Sparta;D
 1060;42.08;-86.47;3;;WHFB Benton Harbor
-1060;40.83;-81.43;15;;WILB Canton
+1060;40.83;-81.43;15;;WILB Canton;D
 1060;28.66;-80.92;50;;WIXC Titusville
-1060;37.03;-85.07;1;;WJKY Jamestown
+1060;37.03;-85.07;1;;WJKY Jamestown;D
 1060;34.26;-88.69;0.96;;WKMQ Tupelo
-1060;33.74;-85.25;15;;WKNG Tallapoosa
+1060;33.74;-85.25;15;;WKNG Tallapoosa;D
 1060;38.1;-88.56;2.5;;WMCL McLeansboro
-1060;35.99;-83.18;1;;WNPC Newport
+1060;35.99;-83.18;1;;WNPC Newport;D
 1060;36.09;-87.86;1;;WQMV Waverly
 1060;42.25;-71.42;50;;WQOM Natick
 1060;41.92;-89.06;0.25;;WRHL Rochelle
-1060;34.99;-80.52;4;;WXNC Monroe
+1060;34.99;-80.52;4;;WXNC Monroe;D
 1070;48.77;-104.55;5;;KATQ Plentywood
-1070;32.54;-93.72;0.25;;KBCL Bossier City
+1070;32.54;-93.72;0.25;;KBCL Bossier City;D
 1070;37.76;-97.33;10;;KFKB Wichita
 1070;39.63;-91.38;5;;KHMO Hannibal
 1070;43.43;-94.82;0.25;;KILR Estherville
@@ -1344,56 +1345,56 @@
 1070;33.86;-118.35;50;;KNX Los Angeles
 1070;27.78;-98.08;1;;KOPY Alice
 1070;46.4;-94.97;5;;KSKK Verndale
-1070;31.96;-102.07;2.5;;KWEL Midland
+1070;31.96;-102.07;2.5;;KWEL Midland;D
 1070;33.55;-86.91;50;;WAPI Birmingham
-1070;37.76;-81.24;10;;WBKW Beckley
+1070;37.76;-81.24;10;;WBKW Beckley;D
 1070;34.92;-82.46;50;;WCSZ Sans Souci
 1070;35.27;-90.02;50;;WDIA Memphis
 1070;36.81;-87.16;0.5;;WEKT Elkton
 1070;35.05;-85.36;50;;WFLI Lookout Mountain
 1070;39.96;-86.36;50;;WFNI Indianapolis
-1070;30.51;-84.34;10;;WFRF Tallahassee
-1070;35.92;-80.02;1;;WGOS High Point
+1070;30.51;-84.34;10;;WFRF Tallahassee;D
+1070;35.92;-80.02;1;;WGOS High Point;D
 1070;38.09;-78.51;5;;WINA Charlottesville
-1070;44.6;-73.46;5;;WJMP Plattsburgh
-1070;40.68;-74.48;0.25;;WKMB Stirling
+1070;44.6;-73.46;5;;WJMP Plattsburgh;D
+1070;40.68;-74.48;0.25;;WKMB Stirling;D
 1070;40.88;-76.82;10;;WKOK Sunbury
 1070;18.46;-66.76;0.61;;WMIA Arecibo
 1070;35.6;-77.43;5;;WNCT Greenville
 1070;30.58;-87.29;15;;WNVY Cantonment
 1070;43;-89.32;10;;WTSO Madison
 1070;26.89;-82.05;1.8;;WWCD Solana
-1070;43.61;-76.13;2.5;;WZUN Sandy Creek-Pulaski
+1070;43.61;-76.13;2.5;;WZUN Sandy Creek-Pulaski;D
 1071;54.93;-1.57;1;;talkSPORT
-1080;35.01;-105.92;2.5;;KEMR Moriarty
-1080;31.93;-111;1;;KGVY Green Valley
+1080;35.01;-105.92;2.5;;KEMR Moriarty;D
+1080;31.93;-111;1;;KGVY Green Valley;D
 1080;48.79;-98.37;1;;KNDK Langdon
-1080;41.02;-95.21;0.25;;KOAK Red Oak
+1080;41.02;-95.21;0.25;;KOAK Red Oak;D
 1080;61.12;-149.9;10;;KOAN Anchorage
 1080;32.89;-96.65;50;;KRLD Dallas
 1080;45.56;-122.48;50;;KRSK Portland
 1080;36.96;-121.98;10;;KSCO Santa Cruz
-1080;39.56;-110.78;10;;KSLL Price
+1080;39.56;-110.78;10;;KSLL Price;D
 1080;47.62;-116.72;10;;KVNI Coeur D'Alene
 1080;44.49;-93.11;1;;KYMN Northfield
-1080;36.8;-89.36;0.5;;KYMO East Prairie
-1080;33.91;-79.67;9;;WALD Johnsonville
-1080;34.02;-84.67;50;;WFTD Marietta
+1080;36.8;-89.36;0.5;;KYMO East Prairie;D
+1080;33.91;-79.67;9;;WALD Johnsonville;D
+1080;34.02;-84.67;50;;WFTD Marietta;D
 1080;28.47;-81.37;6;;WHOO Winter Park
-1080;34.84;-86.97;5;;WKAC Athens
-1080;36.78;-79.39;1;;WKBY Chatham
-1080;35.91;-81.56;5;;WKGX Lenoir
+1080;34.84;-86.97;5;;WKAC Athens;D
+1080;36.78;-79.39;1;;WKBY Chatham;D
+1080;35.91;-81.56;5;;WKGX Lenoir;D
 1080;38.31;-85.83;10;;WKJK Louisville
 1080;18.11;-66.14;0.25;;WLEY Cayey
 1080;41.64;-87.65;5;;WNWI Oak Lawn
-1080;43.03;-84.18;1;;WOAP Owosso
-1080;38.39;-82.7;1.8;;WOKT Cannonsburg
+1080;43.03;-84.18;1;;WOAP Owosso;D
+1080;38.39;-82.7;1.8;;WOKT Cannonsburg;D
 1080;25.75;-80.55;50;;WQOS Coral Gables
 1080;38.8;-89.9;0.5;;WRYT Edwardsville
 1080;41.78;-72.8;50;;WTIC Hartford
-1080;42.92;-78.78;1;;WUFO Amherst
-1080;36.44;-77.14;0.93;;WWDR Murfreesboro
-1080;40.6;-79.96;50;;WWNL Pittsburgh
+1080;42.92;-78.78;1;;WUFO Amherst;D
+1080;36.44;-77.14;0.93;;WWDR Murfreesboro;D
+1080;40.6;-79.96;50;;WWNL Pittsburgh;D
 1089;51.16;-3.35;80;;talkSPORT
 1089;51.47;0.26;0.004;;talkSPORT
 1089;51.73;-0.18;400;;talkSPORT;FJEBAAAACIHE
@@ -1401,46 +1402,46 @@
 1089;55.97;-3.82;125;;talkSPORT;DBAACIDBAACI
 1090;34.6;-92.22;50;;KAAY Little Rock
 1090;45.62;-111.09;5;;KBOZ Bozeman
-1090;39.29;-94.26;10;;KEXS Excelsior Springs
+1090;39.29;-94.26;10;;KEXS Excelsior Springs;D
 1090;39.66;-104.66;50;;KMXA Aurora
 1090;42.44;-92.3;1;;KNWS Waterloo
 1090;47.39;-122.42;50;;KPTR Seattle
-1090;43.06;-96.17;0.5;;KSOU Sioux Center
+1090;43.06;-96.17;0.5;;KSOU Sioux Center;D
 1090;48.39;-102.93;1.1;;KTGO Tioga
 1090;34.09;-101.64;5;;KVOP Plainview
-1090;45.54;-91.76;5;;WAQE Rice Lake
-1090;33.05;-84.14;1;;WBAF Barnesville
+1090;45.54;-91.76;5;;WAQE Rice Lake;D
+1090;33.05;-84.14;1;;WBAF Barnesville;D
 1090;39.38;-76.77;50;;WBAL Baltimore
 1090;42.33;-83.36;0.25;;WCAR Livonia
 1090;39.11;-88.56;0.64;;WCRA Effingham
-1090;34.16;-82.19;5.67;;WCZZ Greenwood
-1090;35.43;-84.52;1;;WENR Englewood
-1090;41.08;-85.08;2.5;;WFCV Fort Wayne
-1090;36.46;-82.45;10;;WHGG Kingsport
-1090;42.27;-71.04;2.6;;WILD Boston
-1090;43.28;-86.25;1;;WKBZ Muskegon
-1090;39.44;-83.86;1;;WKFI Wilmington
-1090;36.3;-80.37;1;;WKTE King
+1090;34.16;-82.19;5.67;;WCZZ Greenwood;D
+1090;35.43;-84.52;1;;WENR Englewood;D
+1090;41.08;-85.08;2.5;;WFCV Fort Wayne;D
+1090;36.46;-82.45;10;;WHGG Kingsport;D
+1090;42.27;-71.04;2.6;;WILD Boston;D
+1090;43.28;-86.25;1;;WKBZ Muskegon;D
+1090;39.44;-83.86;1;;WKFI Wilmington;D
+1090;36.3;-80.37;1;;WKTE King;D
 1090;18.08;-67.02;0.25;;WSOL San German
 1090;36.39;-86.17;1;;WTNK Hartsville
-1090;35.62;-78.41;9;;WTSB Selma
-1090;34.26;-86.28;0.5;;WWGC Albertville
+1090;35.62;-78.41;9;;WTSB Selma;D
+1090;34.26;-86.28;0.5;;WWGC Albertville;D
 1100;35.45;-118.95;4.2;;KAFY Bakersfield
 1100;29.56;-98.38;11;;KDRY Alamo Heights
 1100;37.63;-122.13;50;;KFAX San Francisco
 1100;33.8;-111.99;50;;KFNX Cave Creek
-1100;37.11;-94.28;5;;KJCW Webb City
+1100;37.11;-94.28;5;;KJCW Webb City;D
 1100;38.95;-108.42;50;;KNZZ Grand Junction
-1100;34.86;-106.69;1;;KRKE Peralta
+1100;34.86;-106.69;1;;KRKE Peralta;D
 1100;36.21;-115.16;22;;KWWN Las Vegas
-1100;31.05;-81.75;10;;WCGA Woodbine
-1100;40.62;-75.35;0.25;;WGPA Bethlehem
-1100;40.69;-73.61;10;;WHLI Hempstead
-1100;43.95;-88.99;2.5;;WISS Berlin
-1100;33.77;-84.28;4.5;;WJZA North Decatur
-1100;36.52;-86.89;1;;WSGI Springfield
+1100;31.05;-81.75;10;;WCGA Woodbine;D
+1100;40.62;-75.35;0.25;;WGPA Bethlehem;D
+1100;40.69;-73.61;10;;WHLI Hempstead;D
+1100;43.95;-88.99;2.5;;WISS Berlin;D
+1100;33.77;-84.28;4.5;;WJZA North Decatur;D
+1100;36.52;-86.89;1;;WSGI Springfield;D
 1100;41.28;-81.62;50;;WTAM Cleveland
-1100;44.15;-72.07;5;;WTWN Wells River
+1100;44.15;-72.07;5;;WTWN Wells River;D
 1100;46.76;-96.67;50;;WZFG Dilworth
 1107;50.85;-1.23;1;;talkSPORT
 1107;52.99;-0.12;1;;talkSPORT
@@ -1448,55 +1449,55 @@
 1110;61.63;-149.8;10;;KAGV Big Lake
 1110;20.82;-156.45;5;;KAOI Kihei
 1110;44.11;-121.25;10;;KBND Bend
-1110;32.82;-103.23;5;;KEJL Humble City
+1110;32.82;-103.23;5;;KEJL Humble City;D
 1110;41.12;-96;50;;KFAB Omaha
-1110;35.56;-92.46;5;;KGFL Clinton
+1110;35.56;-92.46;5;;KGFL Clinton;D
 1110;38.74;-121.21;5;;KLIB Roseville
 1110;48.28;-122.71;9;;KRPA Oak Harbor
-1110;29.38;-95.24;2.5;;KTEK Alvin
-1110;31.36;-92.45;2;;KTTP Pineville
-1110;33.33;-97.74;50;;KVTT Mineral Wells
+1110;29.38;-95.24;2.5;;KTEK Alvin;D
+1110;31.36;-92.45;2;;KTTP Pineville;D
+1110;33.33;-97.74;50;;KVTT Mineral Wells;D
 1110;34.11;-118;50;;KWVE Pasadena
-1110;32.97;-87.15;1;;WBIB Centreville
+1110;32.97;-87.15;1;;WBIB Centreville;D
 1110;35.13;-80.89;50;;WBT Charlotte
-1110;37.75;-84.21;0.34;;WCBR Richmond
+1110;37.75;-84.21;0.34;;WCBR Richmond;D
 1110;39.66;-83.94;5;;WGNZ Fairborn
-1110;36.88;-87.85;0.79;;WKDZ Cadiz
-1110;34.79;-89.42;1;;WKRA Holly Springs
-1110;42.76;-71.27;5;;WMVX Salem
-1110;30.86;-90.17;1;;WOMN Franklinton
-1110;41.83;-71.37;5;;WPMZ East Providence
-1110;42.92;-76.77;1;;WSFW Seneca Falls
-1110;34.99;-86.86;2.5;;WSLV Ardmore
-1110;41.28;-74.36;0.5;;WTBQ Warwick
-1110;27.92;-82.39;10;;WTIS Tampa
-1110;30.87;-87.77;10;;WTOF Bay Minette
-1110;35.61;-85.19;0.25;;WUAT Pikeville
-1110;42.55;-84.41;1;;WUNN Mason
+1110;36.88;-87.85;0.79;;WKDZ Cadiz;D
+1110;34.79;-89.42;1;;WKRA Holly Springs;D
+1110;42.76;-71.27;5;;WMVX Salem;D
+1110;30.86;-90.17;1;;WOMN Franklinton;D
+1110;41.83;-71.37;5;;WPMZ East Providence;D
+1110;42.92;-76.77;1;;WSFW Seneca Falls;D
+1110;34.99;-86.86;2.5;;WSLV Ardmore;D
+1110;41.28;-74.36;0.5;;WTBQ Warwick;D
+1110;27.92;-82.39;10;;WTIS Tampa;D
+1110;30.87;-87.77;10;;WTOF Bay Minette;D
+1110;35.61;-85.19;0.25;;WUAT Pikeville;D
+1110;42.55;-84.41;1;;WUNN Mason;D
 1110;18.22;-66.02;2.5;;WVJP Caguas
 1110;45.33;-84.93;10;;WWMN Petoskey
-1110;41.93;-88.01;4.2;;WXES Chicago
-1110;38.44;-82.01;1;;WYMW Hurricane
+1110;41.93;-88.01;4.2;;WXES Chicago;D
+1110;38.44;-82.01;1;;WYMW Hurricane;D
 1116;52.88;-1.56;1;;BBC Radio Derby;AAABBCCCBBAA
 1120;41.06;-112.07;10;;KANN Roy
-1120;39.27;-104.16;50;;KCRN Limon
-1120;36.31;-95.97;10;;KETU Catoosa
+1120;39.27;-104.16;50;;KCRN Limon;D
+1120;36.31;-95.97;10;;KETU Catoosa;D
 1120;38.72;-90.06;50;;KMOX St. Louis
 1120;43.96;-123.04;50;;KPNW Eugene
 1120;30.33;-97.51;5.6;;KTXW Manor
 1120;36.96;-121.49;5;;KZSJ San Martin
-1120;42.83;-78.8;1;;WBBF Buffalo
+1120;42.83;-78.8;1;;WBBF Buffalo;D
 1120;42.45;-71.43;5;;WBNW Concord
-1120;33.61;-85.86;0.5;;WHOG Hobson City
+1120;33.61;-85.86;0.5;;WHOG Hobson City;D
 1120;43;-74.69;10;;WKAJ Saint Johnsville
-1120;41.4;-79.66;1;;WKQW Oil City
+1120;41.4;-79.66;1;;WKQW Oil City;D
 1120;18.47;-66.84;2.6;;WMSW Hatillo
 1120;41.66;-72.95;1;;WPRX Bristol
-1120;34.72;-77.28;6;;WSME Camp Lejeune
-1120;35.84;-83.77;1;;WTLT Maryville
-1120;32.35;-90.34;10;;WTWZ Clinton
-1120;38.87;-76.9;50;;WUST Washington
-1120;33.76;-84.74;1;;WXJO Douglasville
+1120;34.72;-77.28;6;;WSME Camp Lejeune;D
+1120;35.84;-83.77;1;;WTLT Maryville;D
+1120;32.35;-90.34;10;;WTWZ Clinton;D
+1120;38.87;-76.9;50;;WUST Washington;D
+1120;33.76;-84.74;1;;WXJO Douglasville;D
 1130;35.74;-91.64;1;;KAAB Batesville
 1130;46.81;-100.74;10;;KBMR Bismarck
 1130;40.96;-91.58;0.25;;KILJ Mount Pleasant
@@ -1507,25 +1508,25 @@
 1130;36.48;-119.27;5;;KRDU Dinuba
 1130;32.85;-116.97;10;;KSDO San Diego
 1130;44.65;-93.39;50;;KTLK Minneapolis
-1130;29.32;-97.98;25;;KTMR Converse
+1130;29.32;-97.98;25;;KTMR Converse;D
 1130;32.71;-93.88;50;;KWKH Shreveport
-1130;32.45;-85.93;25;;WALQ Carrville
+1130;32.45;-85.93;25;;WALQ Carrville;D
 1130;40.81;-74.04;50;;WBBR New York
-1130;36.64;-88.32;1.5;;WBZB Murray
-1130;36.52;-79.77;1;;WCLW Eden
+1130;36.64;-88.32;1.5;;WBZB Murray;D
+1130;36.52;-79.77;1;;WCLW Eden;D
 1130;42.11;-83.2;50;;WDFN Detroit
 1130;34.26;-80.58;5;;WEAF Camden
-1130;39.75;-84.58;0.25;;WEDI Eaton
+1130;39.75;-84.58;0.25;;WEDI Eaton;D
 1130;39.51;-87.14;0.5;;WFNB Brazil
 1130;32.2;-80.72;1;;WHHW Hilton Head Island
 1130;42.76;-88.08;50;;WISN Milwaukee
-1130;34.28;-83.78;10;;WLBA Gainesville
+1130;34.28;-83.78;10;;WLBA Gainesville;D
 1130;18.02;-66.77;0.2;;WOIZ Guayanilla
-1130;35.36;-78.57;6.5;;WPYB Benson
-1130;30.39;-89.11;1;;WQFX Gulfport
-1130;37.96;-80.76;1;;WRRL Rainelle
+1130;35.36;-78.57;6.5;;WPYB Benson;D
+1130;30.39;-89.11;1;;WQFX Gulfport;D
+1130;37.96;-80.76;1;;WRRL Rainelle;D
 1130;27.91;-81.83;2.5;;WWBF Bartow
-1130;36.41;-86.45;2.3;;WYXE Gallatin
+1130;36.41;-86.45;2.3;;WYXE Gallatin;D
 1134;51.19;-1.72;0.001;;BFBS Gurkha Radio
 1134;51.35;-0.81;0.001;;BFBS Gurkha Radio
 1134;51.69;-1.3;0.001;;BFBS Gurkha Radio
@@ -1535,29 +1536,29 @@
 1140;39.24;-94.4;4;;KCXL Liberty
 1140;43.6;-116.25;10;;KGEM Boise
 1140;38.39;-121.2;50;;KHTK Sacramento
-1140;36.36;-94.35;5;;KLTK Centerton
+1140;36.36;-94.35;5;;KLTK Centerton;D
 1140;39.29;-102.26;1;;KNAB Burlington
 1140;33.86;-116.47;10;;KNWQ Palm Springs
-1140;37.14;-90.7;1;;KPWB Piedmont
-1140;35.39;-97.5;1;;KRMP Oklahoma City
+1140;37.14;-90.7;1;;KPWB Piedmont;D
+1140;35.39;-97.5;1;;KRMP Oklahoma City;D
 1140;60.52;-151.06;10;;KSLD Soldotna
-1140;35.63;-118.48;1;;KVLI Lake Isabella
+1140;35.63;-118.48;1;;KVLI Lake Isabella;D
 1140;43.48;-96.69;10;;KXRB Sioux Falls
-1140;30.34;-95.46;5;;KYOK Conroe
-1140;44.45;-108.05;10;;KZMQ Greybull
-1140;31.25;-90.42;1;;WAPF McComb
-1140;41.45;-85.26;0.25;;WAWK Kendallville
-1140;34.95;-86.65;15;;WBXR Hazel Green
-1140;42.73;-78.11;8;;WCJW Warsaw
-1140;36.87;-82.31;0.25;;WHNQ St. Paul
-1140;35.73;-84.35;1;;WLOD Loudon
+1140;30.34;-95.46;5;;KYOK Conroe;D
+1140;44.45;-108.05;10;;KZMQ Greybull;D
+1140;31.25;-90.42;1;;WAPF McComb;D
+1140;41.45;-85.26;0.25;;WAWK Kendallville;D
+1140;34.95;-86.65;15;;WBXR Hazel Green;D
+1140;42.73;-78.11;8;;WCJW Warsaw;D
+1140;36.87;-82.31;0.25;;WHNQ St. Paul;D
+1140;35.73;-84.35;1;;WLOD Loudon;D
 1140;30.51;-86.48;3;;WPNS Destin
 1140;25.77;-80.49;50;;WQBA Miami
 1140;18.36;-66.13;10;;WQII San Juan
-1140;35.57;-80.59;1;;WRNA China Grove
+1140;35.57;-80.59;1;;WRNA China Grove;D
 1140;37.4;-77.31;50;;WRVA Richmond
-1140;40.6;-89.63;5;;WVEL Pekin
-1140;42.94;-85.46;5;;WVHF Kentwood
+1140;40.6;-89.63;5;;WVEL Pekin;D
+1140;42.94;-85.46;5;;WVHF Kentwood;D
 1140;28.58;-81.42;5;;WVVO Orlando
 1150;42.22;-121.8;5;;KAGO Klamath Falls
 1150;45.63;-94.6;2.1;;KASM Albany
@@ -1583,9 +1584,9 @@
 1150;36.21;-83.33;4.5;;WCRK Morristown
 1150;41.2;-81.52;5;;WCUE Cuyahoga Falls
 1150;39.82;-75.53;5;;WDEL Wilmington
-1150;35.19;-88.59;1;;WDTM Selmer
+1150;35.19;-88.59;1;;WDTM Selmer;D
 1150;44.88;-91.39;5;;WEAQ Chippewa Falls
-1150;37.42;-81.62;5;;WELC Welch
+1150;37.42;-81.62;5;;WELC Welch;D
 1150;35.37;-78.01;5;;WGBR Goldsboro
 1150;37.73;-88.9;5;;WGGH Marion
 1150;35.07;-85.33;5;;WGOW Chattanooga
@@ -1630,7 +1631,7 @@
 1160;42.04;-87.87;50;;WYLL Chicago
 1170;32.9;-116.93;50;;KCBQ San Diego
 1170;44.04;-93.39;2.5;;KFOW Waseca
-1170;40.46;-104.91;1;;KJJD Windsor
+1170;40.46;-104.91;1;;KJJD Windsor;D
 1170;64.76;-147.33;50;;KJNP North Pole
 1170;37.38;-89.65;0.25;;KJXX Jackson
 1170;37.36;-121.87;50;;KLOK San Jose
@@ -1638,19 +1639,19 @@
 1170;48.78;-122.44;10;;KPUG Bellingham
 1170;35.21;-114.11;6;;KYET Golden Valley
 1170;26.08;-80.22;5;;WAVS Davie
-1170;35.02;-78.35;5;;WCLN Clinton
-1170;35.73;-81.15;7.7;;WCXN Claremont
-1170;33.97;-81.15;10;;WDEK Lexington
-1170;37.6;-84.84;1;;WDFB Junction City
-1170;43.64;-88.72;1;;WFDL Waupun
-1170;41.78;-70.01;0.67;;WFPB Orleans
+1170;35.02;-78.35;5;;WCLN Clinton;D
+1170;35.73;-81.15;7.7;;WCXN Claremont;D
+1170;33.97;-81.15;10;;WDEK Lexington;D
+1170;37.6;-84.84;1;;WDFB Junction City;D
+1170;43.64;-88.72;1;;WFDL Waupun;D
+1170;41.78;-70.01;0.67;;WFPB Orleans;D
 1170;32.45;-86.29;0.85;;WGMP Montgomery
-1170;28.71;-82.13;1;;WKFL Bushnell
+1170;28.71;-82.13;1;;WKFL Bushnell;D
 1170;17.98;-66.61;0.2;;WLEO Ponce
-1170;30.82;-89.51;1;;WRPM Poplarville
-1170;29.92;-81.39;0.71;;WSOS St. Augustine Beach
-1170;41.44;-74.07;0.8;;WWLE Cornwall
-1170;40.56;-74.59;0.6;;WWTR Bridgewater
+1170;30.82;-89.51;1;;WRPM Poplarville;D
+1170;29.92;-81.39;0.71;;WSOS St. Augustine Beach;D
+1170;41.44;-74.07;0.8;;WWLE Cornwall;D
+1170;40.56;-74.59;0.6;;WWTR Bridgewater;D
 1170;40.1;-80.87;50;;WWVA Wheeling
 1180;35.57;-119.32;10;;KGEO Wasco-Greenacres
 1180;30.14;-95.29;50;;KGOL Humble
@@ -1659,54 +1660,54 @@
 1180;48.2;-114.25;50;;KOFI Kalispell
 1180;45.36;-94.3;50;;KYES Rockville
 1180;41.27;-95.79;25;;KZOT Bellevue
-1180;35.05;-81.64;2.5;;WFGN Gaffney
-1180;40.14;-75.39;1;;WFYL King of Prussia
+1180;35.05;-81.64;2.5;;WFGN Gaffney;D
+1180;40.14;-75.39;1;;WFYL King of Prussia;D
 1180;37.95;-87.42;0.67;;WGAB Newburgh
 1180;35.14;-90.14;5;;WGUE Turrell
 1180;43.08;-77.72;50;;WHAM Rochester
 1180;32.3;-90.12;50;;WJNT Pearl
-1180;35.98;-83.82;10;;WKCE Knoxville
+1180;35.98;-83.82;10;;WKCE Knoxville;D
 1180;39.73;-90.2;1;;WLDS Jacksonville
-1180;41.53;-71.74;1.8;;WSKP Hope Valley
+1180;41.53;-71.74;1.8;;WSKP Hope Valley;D
 1180;42.01;-88.68;0.9;;WSQR Sycamore
-1180;42.65;-84.58;10;;WXLA Dimondale
-1180;34.47;-85.33;5;;WZQZ Trion
+1180;42.65;-84.58;10;;WXLA Dimondale;D
+1180;34.47;-85.33;5;;WZQZ Trion;D
 1190;34.28;-92.13;25;;KASZ White Hall
 1190;42.07;-92.92;0.25;;KDAO Marshalltown
 1190;39.06;-94.51;5;;KDMR Kansas City
-1190;38.13;-122.43;3;;KDYA Vallejo
+1190;38.13;-122.43;3;;KDYA Vallejo;D
 1190;45.42;-122.57;50;;KEX Portland
 1190;32.79;-96.95;50;;KFXR Dallas
 1190;33.94;-117.86;20;;KGBN Anaheim
-1190;43.53;-95;5;;KKOJ Jackson
+1190;43.53;-95;5;;KKOJ Jackson;D
 1190;33.49;-112.14;0.64;;KNUV Tolleson
-1190;36.41;-94.45;3;;KREB Gentry
+1190;36.41;-94.45;3;;KREB Gentry;D
 1190;39.96;-105.24;6.8;;KVCU Boulder
 1190;39.45;-98.08;2.3;;KVSV Beloit
 1190;35.05;-106.64;10;;KXKS Albuquerque
-1190;33.81;-84.35;25;;WAFS Atlanta
+1190;33.81;-84.35;25;;WAFS Atlanta;D
 1190;28.47;-81.37;4.7;;WAMT Pine Castle Sky Lake
 1190;18.35;-66.11;10;;WBMJ San Juan
-1190;34.48;-87.3;2.5;;WEUV Moulton
+1190;34.48;-87.3;2.5;;WEUV Moulton;D
 1190;34.96;-80.54;5;;WIXE Monroe
-1190;35.84;-88.9;0.42;;WJPJ Humboldt
+1190;35.84;-88.9;0.42;;WJPJ Humboldt;D
 1190;40.8;-74.1;10;;WLIB New York
-1190;30.32;-89.35;5;;WMEJ Bay St. Louis
+1190;30.32;-89.35;5;;WMEJ Bay St. Louis;D
 1190;39.04;-77.44;50;;WNDC Leesburg
 1190;43.16;-89.22;4.8;;WNWC Sun Prairie
 1190;41;-85.35;50;;WOWO Fort Wayne
-1190;30.76;-81.61;1.8;;WPAA St. Marys
+1190;30.76;-81.61;1.8;;WPAA St. Marys;D
 1190;26.82;-80.25;0.69;;WPSP Royal Palm Beach
-1190;44.35;-91.98;1;;WPVW Wabasha
+1190;44.35;-91.98;1;;WPVW Wabasha;D
 1190;42.69;-74.44;1;;WSDE Cobleskill
-1190;35.36;-85.38;5;;WSDQ Dunlap
+1190;35.36;-85.38;5;;WSDQ Dunlap;D
 1190;39.35;-80.04;0.25;;WVUS Grafton
 1200;46.72;-97.03;50;;KFNW West Fargo
 1200;36.66;-121.54;25;;KYAA Soquel
-1200;37.62;-93.4;1;;KYOO Bolivar
-1200;36.98;-89.08;1;;WBCE Wickliffe
-1200;36.21;-86.87;2;;WFCN Nashville
-1200;18.29;-66.9;0.25;;WGDL Lares
+1200;37.62;-93.4;1;;KYOO Bolivar;D
+1200;36.98;-89.08;1;;WBCE Wickliffe;D
+1200;36.21;-86.87;2;;WFCN Nashville;D
+1200;18.29;-66.9;0.25;;WGDL Lares;D
 1200;33.84;-78.78;6.5;;WMIR Atlantic Beach
 1200;42.16;-83.33;50;;WMUZ Taylor
 1200;38.4;-82.49;5;;WNRJ Huntington
@@ -1716,7 +1717,7 @@
 1200;36.13;-79.47;10;;WSML Graham
 1200;43.15;-76.13;1;;WTLA North Syracuse
 1200;40.94;-80.39;5;;WUZZ New Castle
-1200;36.22;-81.7;4.2;;WXIT Blowing Rock
+1200;36.22;-81.7;4.2;;WXIT Blowing Rock;D
 1200;42.29;-71.19;50;;WXKS Newton
 1210;36.68;-101.38;22;;KGYN Guymon
 1210;41.26;-105.55;10;;KHAT Laramie
@@ -1728,15 +1729,15 @@
 1210;42.72;-110.96;5;;KRSV Afton
 1210;26.25;-98.09;10;;KUBR San Juan
 1210;21.29;-157.86;1;;KZOO Honolulu
-1210;39.87;-80.13;5;;WANB Waynesburg
-1210;39.73;-84.21;1;;WDAO Dayton
+1210;39.87;-80.13;5;;WANB Waynesburg;D
+1210;39.73;-84.21;1;;WDAO Dayton;D
 1210;17.98;-66.3;5;;WHOY Salinas
 1210;38.48;-89.15;10;;WILY Centralia
-1210;44.56;-85.59;10;;WJNL Kingsley
+1210;44.56;-85.59;10;;WJNL Kingsley;D
 1210;35.26;-89.83;10;;WMPS Bartlett
 1210;25.9;-80.36;47;;WNMA Miami Springs
 1210;39.98;-74.99;50;;WPHT Philadelphia
-1210;36.62;-85.09;10;;WSBI Static
+1210;36.62;-85.09;10;;WSBI Static;D
 1210;32.29;-86.22;10;;WTXK Pike Road
 1220;36.72;-93.24;1;;KCAX Branson
 1220;46.12;-98.09;1;;KDDR Oakes
@@ -1771,7 +1772,7 @@
 1220;36.84;-82.74;1;;WLSD Big Stone Gap
 1220;31.89;-90.4;0.164;;WOEG Hazlehurst
 1220;28.32;-81.4;1;;WOTS Kissimmee
-1220;36.39;-79.65;1;;WREV Reidsville
+1220;36.39;-79.65;1;;WREV Reidsville;D
 1220;38.62;-86.09;5;;WSLM Salem
 1220;27.32;-82.5;0.77;;WSRQ Sarasota
 1220;41.82;-71.38;1;;WSTL Providence
@@ -2095,7 +2096,7 @@
 1250;28.02;-82.61;25;;WHNZ Tampa
 1250;18.42;-66.34;0.25;;WJIT Sabana
 1250;43.34;-83.9;5;;WJMK Bridgeport
-1250;36.68;-76.93;1;;WJZU Franklin
+1250;36.68;-76.93;1;;WJZU Franklin;D
 1250;35.59;-89.64;0.8;;WKBL Covington
 1250;34.89;-79.68;1;;WKDX Hamlet
 1250;36.74;-86.18;0.86;;WLCK Scottsville
@@ -2110,7 +2111,7 @@
 1250;31.62;-84.16;1;;WSRA Albany
 1250;42.95;-88.06;5;;WSSP Milwaukee
 1250;32.82;-80;5;;WTMA Charleston
-1250;37.99;-80.68;5;;WYKM Rupert
+1250;37.99;-80.68;5;;WYKM Rupert;D
 1250;33.58;-83.48;1;;WYTH Madison
 1250;40;-76.69;1;;WYYC York
 1250;34.44;-85.75;5;;WZOB Fort Payne
@@ -2137,7 +2138,7 @@
 1260;42.27;-71.04;5;;WBIX Boston
 1260;41.49;-73.98;1;;WBNR Beacon
 1260;41.29;-81.64;10;;WCCR Cleveland
-1260;38.11;-78.46;0.8;;WCHV Charlottesville
+1260;38.11;-78.46;0.8;;WCHV Charlottesville;D
 1260;36.11;-87.37;5;;WDKN Dickson
 1260;42.59;-89.59;1;;WEKZ Monroe
 1260;40.27;-74.76;5.9;;WFJS Trenton
@@ -2151,7 +2152,7 @@
 1260;33.7;-84.47;5.1;;WMDG East Point
 1260;39.87;-86.06;5;;WNDE Indianapolis
 1260;35.05;-85.27;5;;WNOO Chattanooga
-1260;38.72;-83;0.25;;WNXT Portsmouth
+1260;38.72;-83;0.25;;WNXT Portsmouth;D
 1260;44.89;-87.96;1;;WOCO Oconto
 1260;34.91;-82.34;5;;WPJF Greenville
 1260;42.73;-86.1;10;;WPNW Zeeland
@@ -2161,9 +2162,9 @@
 1260;41.13;-73.39;0.688;;WSHU Westport
 1260;43.03;-76.06;5;;WSKO Syracuse
 1260;25.77;-80.42;50;;WSUA Miami
-1260;31.8;-82.41;5;;WUFE Baxley
+1260;31.8;-82.41;5;;WUFE Baxley;D
 1260;17.99;-66.62;2.3;;WVOZ Ponce
-1260;44.32;-90.89;0.58;;WWIS Black River Falls
+1260;44.32;-90.89;0.58;;WWIS Black River Falls;D
 1260;37.15;-80.51;5;;WWVT Christiansburg
 1260;33.52;-86.79;5;;WYDE Birmingham
 1260;36.08;-76.6;1;;WZBO Edenton
@@ -2193,7 +2194,7 @@
 1270;42.14;-75.08;5;;WDLA Walton
 1270;40.25;-83.33;0.5;;WDLR Marysville
 1270;34.31;-86.3;1;;WGSV Guntersville
-1270;36.62;-80.26;5;;WHEO Stuart
+1270;36.62;-80.26;5;;WHEO Stuart;D
 1270;32.84;-81.13;10;;WHGS Hampton
 1270;30.75;-88.09;5;;WIJD Prichard
 1270;40.04;-81.65;0.83;;WILE Cambridge
@@ -2217,7 +2218,7 @@
 1278;51.26;-0.74;0.001;;BFBS Gurkha Radio
 1278;52.82;-2.09;0.004;;BFBS Gurkha Radio
 1280;39.6;-104.98;5;;KBNO Denver
-1280;41.41;-99.67;1;;KCNI Broken Bow
+1280;41.41;-99.67;1;;KCNI Broken Bow;D
 1280;41.74;-93.02;0.73;;KCOB Newton
 1280;33.89;-118.19;0.43;;KFRN Long Beach
 1280;46.56;-120.45;4.5;;KIT Yakima
@@ -2258,7 +2259,7 @@
 1280;41.77;-88.25;1;;WTFN Aurora
 1280;27.34;-82.57;0.3;;WTMY Sarasota
 1280;44.79;-93.22;10;;WWTC Minneapolis
-1280;36.14;-77.44;5;;WYAL Scotland Neck
+1280;36.14;-77.44;5;;WYAL Scotland Neck;D
 1280;36.97;-81.08;2.5;;WYVE Wytheville
 1280;37.63;-84.57;1;;WZXI Lancaster
 1287;53.08;-1.25;0.001;;Acacia Radio
@@ -2311,7 +2312,7 @@
 1290;41.86;-71.45;0.4;;WPVD Providence
 1290;42.92;-87.99;5;;WRJM Greenfield
 1290;32.09;-81.15;5.3;;WTKS Savannah
-1290;31.13;-90.14;1;;WTYL Tylertown
+1290;31.13;-90.14;1;;WTYL Tylertown;D
 1290;37.86;-81.97;5;;WVOW Logan
 1290;33.92;-80.29;1;;WWHM Sumter
 1290;39.73;-75.53;2.5;;WWTX Wilmington
@@ -2394,11 +2395,11 @@
 1310;35.18;-101.97;1;;KZIP Amarillo
 1310;37.12;-94.54;5;;KZRG Joplin
 1310;46.23;-119.81;5;;KZXR Prosser
-1310;34.37;-92.83;1;;KZYP Malvern
+1310;34.37;-92.83;1;;KZYP Malvern;D
 1310;34.54;-86.9;1;;WAFN Somerville
 1310;27.53;-81.82;5;;WAUC Wauchula
 1310;40.04;-78.5;1;;WBFD Bedford
-1310;44.77;-85.69;15;;WCCW Traverse City
+1310;44.77;-85.69;15;;WCCW Traverse City;D
 1310;38.85;-77.32;5;;WDCT Fairfax
 1310;37.7;-82.76;5;;WDOC Prestonsburg
 1310;40.93;-81.13;1;;WDPN Alliance
@@ -2420,7 +2421,7 @@
 1310;42.22;-71.82;5;;WORC Worcester
 1310;32.9;-85.16;1;;WPCH West Point
 1310;41.19;-73.74;5;;WRVP Mount Kisco
-1310;37.8;-80.35;5;;WSLW White Sulphur Spring
+1310;37.8;-80.35;5;;WSLW White Sulphur Spring;D
 1310;36.03;-78.9;5;;WTIK Durham
 1310;43.06;-75.28;5;;WTLB Utica
 1310;39.72;-86.18;5;;WTLC Indianapolis
@@ -2442,7 +2443,7 @@
 1320;32.69;-114.5;0.73;;KOFA Yuma
 1320;47.17;-93.45;5;;KOZY Grand Rapids
 1320;38.61;-90.35;4.6;;KSIV Clayton
-1320;32.39;-100.89;1;;KVMC Colorado City
+1320;32.39;-100.89;1;;KVMC Colorado City;D
 1320;35.42;-94.37;5;;KWHN Fort Smith
 1320;33.75;-117;0.5;;KWQQ Hemet
 1320;46.96;-123.81;5;;KXRO Aberdeen
@@ -2503,12 +2504,12 @@
 1330;39.66;-80.86;1;;WETZ New Martinsville
 1330;41.01;-83.64;1;;WFIN Findlay
 1330;41.99;-80.03;5;;WFNN Erie
-1330;41.09;-80.62;0.5;;WGFT Campbell
-1330;34.37;-83.95;1;;WGTJ Murrayville
+1330;41.09;-80.62;0.5;;WGFT Campbell;D
+1330;34.37;-83.95;1;;WGTJ Murrayville;D
 1330;42.78;-73.69;1;;WHAZ Troy
 1330;43.72;-87.73;5;;WHBL Sheboygan
 1330;39.57;-76.12;1;;WHGM Havre De Grace
-1330;36.86;-81.5;1;;WHNK Marion
+1330;36.86;-81.5;1;;WHNK Marion;D
 1330;41.65;-81.42;0.5;;WINT Willoughby
 1330;27.46;-80.37;5;;WJNX Fort Pierce
 1330;36.94;-84.08;5;;WKDP Corbin
@@ -2710,7 +2711,7 @@
 1350;28.33;-82.19;1;;WDCF Dade City
 1350;18.48;-66.39;2.5;;WEGA Vega Baja
 1350;31.31;-82.23;2.5;;WFNS Blackshear
-1350;43.95;-84.51;0.25;;WGDN Gladwin
+1350;43.95;-84.51;0.25;;WGDN Gladwin;D
 1350;36.88;-76.37;5;;WGPL Portsmouth
 1350;35.6;-80.81;1;;WHIP Mooresville
 1350;43.51;-71.52;5;;WHNM Laconia
@@ -2748,7 +2749,7 @@
 1360;41.92;-91.62;1;;KMJM Cedar Rapids
 1360;32.77;-96.97;50;;KMNY Hurst
 1360;39.68;-94.24;0.5;;KMRN Cameron
-1360;40.22;-100.69;1;;KNGN McCook
+1360;40.22;-100.69;1;;KNGN McCook;D
 1360;30.03;-91.82;1;;KNIR New Iberia
 1360;45.87;-119.31;4.3;;KOHU Hermiston
 1360;37.81;-96.81;1;;KPHN El Dorado
@@ -2770,7 +2771,7 @@
 1360;40.31;-79.85;1;;WGBN McKeesport
 1360;34.27;-85.18;0.5;;WGJK Rome
 1360;38.45;-78.91;5;;WHBG Harrisonburg
-1360;37.62;-82.17;1;;WHJC Matewan
+1360;37.62;-82.17;1;;WHJC Matewan;D
 1360;28.02;-81.7;5;;WHNR Cypress Gardens
 1360;33.82;-87.27;12;;WIXI Jasper
 1360;42.33;-85.53;5;;WKMI Kalamazoo
@@ -2778,7 +2779,7 @@
 1360;41.94;-88.75;1;;WLBK Dekalb
 1360;33.18;-85.41;1;;WLWE Roanoke
 1360;42.45;-70.98;0.7;;WLYN Lynn
-1360;38.97;-81.77;5;;WMOV Ravenswood
+1360;38.97;-81.77;5;;WMOV Ravenswood;D
 1360;36.19;-86.77;1;;WNAH Nashville
 1360;42.11;-78.39;1;;WOEN Olean
 1360;40.7;-76.19;3;;WPPA Pottsville
@@ -2791,7 +2792,7 @@
 1368;54.17;-4.6;20;;Manx Radio;BABCEEBABDEE
 1370;46.18;-123.85;1;;KAST Astoria
 1370;40.84;-97.59;0.5;;KAWL York
-1370;35.49;-92.03;1;;KAWW Heber Springs
+1370;35.49;-92.03;1;;KAWW Heber Springs;D
 1370;36.21;-89.69;1;;KCRV Caruthersville
 1370;42.48;-90.64;5;;KDTH Dubuque
 1370;32.5;-94.7;1;;KFRO Longview
@@ -2818,16 +2819,16 @@
 1370;43.04;-86.23;0.5;;WGHA Grand Haven
 1370;35.22;-80.89;5;;WGIV Pineville
 1370;38.33;-82.98;5;;WGOH Grayson
-1370;36.69;-79.9;5;;WHEE Martinsville
+1370;36.69;-79.9;5;;WHEE Martinsville;D
 1370;18.1;-65.47;5;;WIVV Island of Vieques
-1370;41.74;-74.4;5;;WJIP Ellenville
+1370;41.74;-74.4;5;;WJIP Ellenville;D
 1370;40.32;-78.39;5;;WKMC Roaring Spring
 1370;40.75;-72.99;0.5;;WLID Patchogue
 1370;44.23;-85.41;5;;WLJW Cadillac
 1370;40.14;-89.39;1;;WLLM Lincoln
 1370;35.39;-78.81;5;;WLLN Lillington
 1370;31.6;-81.93;5;;WLOP Jesup
-1370;33.73;-82.72;1;;WLOV Washington
+1370;33.73;-82.72;1;;WLOV Washington;D
 1370;41.57;-87.32;1;;WLTH Gary
 1370;32.63;-90.03;1;;WMGO Canton
 1370;29.2;-82.15;5;;WOCA Ocala
@@ -2837,9 +2838,9 @@
 1370;36.42;-82.98;1;;WRGS Rogersville
 1370;36.74;-78.16;4.2;;WSHV South Hill
 1370;41.6;-83.54;5;;WSPD Toledo
-1370;36.72;-85.68;2.1;;WTKY Tompkinsville
+1370;36.72;-85.68;2.1;;WTKY Tompkinsville;D
 1370;39.91;-80.78;5;;WVLY Moundsville
-1370;38.29;-79.93;5;;WVMR Frost
+1370;38.29;-79.93;5;;WVMR Frost;D
 1370;41.94;-79.66;1;;WWCB Corry
 1370;39.19;-86.63;5;;WWZN Bloomington
 1370;35.04;-85.34;5;;WXCT Chattanooga
@@ -2860,7 +2861,7 @@
 1380;30.13;-95.96;22;;KRCM Shenandoah
 1380;47.88;-122.08;50;;KRKO Everett
 1380;38.51;-121.58;5;;KTKZ Sacramento
-1380;40.52;-99.4;0.32;;KUVR Holdrege
+1380;40.52;-99.4;0.32;;KUVR Holdrege;D
 1380;34.98;-120.45;0.65;;KVSM Santa Maria
 1380;29;-98.53;4;;KWMF Pleasanton
 1380;34.59;-98.36;1;;KXCA Lawton
@@ -2874,8 +2875,8 @@
 1380;29.27;-81.08;5;;WELE Ormond Beach
 1380;41.51;-73.05;3.5;;WFNW Naugatuck
 1380;43.16;-85.25;1;;WGLM Greenville
-1380;31.83;-86.6;1;;WGYV Greenville
-1380;35.91;-86.91;2.8;;WHEW Franklin
+1380;31.83;-86.6;1;;WGYV Greenville;D
+1380;35.91;-86.91;2.8;;WHEW Franklin;D
 1380;39.74;-77.6;1;;WIKG Waynesboro
 1380;40.82;-74.07;5;;WKDM New York
 1380;40.79;-79.53;1;;WKFO Kittanning
@@ -2907,9 +2908,9 @@
 1390;32.45;-96.8;0.48;;KBEC Waxahachie
 1390;41.91;-90.22;1;;KCLN Clinton
 1390;36.42;-97.87;1;;KCRC Enid
-1390;34.03;-94.33;0.5;;KDQN De Queen
+1390;34.03;-94.33;0.5;;KDQN De Queen;D
 1390;36.71;-108.15;5;;KENN Farmington
-1390;36.41;-94.45;0.8;;KFFK Decatur
+1390;36.41;-94.45;0.8;;KFFK Decatur;D
 1390;39.66;-105.01;5;;KGNU Denver
 1390;44.01;-97.17;0.5;;KJAM Madison
 1390;37.82;-92.15;5;;KJPW Waynesville
@@ -2936,7 +2937,7 @@
 1390;33.71;-85.85;5;;WHMA Anniston
 1390;18.5;-67.03;1;;WISA Isabela
 1390;35.36;-79.86;1;;WJRM Troy
-1390;37.24;-83.21;5;;WKIC Hazard
+1390;37.24;-83.21;5;;WKIC Hazard;D
 1390;39.44;-78.96;1;;WKLP Keyser
 1390;42.57;-84.87;5;;WLCM Holt
 1390;36.49;-81.79;1;;WMCT Mountain City
@@ -2952,7 +2953,7 @@
 1390;30.43;-89.02;0.9;;WROA Gulfport
 1390;32.82;-80;5;;WSPO Charleston
 1390;35.65;-88.83;5;;WTJF Jackson
-1390;34.67;-86.81;0.35;;WWTM Mooresville
+1390;34.67;-86.81;0.35;;WWTM Mooresville;D
 1390;35.45;-84.57;2.5;;WYXI Athens
 1390;38.87;-76.9;9;;WZHF Capitol Heights
 1390;38.98;-85.89;1;;WZZB Seymour
@@ -3147,7 +3148,7 @@
 1410;43.85;-91.22;5;;WIZM La Crosse
 1410;33.43;-84.13;2.5;;WKKP McDonough
 1410;34.26;-85.21;1;;WLAQ Rome
-1410;40.84;-75.84;5;;WLSH Lansford
+1410;40.84;-75.84;5;;WLSH Lansford;D
 1410;26.62;-81.85;5;;WMYR Fort Myers
 1410;43.95;-75.95;3.5;;WNER Watertown
 1410;30.71;-88.06;5;;WNGL Mobile
@@ -3159,10 +3160,10 @@
 1410;42.01;-88.3;1;;WRMN Elgin
 1410;18.32;-66.98;1;;WRSS San Sebastian
 1410;37.28;-79.99;5;;WRTZ Roanoke
-1410;38.38;-81.7;5;;WSCW South Charleston
+1410;38.38;-81.7;5;;WSCW South Charleston;D
 1410;40.36;-86.88;0.26;;WSHY Lafayette
-1410;35.88;-84.52;0.5;;WVVB Kingston
-1410;32.06;-82.87;1;;WYIS McRae
+1410;35.88;-84.52;0.5;;WVVB Kingston;D
+1410;32.06;-82.87;1;;WYIS McRae;D
 1410;34.71;-87.69;0.5;;WZZA Tuscumbia
 1413;51.69;-2.42;0.2;;BBC Radio Gloucestershire;AAAACCAAAAAA
 1413;53.82;-1.78;0.01;;Bradford Asian Radio
@@ -3177,7 +3178,7 @@
 1420;39.03;-96.81;1;;KJCK Junction City
 1420;21.32;-157.88;5;;KKEA Honolulu
 1420;43.37;-124.2;1;;KMHS Coos Bay
-1420;34.27;-111.32;3;;KMOG Payson
+1420;34.27;-111.32;3;;KMOG Payson;D
 1420;30.28;-92.06;1;;KPEL Lafayette
 1420;32.46;-97.79;0.5;;KPIR Granbury
 1420;36.28;-90.95;1;;KPOC Pocahontas
@@ -3239,7 +3240,7 @@
 1430;36.93;-92.66;0.5;;KKOZ Ava
 1430;41.05;-112.03;25;;KMES Ogden
 1430;34.12;-118.08;50;;KMRB San Gabriel
-1430;29.75;-91.17;0.5;;KMRC Morgan City
+1430;29.75;-91.17;0.5;;KMRC Morgan City;D
 1430;46.36;-94.78;1;;KNSP Staples
 1430;40.87;-98.27;5;;KRGI Grand Island
 1430;39.33;-93.54;0.5;;KROL Carrollton
@@ -3259,7 +3260,7 @@
 1430;42.14;-87.89;1.6;;WEEF Deerfield
 1430;40.45;-80.63;1;;WEIR Weirton
 1430;42.08;-76.03;5;;WENE Endicott
-1430;33.59;-86.33;5;;WFHK Pell City
+1430;33.59;-86.33;5;;WFHK Pell City;D
 1430;41.1;-83.4;1;;WFOB Fostoria
 1430;37.75;-77.5;1;;WHAN Ashland
 1430;43;-85.09;4.7;;WION Ionia
@@ -3274,8 +3275,8 @@
 1430;25.45;-80.52;5;;WOIR Homestead
 1430;35.21;-89.8;2.5;;WOWW Germantown
 1430;44.58;-91.91;2;;WRDN Durand
-1430;34.41;-88.14;1;;WRMG Red Bay
-1430;36.37;-79;1;;WRXO Roxboro
+1430;34.41;-88.14;1;;WRMG Red Bay;D
+1430;36.37;-79;1;;WRXO Roxboro;D
 1430;29.62;-82.29;10;;WTMN Gainesville
 1430;40.5;-78.4;5;;WTNA Altoona
 1430;39.84;-86.2;5;;WXNT Indianapolis
@@ -3315,7 +3316,7 @@
 1440;37.28;-81.25;5;;WHIS Bluefield
 1440;41.16;-80.85;5;;WHKZ Warren
 1440;37.45;-89.25;0.5;;WIBH Anna
-1440;33.34;-80.44;1;;WJBS Holly Hill
+1440;33.34;-80.44;1;;WJBS Holly Hill;D
 1440;37.05;-78.02;5;;WKLV Blackstone
 1440;40;-76.75;0.73;;WLCH Manchester Township
 1440;40.8;-72.99;1;;WLIM Medford
@@ -3332,7 +3333,7 @@
 1440;42.28;-89.04;5;;WROK Rockford
 1440;43.42;-76.47;1;;WSGO Oswego
 1440;42.29;-71.85;5;;WVEI Worcester
-1440;30.93;-88.61;5;;WVGG Lucedale
+1440;30.93;-88.61;5;;WVGG Lucedale;D
 1440;26.6;-81.56;5;;WWCL Lehigh Acres
 1440;38.23;-84.25;1;;WYGH Paris
 1440;35.16;-86.03;5;;WZYX Cowan
@@ -3510,17 +3511,17 @@
 1460;41.65;-93.54;5;;KXNO Des Moines
 1460;40.69;-99.17;5;;KXPN Kearney
 1460;38.83;-104.74;5;;KZNT Colorado Springs
-1460;35.51;-97.9;0.5;;KZUE El Reno
+1460;35.51;-97.9;0.5;;KZUE El Reno;D
 1460;34.72;-81.66;1;;WBCU Union
 1460;42.05;-71.06;5;;WBMS Brockton
 1460;39.95;-82.91;5;;WBNS Columbus
-1460;43.97;-90.51;1;;WBOG Tomah
+1460;43.97;-90.51;1;;WBOG Tomah;D
 1460;43.66;-85.48;5;;WBRN Big Rapids
 1460;38.97;-80.21;5.5;;WBUC Buckhannon
 1460;41.74;-81.24;1;;WCCD Painesville
 1460;36.54;-86.01;1.1;;WEEN Lafayette
 1460;37.31;-82.33;5;;WEKB Elkhorn City
-1460;33.17;-90.48;1;;WELZ Belzoni
+1460;33.17;-90.48;1;;WELZ Belzoni;D
 1460;43.01;-88.04;1;;WEMK West Allis
 1460;34.78;-79.51;5;;WEWO Laurinburg
 1460;41.56;-75.97;2.5;;WGMM Tunkhannock
@@ -3561,7 +3562,7 @@
 1470;38.59;-121.46;5;;KIID Sacramento
 1470;42.76;-105.39;1;;KKTY Douglas
 1470;30.26;-93.27;5;;KLCL Lake Charles
-1470;36.55;-89.98;1;;KMAL Malden
+1470;36.55;-89.98;1;;KMAL Malden;D
 1470;45.09;-93.38;5;;KMNQ Brooklyn Park
 1470;31.55;-110.25;2.5;;KNXN Sierra Vista
 1470;37.07;-100.87;1;;KSMM Liberal
@@ -3597,10 +3598,10 @@
 1470;40.64;-75.48;5;;WSAN Allentown
 1470;35.91;-82.11;5;;WTOE Spruce Pine
 1470;39.58;-77.02;0.54;;WTTR Westminster
-1470;37.13;-81.56;1;;WTZE Tazewell
+1470;37.13;-81.56;1;;WTZE Tazewell;D
 1470;36.2;-86.78;5;;WVOL Berry Hill
 1470;26.18;-80.22;30;;WWNN Pompano Beach
-1470;33.99;-83.34;1;;WXAG Athens
+1470;33.99;-83.34;1;;WXAG Athens;D
 1480;43.62;-92.99;1;;KAUS Austin
 1480;45.6;-122.72;1;;KBMS Vancouver
 1480;47.56;-122.66;5;;KBRO Bremerton
@@ -3645,11 +3646,11 @@
 1480;43.02;-89.4;5;;WLMV Madison
 1480;18.36;-65.64;5;;WMDD Fajardo
 1480;33.55;-86.67;5;;WMMA Irondale
-1480;37.17;-82.62;1;;WNKW Neon
+1480;37.17;-82.62;1;;WNKW Neon;D
 1480;35.18;-83.35;5;;WPFJ Franklin
 1480;38.57;-77.34;5;;WPWC Dumfries-Triangle
 1480;34.32;-79;10;;WQTM Fair Bluff
-1480;43.32;-75.17;5;;WRCK Remsen
+1480;43.32;-75.17;5;;WRCK Remsen;D
 1480;40.08;-77.54;0.41;;WRDD Shippensburg
 1480;41.22;-85.84;1;;WRSW Warsaw
 1480;41.72;-71.19;5;;WSAR Fall River
@@ -3828,128 +3829,128 @@
 1490;34.48;-84.44;1;;WYYZ Jasper
 1490;41.35;-89.47;1;;WZOE Princeton
 1500;29.32;-96.06;0.5;;KANI Wharton
-1500;29.81;-98.73;0.25;;KBRN Boerne
+1500;29.81;-98.73;0.25;;KBRN Boerne;D
 1500;30.74;-91.43;0.85;;KCLF New Roads
 1500;21.33;-157.89;5;;KHKA Honolulu
-1500;33.69;-96.56;1;;KJIM Sherman
-1500;32.47;-100.01;0.25;;KMXO Merkel
-1500;36.76;-96.2;0.5;;KPGM Pawhuska
+1500;33.69;-96.56;1;;KJIM Sherman;D
+1500;32.47;-100.01;0.25;;KMXO Merkel;D
+1500;36.76;-96.2;0.5;;KPGM Pawhuska;D
 1500;37.36;-121.87;10;;KSJX San Jose
 1500;45.03;-93.04;50;;KSTP St. Paul
 1500;41.44;-87.05;1;;WAKE Valparaiso
-1500;39.87;-86.09;5;;WBRI Indianapolis
-1500;39.71;-83.91;0.5;;WBZI Xenia
-1500;36.43;-84.94;1;;WDEB Jamestown
-1500;33.94;-84.82;5;;WDPC Dallas
+1500;39.87;-86.09;5;;WBRI Indianapolis;D
+1500;39.71;-83.91;0.5;;WBZI Xenia;D
+1500;36.43;-84.94;1;;WDEB Jamestown;D
+1500;33.94;-84.82;5;;WDPC Dallas;D
 1500;39.04;-77.05;50;;WFED Washington
-1500;41.19;-73.1;5;;WFIF Milford
-1500;40.98;-74.28;1;;WGHT Pompton Lakes
-1500;34.53;-87.71;1;;WKAX Russellville
-1500;37.59;-84.3;0.25;;WKXO Berea
+1500;41.19;-73.1;5;;WFIF Milford;D
+1500;40.98;-74.28;1;;WGHT Pompton Lakes;D
+1500;34.53;-87.71;1;;WKAX Russellville;D
+1500;37.59;-84.3;0.25;;WKXO Berea;D
 1500;42.23;-83.2;50;;WLQV Detroit
-1500;37.34;-88.07;0.175;;WMJL Marion
+1500;37.34;-88.07;0.175;;WMJL Marion;D
 1500;18.43;-66.48;1.2;;WMNT Manati
 1500;42.46;-87.9;0.25;;WPJX Zion
 1500;38.96;-89.12;0.25;;WPMB Vandalia
 1500;35.98;-88.93;0.25;;WPOT Trenton
-1500;28.26;-82.73;0.25;;WPSO New Port Richey
+1500;28.26;-82.73;0.25;;WPSO New Port Richey;D
 1500;33.21;-86.76;2.3;;WQCR Alabaster
-1500;32.06;-88.72;1;;WQMS Quitman
-1500;36.07;-80.26;0.14;;WSMX Winston-Salem
-1500;34.5;-85.84;1;;WVSM Rainsville
-1500;35.09;-81.64;1;;WZZQ Gaffney
-1510;30.65;-96.39;0.5;;KAGC Bryan
-1510;29.48;-89.7;1;;KAGY Port Sulphur
-1510;39.07;-94.45;10;;KCTE Independence
-1510;34.43;-100.23;0.25;;KCTX Childress
+1500;32.06;-88.72;1;;WQMS Quitman;D
+1500;36.07;-80.26;0.14;;WSMX Winston-Salem;D
+1500;34.5;-85.84;1;;WVSM Rainsville;D
+1500;35.09;-81.64;1;;WZZQ Gaffney;D
+1510;30.65;-96.39;0.5;;KAGC Bryan;D
+1510;29.48;-89.7;1;;KAGY Port Sulphur;D
+1510;39.07;-94.45;10;;KCTE Independence;D
+1510;34.43;-100.23;0.25;;KCTX Childress;D
 1510;33.69;-112;22;;KFNN Mesa
 1510;47.5;-117.39;50;;KGA Spokane
-1510;42.51;-93.22;1;;KIFG Iowa Falls
-1510;36.71;-119.83;10;;KIRV Fresno
-1510;38.16;-99.1;1;;KLQR Larned
-1510;31.96;-102.08;2.4;;KMND Midland
-1510;37.32;-92.96;5;;KMRF Marshfield
+1510;42.51;-93.22;1;;KIFG Iowa Falls;D
+1510;36.71;-119.83;10;;KIRV Fresno;D
+1510;38.16;-99.1;1;;KLQR Larned;D
+1510;31.96;-102.08;2.4;;KMND Midland;D
+1510;37.32;-92.96;5;;KMRF Marshfield;D
 1510;45.19;-96.64;5;;KMSD Milbank
 1510;34.98;-106.74;5;;KOAZ Isleta
 1510;39.87;-104.93;10;;KPLS Littleton
-1510;27.78;-97.63;0.5;;KROB Robstown
+1510;27.78;-97.63;0.5;;KROB Robstown;D
 1510;37.82;-122.29;8;;KSFN Piedmont
 1510;34.09;-117.61;10;;KSPA Ontario
-1510;32.2;-98.25;0.5;;KSTV Stephenville
-1510;32.54;-95.86;0.5;;KWJB Canton
+1510;32.2;-98.25;0.5;;KSTV Stephenville;D
+1510;32.54;-95.86;0.5;;KWJB Canton;D
 1510;18.03;-67.08;1;;WBSG Lajas
-1510;40.41;-91.17;0.33;;WCAZ Carthage
-1510;36.06;-79.79;0.82;;WEAL Greensboro
-1510;43.02;-88.2;0.25;;WGKB Waukesha
-1510;42.22;-84.43;0.42;;WJKN Jackson
+1510;40.41;-91.17;0.33;;WCAZ Carthage;D
+1510;36.06;-79.79;0.82;;WEAL Greensboro;D
+1510;43.02;-88.2;0.25;;WGKB Waukesha;D
+1510;42.22;-84.43;0.42;;WJKN Jackson;D
 1510;36.27;-86.76;50;;WLAC Nashville
-1510;39.53;-82.38;1;;WLGN Logan
-1510;41.28;-82.66;0.5;;WLKR Norwalk
+1510;39.53;-82.38;1;;WLGN Logan;D
+1510;41.28;-82.66;0.5;;WLKR Norwalk;D
 1510;42.27;-71.04;10;;WMEX Quincy
-1510;39.58;-75.46;2.5;;WOCQ Salem
+1510;39.58;-75.46;2.5;;WOCQ Salem;D
 1510;40.47;-79.85;5;;WPGR Monroeville
-1510;34.76;-82.05;1;;WQUL Woodruff
+1510;34.76;-82.05;1;;WQUL Woodruff;D
 1510;40.82;-74.83;2;;WRNJ Hackettstown
-1510;28.35;-80.78;50;;WWBC Cocoa
-1510;41.51;-88.05;1;;WWHN Joliet
+1510;28.35;-80.78;50;;WWBC Cocoa;D
+1510;41.51;-88.05;1;;WWHN Joliet;D
 1520;30.28;-92.01;10;;KFXZ Lafayette
 1520;45.47;-122.66;5;;KGDD Oregon City
 1520;47.88;-122.08;50;;KKXA Snohomish
-1520;36.83;-121.42;5;;KMPG Hollister
-1520;47.5;-97.35;1.5;;KMSR Northwood
+1520;36.83;-121.42;5;;KMPG Hollister;D
+1520;47.5;-97.35;1.5;;KMSR Northwood;D
 1520;35.33;-97.5;50;;KOKC Oklahoma City
-1520;29.19;-97.87;2.5;;KQQB Stockdale
+1520;29.19;-97.87;2.5;;KQQB Stockdale;D
 1520;36.82;-89.6;5;;KRHW Sikeston
-1520;41.04;-94.39;1;;KSIB Creston
+1520;41.04;-94.39;1;;KSIB Creston;D
 1520;34.17;-119.13;10;;KVEN Port Hueneme
-1520;29.89;-96.01;25;;KYND Cypress
-1520;43.56;-96.8;0.5;;KZOY Sioux Falls
-1520;36.41;-78.14;5;;WARR Warrenton
-1520;39.97;-75.63;1;;WCHE West Chester
-1520;33.76;-84.69;2.7;;WDCY Douglasville
-1520;35.88;-80.54;5;;WDSL Mocksville
+1520;29.89;-96.01;25;;KYND Cypress;D
+1520;43.56;-96.8;0.5;;KZOY Sioux Falls;D
+1520;36.41;-78.14;5;;WARR Warrenton;D
+1520;39.97;-75.63;1;;WCHE West Chester;D
+1520;33.76;-84.69;2.7;;WDCY Douglasville;D
+1520;35.88;-80.54;5;;WDSL Mocksville;D
 1520;26.17;-80.16;5;;WEXY Wilton Manors
-1520;40.1;-88.96;5;;WHOW Clinton
+1520;40.1;-88.96;5;;WHOW Clinton;D
 1520;40.82;-81.43;0.23;;WINW Canton
 1520;42.59;-72.62;1;;WIZZ Greenfield
-1520;41.32;-86.61;1.8;;WKVI Knox
+1520;41.32;-86.61;1.8;;WKVI Knox;D
 1520;42.33;-89.08;0.5;;WLUV Loves Park
 1520;28.57;-81.43;4;;WNDO Fairview Shores
-1520;35.61;-89.24;0.25;;WNWS Brownsville
+1520;35.61;-89.24;0.25;;WNWS Brownsville;D
 1520;41.51;-83.55;0.5;;WPAY Rossford
 1520;41.48;-84.58;0.5;;WQCT Bryan
 1520;41.93;-85.64;0.43;;WRCI Three Rivers
 1520;18.35;-66.2;10;;WRSJ San Juan
 1520;39.56;-85.77;0.26;;WSVX Shelbyville
-1520;32.66;-85.42;1;;WTLM Opelika
+1520;32.66;-85.42;1;;WTLM Opelika;D
 1520;42.77;-78.84;50;;WWKB Buffalo
 1520;27.84;-82.77;1;;WXYB Indian Rocks Beach
-1520;44.07;-88.18;0.55;;WZBU New Holstein
+1520;44.07;-88.18;0.55;;WZBU New Holstein;D
 1521;52.36;-1.43;0.1;;Radio Panj
 1530;42.04;-95.33;0.5;;KDSN Denison
 1530;38.85;-121.48;50;;KFBK Sacramento
-1530;39.83;-99.87;1;;KQNK Norton
+1530;39.83;-99.87;1;;KQNK Norton;D
 1530;38.82;-104.78;15;;KQSC Colorado Springs
-1530;34.55;-91.98;2.5;;KVDW England
-1530;35.98;-95.49;5;;KXTD Wagoner
+1530;34.55;-91.98;2.5;;KVDW England;D
+1530;35.98;-95.49;5;;KXTD Wagoner;D
 1530;26.38;-97.9;50;;KYWW Harlingen
 1530;30.08;-97.64;10;;KZNX Creedmoor
-1530;34.95;-81.96;1;;WASC Spartanburg
-1530;41.86;-87.92;0.36;;WCKG Elmhurst
+1530;34.95;-81.96;1;;WASC Spartanburg;D
+1530;41.86;-87.92;0.36;;WCKG Elmhurst;D
 1530;39.07;-84.61;50;;WCKY Cincinnati
-1530;39.23;-76.09;1;;WCTR Chestertown
+1530;39.23;-76.09;1;;WCTR Chestertown;D
 1530;26.97;-82.32;1;;WENG Englewood
-1530;40.69;-73.61;10;;WJDM Mineola
-1530;43.03;-83.28;5;;WLCO Lapeer
-1530;39.93;-91.43;1.4;;WLIQ Quincy
-1530;35.97;-79;10;;WLLQ Chapel Hill
-1530;35.86;-75.65;0.25;;WOBX Wanchese
-1530;34.78;-85.05;1;;WTTI Dalton
+1530;40.69;-73.61;10;;WJDM Mineola;D
+1530;43.03;-83.28;5;;WLCO Lapeer;D
+1530;39.93;-91.43;1.4;;WLIQ Quincy;D
+1530;35.97;-79;10;;WLLQ Chapel Hill;D
+1530;35.86;-75.65;0.25;;WOBX Wanchese;D
+1530;34.78;-85.05;1;;WTTI Dalton;D
 1530;18.27;-66.71;1;;WUPR Utuado
 1530;41.88;-71.06;5;;WVBF Middleborough Center
-1530;42.93;-85.75;0.5;;WYGR Wyoming
-1530;30.36;-81.75;50;;WYMM Jacksonville
-1530;41.94;-79.84;4.8;;WZTE Union City
+1530;42.93;-85.75;0.5;;WYGR Wyoming;D
+1530;30.36;-81.75;50;;WYMM Jacksonville;D
+1530;41.94;-79.84;4.8;;WZTE Union City;D
 1540;32.81;-97.01;32;;KAMM University Park
 1540;36.25;-90.05;1;;KBOA Kennett
 1540;29.36;-98.35;5;;KEDA San Antonio
@@ -3959,32 +3960,32 @@
 1540;35.49;-93.81;0.5;;KLYR Ozark
 1540;38.34;-97.67;0.25;;KMCP McPherson
 1540;34.08;-118.19;50;;KMPC Los Angeles
-1540;42.72;-84.52;0.4;;KTGG Okemos
+1540;42.72;-84.52;0.4;;KTGG Okemos;D
 1540;42.18;-92.31;50;;KXEL Waterloo
 1540;47.59;-122.18;5;;KXPA Bellevue
-1540;41.5;-71.31;1;;WADK Newport
-1540;40.76;-82.93;0.5;;WBCO Bucyrus
+1540;41.5;-71.31;1;;WADK Newport;D
+1540;40.76;-82.93;0.5;;WBCO Bucyrus;D
 1540;38.07;-87.27;0.25;;WBNL Boonville
-1540;35.83;-86.11;0.5;;WBRY Woodbury
+1540;35.83;-86.11;0.5;;WBRY Woodbury;D
 1540;40.42;-81.36;0.25;;WBTC Uhrichsville
-1540;39.01;-77.03;5;;WDON Wheaton
-1540;40.96;-79;5;;WECZ Punxsutawney
-1540;43.28;-88.38;0.5;;WEMP Hartford
-1540;29.89;-90.08;1;;WFNO Gretna
-1540;17.99;-66.08;1;;WIBS Guayama
+1540;39.01;-77.03;5;;WDON Wheaton;D
+1540;40.96;-79;5;;WECZ Punxsutawney;D
+1540;43.28;-88.38;0.5;;WEMP Hartford;D
+1540;29.89;-90.08;1;;WFNO Gretna;D
+1540;17.99;-66.08;1;;WIBS Guayama;D
 1540;36.58;-84.14;1;;WJJT Jellico
-1540;33.32;-83.42;10;;WKVQ Eatonton
-1540;41.63;-86.76;0.25;;WLOI La Porte
-1540;39.41;-86.42;0.5;;WMYJ Martinsville
+1540;33.32;-83.42;10;;WKVQ Eatonton;D
+1540;41.63;-86.76;0.25;;WLOI La Porte;D
+1540;39.41;-86.42;0.5;;WMYJ Martinsville;D
 1540;40;-75.21;10;;WNWR Philadelphia
-1540;35.27;-80.86;2.4;;WOGR Charlotte
-1540;42.99;-70.94;5;;WPKC Exeter
-1540;39.17;-89.57;1;;WSMI Litchfield
-1540;34.32;-78.71;1;;WTXY Whiteville
+1540;35.27;-80.86;2.4;;WOGR Charlotte;D
+1540;42.99;-70.94;5;;WPKC Exeter;D
+1540;39.17;-89.57;1;;WSMI Litchfield;D
+1540;34.32;-78.71;1;;WTXY Whiteville;D
 1540;37.54;-77.35;1;;WULT Sandston
 1540;43.09;-76.03;1;;WVOA East Syracuse
-1540;36.41;-79.33;2.5;;WYNC Yanceyville
-1540;41.13;-80.76;0.5;;WYOH Niles
+1540;36.41;-79.33;2.5;;WYNC Yanceyville;D
+1540;41.13;-80.76;0.5;;WYOH Niles;D
 1550;37.28;-89.56;5;;KAPE Cape Girardeau
 1550;37.19;-93.32;5;;KBOB Springfield
 1550;31.9;-98.59;0.25;;KCOM Comanche
@@ -3998,7 +3999,7 @@
 1550;40.72;-112.04;10;;KOSL West Valley City
 1550;35.17;-106.63;10;;KQNM Albuquerque
 1550;48.84;-122.6;50;;KRPI Ferndale
-1550;32.37;-111.1;50;;KUAZ Tucson
+1550;32.37;-111.1;50;;KUAZ Tucson;D
 1550;30.63;-96.36;1.5;;KWBC College Station
 1550;34.54;-117.16;5;;KWRN Apple Valley
 1550;36.77;-119.92;5;;KXEX Fresno
@@ -4008,22 +4009,22 @@
 1550;27.92;-82.39;10;;WAMA Tampa
 1550;41.67;-88.57;0.38;;WAUR Somonauk
 1550;33.86;-84.64;50;;WAZX Smyrna
-1550;36.11;-80.25;1;;WBFJ Winston-Salem
-1550;42.88;-77.25;0.25;;WCGR Canandaigua
+1550;36.11;-80.25;1;;WBFJ Winston-Salem;D
+1550;42.88;-77.25;0.25;;WCGR Canandaigua;D
 1550;40.07;-86.93;0.25;;WCVL Crawfordsville
 1550;44.89;-92.65;0.92;;WEVR River Falls
-1550;43;-89.39;5;;WHIT Madison
+1550;43;-89.39;5;;WHIT Madison;D
 1550;36.57;-82.16;35;;WIGN Bristol
 1550;37.72;-83.97;1;;WIRV Irvine
 1550;41.35;-75.78;10;;WITK Pittston
 1550;39.72;-90.2;1;;WJIL Jacksonville
-1550;37.29;-79.92;1;;WKBA Vinton
+1550;37.29;-79.92;1;;WKBA Vinton;D
 1550;18.02;-66.87;0.25;;WKFE Yauco
 1550;32.13;-83.8;10;;WKTF Vienna
 1550;34.85;-86.65;50;;WLOR Huntsville
 1550;41.77;-76.49;0.5;;WLVY Towanda
 1550;39.27;-77.87;5;;WMRE Charles Town
-1550;39.08;-87.4;0.25;;WNDI Sullivan
+1550;39.08;-87.4;0.25;;WNDI Sullivan;D
 1550;42.39;-71.14;6.7;;WNTN Cambridge
 1550;29.47;-81.27;5.5;;WNZF Bunnell
 1550;38.19;-86.13;0.25;;WOCC Corydon
@@ -4038,12 +4039,12 @@
 1550;40.41;-79.85;1;;WZUM Braddock
 1557;51;-1.39;0.001;;Outreach Gold
 1560;38.93;-97.25;0.25;;KABI Abilene
-1560;43.65;-94.09;1;;KBEW Blue Earth
+1560;43.65;-94.09;1;;KBEW Blue Earth;D
 1560;35.44;-97.49;1;;KEBC Del City
 1560;29.33;-95.55;46;;KGOW Bellaire
-1560;32.02;-97.11;0.25;;KHBR Hillsboro
-1560;39.53;-122.17;0.25;;KIQS Willows
-1560;41.21;-95.91;10;;KLNG Council Bluffs
+1560;32.02;-97.11;0.25;;KHBR Hillsboro;D
+1560;39.53;-122.17;0.25;;KIQS Willows;D
+1560;41.21;-95.91;10;;KLNG Council Bluffs;D
 1560;39.71;-92.46;1;;KLTI Macon
 1560;35.31;-119.05;25;;KNZR Bakersfield
 1560;38.2;-91.19;1;;KTUI Sullivan
@@ -4051,23 +4052,23 @@
 1560;46.17;-119.03;10;;KVAN Burbank
 1560;47.24;-122.23;5;;KZIZ Pacific
 1560;32.46;-99.8;0.5;;KZQQ Abilene
-1560;34.96;-81.81;15;;WAHT Cowpens
-1560;35.26;-88.98;0.25;;WBOL Bolivar
+1560;34.96;-81.81;15;;WAHT Cowpens;D
+1560;35.26;-88.98;0.25;;WBOL Bolivar;D
 1560;18.35;-66.16;4;;WBYM Bayamon
 1560;40.54;-90.02;0.25;;WBYS Canton
 1560;40.72;-73.92;50;;WFME New York
-1560;39.48;-79.72;1;;WFSP Kingwood
+1560;39.48;-79.72;1;;WFSP Kingwood;D
 1560;43.01;-88.04;2.5;;WGLB Elm Grove
-1560;37.31;-84.92;1;;WKDO Liberty
+1560;37.31;-84.92;1;;WKDO Liberty;D
 1560;37.09;-94.56;0.5;;WMBH Joplin
 1560;37.05;-88.6;1;;WPAD Paducah
-1560;40.96;-87.15;1;;WRIN Rensselaer
-1560;36.71;-78.87;2.5;;WSBV South Boston
-1560;38.54;-86.48;0.25;;WSEZ Paoli
-1560;30.25;-89.76;1;;WSLA Slidell
-1560;40.28;-81.83;1;;WTNS Coshocton
+1560;40.96;-87.15;1;;WRIN Rensselaer;D
+1560;36.71;-78.87;2.5;;WSBV South Boston;D
+1560;38.54;-86.48;0.25;;WSEZ Paoli;D
+1560;30.25;-89.76;1;;WSLA Slidell;D
+1560;40.28;-81.83;1;;WTNS Coshocton;D
 1560;41.62;-83.62;1;;WWYC Toledo
-1560;36.39;-80.73;4.2;;WYZD Dobson
+1560;36.39;-80.73;4.2;;WYZD Dobson;D
 1566;51.02;-3.09;1;;BBC Radio Somerset
 1566;51.2;-0.59;0.8;;Premier Christian Radio
 1570;47.08;-94.59;9.5;;KAKK Walker
@@ -4080,7 +4081,7 @@
 1570;39.86;-96.65;0.25;;KNDY Marysville
 1570;32.75;-96.24;0.27;;KPYK Terrell
 1570;36.66;-121.54;5;;KTGE Salinas
-1570;36.27;-95.71;1;;KTUZ Catoosa
+1570;36.27;-95.71;1;;KTUZ Catoosa;D
 1570;29.88;-96.87;0.25;;KVLG La Grange
 1570;42.92;-97.07;0.5;;KVTK Vermillion
 1570;40.49;-105.18;1;;KXJJ Loveland
@@ -4099,9 +4100,9 @@
 1570;33.6;-84.31;5;;WIGO Morrow
 1570;40.28;-86.49;0.25;;WILO Frankfort
 1570;40.33;-75.16;5;;WISP Doylestown
-1570;31.97;-89.3;3.2;;WIZK Bay Springs
+1570;31.97;-89.3;3.2;;WIZK Bay Springs;D
 1570;43.92;-91.27;1;;WKBH Holmen
-1570;38.6;-83.35;1;;WKKS Vanceburg
+1570;38.6;-83.35;1;;WKKS Vanceburg;D
 1570;37.22;-86.69;1;;WLBQ Morgantown
 1570;33.46;-89.74;1;;WLEE Winona
 1570;45.82;-89.72;5;;WLKD Minocqua
@@ -4142,7 +4143,7 @@
 1580;38.96;-92.3;0.214;;KTGR Columbia
 1580;29.56;-98.06;1.45;;KWED Seguin
 1580;40.21;-111.67;1;;KWLO Springville
-1580;38.65;-87.28;0.5;;WAMW Washington
+1580;38.65;-87.28;0.5;;WAMW Washington;D
 1580;33.98;-88.49;1;;WAMY Amory
 1580;18.4;-67.15;1;;WBQN Aguadilla
 1580;26.89;-82.05;1.25;;WCCF Punta Gorda
@@ -4152,21 +4153,21 @@
 1580;41.69;-86.16;1;;WHLY South Bend
 1580;32.45;-84.97;2.1;;WIOL Columbus
 1580;38.87;-76.9;50;;WJFK Morningside
-1580;30.67;-84.84;10;;WJXO Chattahoochee
+1580;30.67;-84.84;10;;WJXO Chattahoochee;D
 1580;35.46;-86.45;5;;WLIJ Shelbyville
 1580;39.64;-85.15;0.245;;WLPK Connersville
 1580;43.33;-89.17;5;;WMDX Columbus
-1580;35.91;-83.89;5;;WNPZ Knoxville
-1580;28.54;-81.08;10;;WNTF Bithlo
+1580;35.91;-83.89;5;;WNPZ Knoxville;D
+1580;28.54;-81.08;10;;WNTF Bithlo;D
 1580;40.75;-72.99;10;;WNYG Patchogue
-1580;34.7;-84.48;0.5;;WPGY Ellijay
+1580;34.7;-84.48;0.5;;WPGY Ellijay;D
 1580;33.5;-80.84;3.3;;WPJK Orangeburg
 1580;37.12;-87.86;0.25;;WPKY Princeton
 1580;30.38;-88.54;1.5;;WPMO Pascagoula-Moss Point
 1580;26.08;-80.22;10;;WSRF Fort Lauderdale
 1580;33.59;-85.83;2.5;;WTAZ Oxford
 1580;40.03;-76.47;0.5;;WVZN Columbia
-1580;36.57;-79.38;1;;WWDN Danville
+1580;36.57;-79.38;1;;WWDN Danville;D
 1580;42.97;-84.55;1;;WWSJ St. Johns
 1580;38.17;-84.59;10;;WWTF Georgetown
 1580;40.06;-82.94;3.2;;WXGT Columbus
@@ -4176,7 +4177,7 @@
 1590;42.23;-97.06;2.5;;KCTY Wayne
 1590;28.02;-97.47;1;;KDAE Sinton
 1590;33.52;-101.77;1;;KDAV Lubbock
-1590;36.79;-89.91;0.62;;KDEX Dexter
+1590;36.79;-89.91;0.62;;KDEX Dexter;D
 1590;45.09;-95.01;1;;KDJS Willmar
 1590;31.74;-106.4;5;;KELP El Paso
 1590;32.15;-94.31;2.5;;KGAS Carthage
@@ -4220,12 +4221,12 @@
 1590;27.31;-80.31;5;;WPSL Port St. Lucie
 1590;41.55;-75.25;2.5;;WPSN Honesdale
 1590;42.76;-90.51;0.97;;WPVL Platteville
-1590;34.72;-85.27;5;;WQCH Lafayette
+1590;34.72;-85.27;5;;WQCH Lafayette;D
 1590;42.76;-71.48;0.77;;WSMN Nashua
 1590;39.17;-83.61;0.5;;WSRW Hillsboro
 1590;41.91;-85.01;5;;WTVB Coldwater
 1590;34.68;-87.72;1;;WVNA Tuscumbia
-1590;34.35;-78.84;1;;WVOE Chadbourn
+1590;34.35;-78.84;1;;WVOE Chadbourn;D
 1590;17.95;-66.11;1;;WXRF Guayama
 1590;32.56;-82.34;2.5;;WXRS Swainsboro
 1590;35.98;-80.07;1.4;;WYSR High Point
@@ -4265,7 +4266,7 @@
 1600;24.57;-81.74;0.5;;WKWF Key West
 1600;33.49;-82;4;;WKZK North Augusta
 1600;28.57;-81.52;2.2;;WLAA Winter Garden
-1600;38.35;-85.19;0.32;;WLUE Eminence
+1600;38.35;-85.19;0.32;;WLUE Eminence;D
 1600;39.1;-77.15;1.01;;WLXE Rockville
 1600;43.08;-75.69;1;;WMCR Oneida
 1600;35.18;-89.94;50;;WMQM Lakeland

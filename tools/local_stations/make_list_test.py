@@ -93,12 +93,21 @@ AM_LINES = [
     fcc("WDAY", "1030", "AM", kw=("20.0", ""), m=("", ""), hours="CRI", facility="2"),
     fcc("WUNL", "540", "AM", kw=("0.23", ""), m=("", ""), hours="UNL", facility="3"),      # a second transmitter
     fcc("WUNL", "540", "AM", kw=("1.0", ""), m=("", ""), hours="DAY", facility="3"),
-    fcc("WNIT", "680", "AM", kw=("2.5", ""), m=("", ""), hours="NIG", facility="4"),       # by night alone
+    fcc("WNIT", "680", "AM", kw=("2.5", ""), m=("", ""), hours="NIG", facility="4"),       # by night alone,
+    fcc("WNIT", "690", "AM", kw=("2.5", ""), m=("", ""), hours="DAY", facility="4"),       # and by day here
+    fcc("WRUF", "850", "AM", kw=("0.086", ""), m=("", ""), hours="NIG", facility="5"),     # its day record is missing
+    fcc("WSUN", "770", "AM", kw=("5.0", ""), m=("", ""), hours="DAY", facility="6"),       # by day alone
+    fcc("WSUN", "770", "AM", kw=("1.0", ""), m=("", ""), hours="CRI", facility="6"),
+    fcc("WSUN", "770", "AM", kw=("0.", ""), m=("", ""), hours="NIG", facility="6"),
+    fcc("WSUN", "770", "AM", kw=("1.0", ""), m=("", ""), hours="NIG", facility="6", status="CP"),
     fcc("XEXX", "690", "AM", kw=("50.", ""), m=("", ""), country="MX", status="CP"),
 ]
 US = [
     "540;41.41;-71.81;1;;WUNL Westerly",
-    "680;41.41;-71.81;2.5;;WNIT Westerly",
+    "680;41.41;-71.81;2.5;;WNIT Westerly;N",
+    "690;41.41;-71.81;2.5;;WNIT Westerly;D",
+    "770;41.41;-71.81;5;;WSUN Westerly;D",
+    "850;41.41;-71.81;0.086;;WRUF Westerly",
     "1030;41.41;-71.81;5;;WDAY Westerly",
     "88100;41.41;-71.81;1;64;WKIV Westerly",
     "88300;41.41;-71.81;0.1;;WXXX McAllen",
@@ -184,6 +193,7 @@ class MakeList(unittest.TestCase):
         self.assertIn("1 licence deleted", said)
         self.assertIn("2 broken lines", said)
         self.assertIn("No UK transmitters", said)
+        self.assertIn("2 of them by day only", said)
 
     def test_uk_excel(self):
         xlsx(self.path("Tx.xlsx"), [("VHF", VHF), ("MF", MF), ("DAB", DAB), ("Notes", [["Read me"]])])
@@ -271,12 +281,12 @@ class MakeList(unittest.TestCase):
         self.assertEqual(rows, both)
         self.assertIn("US public data), 2026-01-01", comments)
         self.assertIn("transmitters, 2026-02-02", comments)
-        self.assertIn("11 US and 5 UK", said)
+        self.assertIn("14 US and 5 UK", said)
         with open(self.path("fm.txt"), "w") as f:
             f.write(FM_LINES[0])
         rows, comments, _ = self.make(*self.us(), "--date", "2026-03-03")
         self.assertEqual([x for x in rows if x in UK], UK)
-        self.assertEqual(len(rows), len(UK) + 4)
+        self.assertEqual(len(rows), len(UK) + 7)
         self.assertIn("transmitters, 2026-02-02", comments)
 
     def test_no_uk_station_found(self):

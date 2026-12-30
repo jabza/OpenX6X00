@@ -35,7 +35,7 @@ closed v0.129, finds the same things under these names:
 | HF Air Band, "Oceanic routes, VOLMET" | - | the HF aviation frequencies by area, tuned in USB |
 | HFDL, "HF aircraft data, ACARS" | - | offline reception, message log and the Flights plot |
 | CB, "27 MHz channels" | - | the CB channels of a country's plan, in its mode |
-| Broadcasts, "Local, worldwide" | - | the FM and medium wave stations around you, and the world's on medium and short wave: one list, or by country |
+| Broadcasts, "Local, global, special" | - | three lists: the FM and medium wave stations around you; the world's on medium and short wave, as one list or by country; and number stations, beacons, time signals and other special ones by the clock or by kind |
 
 ## Modes grid
 

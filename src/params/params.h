@@ -209,11 +209,12 @@ typedef struct {
     params_bool_t       cb_knob;         /* the main knob steps the channels while the CB app is open */
 
     /* Broadcasts (broadcasts.h): what the app was left on */
-    params_bool_t       bc_global;       /* the world's list, not the local one */
+    params_uint8_t      bc_list;         /* 0 the local list, 1 the world's, 2 the special stations */
     params_uint8_t      bc_local_part;   /* bc_part_t shown, of the local list and of the world's */
     params_uint8_t      bc_world_part;
     params_bool_t       bc_all;          /* the world's: all, not only what is on the air now */
     params_bool_t       bc_group;        /* the world's: by country */
+    params_bool_t       bc_kinds;        /* the special ones: by kind, not by time */
 
     // FT8 gain offset for different radios/bands/modes
     params_float_t      ft8_output_gain_offset;

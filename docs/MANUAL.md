@@ -1184,6 +1184,9 @@ names on and off, as those of the short-wave stations.
   medium wave a station of the broadcast list (EiBi) that is on the air at
   that hour comes before a local one that arrives weakly. By night, when
   medium wave carries far, you can hear another station than the one named.
+- Some US medium wave stations have a licence for the hours of daylight only.
+  From sunset to sunrise at their transmitter they give way to another
+  station on that frequency, if there is one.
 - The stations come with the firmware, for the United Kingdom (with the
   Channel Islands, the Isle of Man and Gibraltar) and the United States for
   now; near a border both sides count. The first lines of
@@ -7299,10 +7302,12 @@ as the plans number them.
 
 APP > Broadcasts (APP 7:7, the Broadcasts tile of the APP grid, or a
 long-press action): the broadcast stations as a list, to find one by its name
-and tune it with a press. List (F1) goes between its two halves: **Local**,
-the FM and medium wave stations around you, and **Global**, the stations of
-the world on medium and short wave. The app opens on the one you used last,
-the first time on Local.
+or its hour and tune it with a press. List (F1) goes round its three lists:
+**Local**, the FM and medium wave stations around you, **Global**, the
+stations of the world on medium and short wave, and **Special**, a programme
+guide of number stations, military stations, beacons, jammers, time signals
+and other odd ones. The app opens on the one you used last, the first time on
+Local.
 
 - The MFK moves along the list; a press or a tap tunes the station chosen, a
   finger scrolls. In a list of 50 rows or more a quick turn of the MFK goes 3
@@ -7311,9 +7316,15 @@ the first time on Local.
   is on is marked.
 - The mode comes with the station: WFM on FM, AM on medium and short wave
   (SAM stays when the radio is in it), USB, LSB or CW for those the list has
-  in that mode.
-- Save channel (F5): the station the radio is on into the
-  [Channels](#channels) app, under its name.
+  in that mode. A station with DIGITAL in its name sends DRM, which the radio
+  cannot decode: "DRM: noise here".
+- The dot in front of a station: green, it is due on the air now; grey, it is
+  not, or has no fixed times. It can be tuned all the same. In the 1bit theme
+  the grey one is a ring.
+- Save channel (F5): the station chosen into the [Channels](#channels) app,
+  under its name, tuned or not. Of a station with several frequencies it is
+  the one the radio is on, else the one in the row; the message says which.
+  On a country it is greyed.
 - Inside a country or a station F1 is **Back**. Back and ESC go one step up,
   to the row you came from; ESC in the first list closes the app. The radio
   stays on the station.
@@ -7328,9 +7339,16 @@ United States. Elsewhere, and without a locator, the list says so and Global
 is the one to use. Filter (F2): All, FM or MW (medium wave, 525 to 1705 kHz).
 The X6100 has no FM broadcast reception: it shows medium wave only.
 
+The dot on Local goes by the licence, not by what the radio hears: FM and UK
+stations count as on round the clock, US medium wave stations licensed for the
+day or the night only by the sun at their transmitter, and part-time stations
+without published hours show as on. Show (F3), On air or All, is there where
+such a station is around you; its line says "by day only". When it is off and
+another station comes in on its frequency, that one has a row of its own.
+
 **Global.** The stations of the broadcast list (EiBi, Settings > Info >
 Broadcast list), from A to Z: name, frequency, and the flag and name of its
-country, with a dot when it is on the air now. The country is the
+country, with a green dot when it is on the air now. The country is the
 broadcaster's own, wherever the transmitter is.
 
 - One row is one station. "+3" behind the frequency means three more: a press
@@ -7345,7 +7363,7 @@ broadcaster's own, wherever the transmitter is.
 - Filter (F2): All, MW (medium wave) or SW (short wave, up to 30 MHz).
 - Show (F3): On air, only what is on the air now, or All. The list follows the
   clock (see [GPS / Clock](#gps--clock)); its time is on the right above the
-  list. A station not on the air is grey, and can be tuned all the same.
+  list.
 - Group (F4): Off, the one list of all stations, or Country: the countries from
   A to Z with their flags and how many stations each has. A press opens the
   country's stations, those on the air first. Changing it keeps the place: the
@@ -7354,8 +7372,36 @@ broadcaster's own, wherever the transmitter is.
   aircraft (VOLMET), coastal radio, time signals. Flags stand for countries;
   "Clandestine", "Not identified" and "International waters" have none.
 
-List, Filter, Show and Group are kept, also through switching off. Show and
-Group are greyed on Local.
+**Special.** The stations people look for because they are odd: spy numbers,
+the Buzzer and the Pip, single-letter beacons, jammers, time signals, pirates.
+Global has most of them too; here they stand by the clock. View (F4) has two
+ways to look:
+
+- **Scheduled**: a row for each transmission, by time. "On now", the one that
+  ends first on top; "Next", those of the next 24 hours by their start
+  ("15:30 in 43 min", "tomorrow 07:20"), and for a station with none in that
+  time its next one ("Sat 13:30"); "All day"; and "No fixed times", for
+  stations that are heard now and then. The list moves on with the minutes and
+  the row chosen stays chosen.
+- **Grouped**: each station once, under Number stations, Military, Markers and
+  beacons, Jammers, Time signals and Other, those on the air first, then by
+  their next start. A press opens all the times of a station that has several.
+
+All times are UTC and need the right [clock](#gps--clock). A station that
+starts on several frequencies at once is one row, "+2" behind the frequency; a
+press opens them. A repeat 10 or 20 minutes later on another frequency is a
+row of its own. The two lines under the list say the mode, the hours, the
+country and what you will hear. Filter and Show are greyed here.
+
+The hours come from the broadcast list (EiBi), so its Update brings Special up
+to date too, and from `/usr/share/x6100/special_stations.csv`, which comes
+with the firmware: it has the stations and times that EiBi does not have, and
+its first lines name the sources. Most of these stations announce no
+programme: the times are what listeners have noted over months, an end is
+often an estimate, and an operator can change or skip any of them.
+
+List, Filter, Show, Group and View are kept, also through switching off. Group
+is greyed on Local, and Show where all stations are on round the clock.
 
 Some broadcasters send inside an amateur band (7.2 to 7.3 and 3.9 to 4 MHz).
 After listening to one, the band goes back to the frequency and mode it had

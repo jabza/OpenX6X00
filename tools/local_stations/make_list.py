@@ -20,7 +20,9 @@ The sources, downloaded by hand:
 
 Kept: the US stations with a licence, their translators and boosters, not applications, construction permits,
 allotments or a station's spare transmitter; the UK ones with a power in use. The FCC's lists do not say when a licensed
-station is silent. An AM station is one line, with its daytime power. The name is the UK station's own ("Classic FM"),
+station is silent. An AM station is one line, with its daytime power; one with a licence for the day alone has a "D" at
+the end, in the place of the aerial, "kHz;lat;lon;kW;;name;D": the radio takes it for off from sunset to sunrise. "N" is
+the other way round, a station that is on another frequency by day (WNZK, 690 kHz by day and 680 by night). The name is the UK station's own ("Classic FM"),
 without the "(FM)" or the region some have in the list, in the US the call and the city ("WKIV Westerly").
 
 The height is that of the aerial over the country around, from which the range follows: the FCC's HAAT; in the UK the
@@ -56,7 +58,7 @@ AM = (525, 1710)                # medium wave
 UK_BOX = (36.0, 61.5, -9.0, 2.5)    # latitudes and longitudes, from Gibraltar to Shetland: a line there is the UK's
 UK_GROUND_M = 100               # the country around a UK mast
 
-Tx = collections.namedtuple("Tx", "khz lat lon kw m name aerial", defaults=[""])
+Tx = collections.namedtuple("Tx", "khz lat lon kw m name aerial", defaults=[""])      # aerial: or AM's "D", "N"
 
 
 def say(text):
@@ -114,7 +116,7 @@ def filing(text):
 
 def us_stations(path):
     """The licensed transmitters of one FCC list, FM or AM."""
-    found, left = {}, collections.Counter()
+    found, left, hours = {}, collections.Counter(), collections.defaultdict(set)
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             c = [x.strip() for x in line.rstrip("\r\n").split("|")]
@@ -141,11 +143,14 @@ def us_stations(path):
             order = (c[HOURS] in ("DAY", "UNL"), kw) if am else filing(c[FILE])
             key = c[CALL], khz, c[FACILITY]
             left["further records of a station"] += key in found
+            hours[key].add(c[HOURS])
             if key not in found or order > found[key][0]:
                 found[key] = order, Tx(khz, lat, lon, kw, m, name)
-    say(f"{path}: {len(found)} transmitters. Left out: "
+    day = {k for k in found if "DAY" in hours[k] and not hours[k] & {"NIG", "UNL"}}
+    night = {k for k in found if hours[k] == {"NIG"} and any(d[0] == k[0] and d[2] == k[2] for d in day)}
+    say(f"{path}: {len(found)} transmitters, {len(day)} of them by day only. Left out: "
         + "; ".join(f"{n} {why}" for why, n in left.items() if n))
-    return [tx for _, tx in found.values()]
+    return [tx._replace(aerial="D" if k in day else "N" if k in night else "") for k, (_, tx) in found.items()]
 
 
 # ---- UK: Ofcom's list ----------------------------------------------------------------------------------------------
@@ -505,7 +510,8 @@ def main():
         for part in ("US", "UK"):
             if lines[part]:
                 f.write(f"# {SOURCE[part].format(dates.get(part, 'no date'))}\n")
-        f.write("# kHz;latitude;longitude;kW;height in m;name;aerial: its loss from north on each 30 degrees, A 0 dB, B 2 dB ...\n")
+        f.write("# kHz;latitude;longitude;kW;height in m;name;aerial: its loss from north on each 30 degrees, A 0 dB, B 2 dB ...;\n"
+                "# D there: sends by day only, N: by night only\n")
         f.writelines(x + "\n" for x in rows)
     os.replace(a.out + ".new", a.out)
     say(f"{a.out}: {len(rows)} transmitters, {len(lines['US'])} US and {len(lines['UK'])} UK, {os.path.getsize(a.out)} bytes")
