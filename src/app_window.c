@@ -7,6 +7,7 @@
  */
 
 #include "app_window.h"
+#include "band_keep.h"
 #include "board.h"
 #include "theme.h"
 #include "gui_styles.h"
@@ -99,6 +100,7 @@ void dialog_restore_mode_on_close(int32_t mode, int32_t forced) {
 void dialog_restore_radio_on_close(void) {
     if (dialog_is_run() && !shown->restore_radio) {
         mem_save(MEM_BACKUP_ID);
+        band_keep_begin();
         radio_back = true;
     }
 }
@@ -118,6 +120,7 @@ static void open_window(dialog_t *d, lv_obj_t *parent) {
     main_screen_keys_enable(false);
     if (d->restore_radio) {
         mem_save(MEM_BACKUP_ID);
+        band_keep_begin();
     }
     if (app_name[0] && app_mem_load(app_name, &freq, &mode)) {
         main_screen_set_freq(freq);
@@ -173,7 +176,9 @@ static void close_window(dialog_t *d) {
         event_obj_drop_deleted();   /* what a thread queued for it meanwhile (the GPS window gets fixes) */
     }
     if (d->restore_radio || radio_back) {
-        mem_load(MEM_BACKUP_ID);
+        if (!band_keep_end()) {         /* the other bands it went to as well; ended already by its destruct_cb */
+            mem_load(MEM_BACKUP_ID);
+        }
         if (radio_back) {
             mode_back = -1;         /* the memory brought the mode back already */
         }

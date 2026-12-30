@@ -177,6 +177,10 @@ int32_t cfg_band_of(int32_t freq);
 /* The dial of the band freq is in, the band in use too (its pending writes first); false when there is none there or a
    row could not be read (the band is then left alone). LVGL thread */
 bool cfg_band_dial_get(int32_t freq, cfg_band_dial_t *d);
+/* The same by the band's id */
+bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d);
+/* cb is told each band the radio goes to, before it is loaded or changed (SettingsManager::on_band_enter) */
+void cfg_on_band_enter(void (*cb)(int32_t band_id));
 /* d back into the settings file, unless its band is the one in use (false then, nothing written). LVGL thread */
 bool cfg_band_dial_put(const cfg_band_dial_t *d);
 

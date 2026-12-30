@@ -1135,6 +1135,10 @@ class SettingsManager {
     void flush_all();
     void flush_storage(StorageType type, int context_id);
 
+    // cb is told each band the radio goes to, by a key, the dial, a memory, CAT or an app, before anything of it is
+    // loaded or changed: its rows are still as it was left (band_keep.c). LVGL thread
+    void on_band_enter(void (*cb)(int32_t band_id)) { band_enter_cb_ = cb; }
+
     // Background deferred-save thread: wakes every 3 seconds (or on notify)
     // and calls flush_all().
     //
@@ -1493,6 +1497,7 @@ class SettingsManager {
     // fires from inside switch_band's p_band_id.set) from running a nested
     // switch_band with a different `implicit` flag.
     bool band_switch_active_ = false;
+    void (*band_enter_cb_)(int32_t band_id) = nullptr;   // on_band_enter
 
     // Holds the cp_cur_mode observer that triggers switch_mode() on mode change.
     // RAII: unsubscribes on destruction.

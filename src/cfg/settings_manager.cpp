@@ -405,6 +405,9 @@ void SettingsManager::switch_band(int new_band_id, bool implicit, int32_t key_hz
         // reads the database
         pending_writes_.flush_storage(StorageType::BAND, band_id_);
         pending_writes_.flush_storage(StorageType::BAND, new_band_id);
+        if (band_enter_cb_) {
+            band_enter_cb_(new_band_id);
+        }
 
         band_id_ = new_band_id;
 

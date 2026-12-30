@@ -710,7 +710,9 @@ static void close_apps(void) {
     freq_strip_set_app(NULL);
     if (rtty_get_state() != RTTY_OFF) {
         app_mem_save("RTTY");
-        mem_load(MEM_BACKUP_ID);
+        if (!band_keep_end()) {
+            mem_load(MEM_BACKUP_ID);
+        }
     }
     rtty_send_close();      /* its text box is no window of dialog_destruct()'s: it stayed over the buttons (#498) */
     rtty_set_state(RTTY_OFF);
@@ -818,6 +820,7 @@ static void start_app(press_action_t app_action, int32_t rtty_freq, int32_t rtty
 
     if (app_action == ACTION_APP_RTTY) {
         mem_save(MEM_BACKUP_ID);
+        band_keep_begin();
         if (rtty_freq || app_mem_load("RTTY", &rtty_freq, &rtty_mode)) {
             main_screen_set_freq(rtty_freq);
             cparam_i_set(cfg_cur_mode, rtty_mode);
@@ -1706,7 +1709,7 @@ static void front_key_cb(lv_event_t *e) {
                 msg_update_text_fmt("Power off");
                 cluster_client_stop();      /* the cluster link closed, not left to time out at the node */
                 if (radio_get_state() == RADIO_RX) {
-                    band_keep_end();        /* the Scanner or Propagation open: the dials back first, never on the air */
+                    band_keep_end();        /* an app open that puts the radio back: the dials first, never on the air */
                     winlink_mode_back();    /* Winlink under way: not in its USB-D at the next start */
                 }
                 radio_poweroff();
