@@ -70,6 +70,7 @@ here are the radio's front keys; a USB keyboard's do nothing on the radio.
 | F10, F11, F12               | DFN, DFL, LOCK                |
 | Left / Right, mouse wheel   | main knob                     |
 | Up / Down, Ctrl+wheel       | MFK                           |
+| Alt+Up / Down, Alt+wheel    | the X6200's second MFK ring   |
 | Shift+Up / Down, Shift+wheel| VOL                           |
 | Enter, Shift+Enter          | MFK press, VOL press          |
 | PageUp / PageDown           | band up / down                |

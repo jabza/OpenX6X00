@@ -166,6 +166,9 @@
 #define BOARD_DEV_MAIN      BOARD_DATA "/run/main"
 #define BOARD_DEV_VOL       BOARD_DATA "/run/vol"
 #define BOARD_DEV_MFK       BOARD_DATA "/run/mfk"
+#ifdef BOARD_X6200
+#define BOARD_DEV_MFK_INNER BOARD_DATA "/run/inner" /* the X6200's second MFK ring: Alt+Up/Down, Alt+wheel */
+#endif
 #define BOARD_DEV_POWER     BOARD_DATA "/run/power"
 #define BOARD_PA_SINK       NULL                    /* PulseAudio's defaults */
 #define BOARD_PA_SOURCE     NULL
