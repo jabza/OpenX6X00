@@ -66,6 +66,10 @@
 
 theme_shape_t theme_shape;
 
+const char *cw_field_dx_call(void) {        /* no call in Quick Log: cw_field.c */
+    return "";
+}
+
 uint32_t theme_hex(theme_color_t c) {
     switch (c) {
 #define FIRST(name, a, b, c, d) \
