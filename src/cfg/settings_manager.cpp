@@ -709,6 +709,11 @@ void SettingsManager::switch_mode(ModeGroup new_group_id) {
 
     set_mode_context(mode_group_id_);
 
+    // The low edge is loaded before the high edge and kept under it: under the new mode's top, not the CW width left
+    // here by the mode before (an SSB low edge of 300 Hz came back as 249 after CW at 250 Hz)
+    if (filter_mode(cp_cur_mode.get()) == FilterMode::SSB) {
+        p_mode_filter_high.set_quiet(filter_high_max());
+    }
     load_mode_all();
     step_zoom_agree();
 
