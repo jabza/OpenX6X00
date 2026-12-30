@@ -289,9 +289,11 @@ void SettingsManager::filter_default(int32_t *low, int32_t *high) {
 
 void SettingsManager::filter_reset() {
     ModeGroup group = mode_group((radio_mode_t)cp_cur_mode.get());
-    int32_t   lo    = mode_group_filter_low_default(group);
-    int32_t   hi    = mode_group_filter_high_default(group);
 
+    filter_set(mode_group_filter_low_default(group), mode_group_filter_high_default(group));
+}
+
+void SettingsManager::filter_set(int32_t lo, int32_t hi) {
     // Each edge is validated against the other: the low one first when it sits past the new high one
     if (p_mode_filter_low.get() >= hi) {
         p_mode_filter_low.set(lo);

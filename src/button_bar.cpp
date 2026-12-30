@@ -14,6 +14,7 @@
 #include "board.h"
 #include "radio_controls.h"
 #include "util.h"
+#include "filter_presets.h"
 #include "radio.h"
 #include "tx_player.h"
 #include "knob_info.h"
@@ -324,6 +325,49 @@ static button_data_t btn_flt_reset = {.type = BTN_TEXT_FN, .label_fn = filter_re
                                       .press = filter_reset_press, .hold = filter_reset_hold,
                                       .subj = &cfg_sm.cp_cur_mode};
 
+/* DFL 2:2: the current mode's three presets (filter_presets.h), the one the filter is at lit. CW's are widths around
+ * the key tone, shown as the edges that gives, as Filter reset's are */
+static void preset_edges(const filter_preset_t &p, int32_t *lo, int32_t *hi) {
+    int32_t mode = cfg_sm.cp_cur_mode.get();
+    bool    cw   = mode == radio_mode_cw || mode == radio_mode_cwr;
+
+    *lo = cw ? std::max(0, cfg_sm.p_key_tone.get() - p.high / 2) : p.low;
+    *hi = cw ? *lo + p.high : p.high;
+}
+
+template <int N> static const char *preset_label() {
+    const filter_preset_t &p = filter_presets(cfg_sm.cp_cur_mode.get())[N];
+    int32_t                lo, hi;
+
+    preset_edges(p, &lo, &hi);
+    return text("%s:\n%i-%i Hz", p.name, lo, hi);
+}
+
+template <int N> static void preset_press(button_data_t *) {
+    const filter_preset_t &p = filter_presets(cfg_sm.cp_cur_mode.get())[N];
+    int32_t                lo, hi;
+
+    cfg_sm.filter_set(p.low, p.high);
+    preset_edges(p, &lo, &hi);
+    msg_update_text_fmt("Filter: %i-%i Hz", lo, hi);
+}
+
+static button_data_t btn_flt_preset[FILTER_PRESETS] = {
+    fn_btn(preset_label<0>, preset_press<0>, &cfg_sm.cp_cur_mode),
+    fn_btn(preset_label<1>, preset_press<1>, &cfg_sm.cp_cur_mode),
+    fn_btn(preset_label<2>, preset_press<2>, &cfg_sm.cp_cur_mode),
+};
+
+/* The filter, the mode or the key tone changed, by whatever: which preset is lit, and CW's edges */
+static void presets_refresh_cb(Subject *, void *) {
+    for (int i = 0; i < FILTER_PRESETS; i++) {
+        int32_t lo, hi;
+
+        preset_edges(filter_presets(cfg_sm.cp_cur_mode.get())[i], &lo, &hi);
+        buttons_mark(&btn_flt_preset[i], lo == cfg_sm.cp_cur_filter_low.get() && hi == cfg_sm.cp_cur_filter_high.get());
+    }
+}
+
 /* MFK */
 static button_data_t btn_rit = knob([] { return text("RIT:\n%+i", cfg_sm.p_rit.get()); }, CTRL_RIT, &cfg_sm.p_rit);
 static button_data_t btn_xit = knob([] { return text("XIT:\n%+i", cfg_sm.p_xit.get()); }, CTRL_XIT, &cfg_sm.p_xit);
@@ -516,6 +560,7 @@ static button_data_t btn_key_p1 = page_btn("(KEY 1:2)"), btn_key_p2 = page_btn("
 static button_data_t btn_cw_p1 = page_btn("(CW 1:2)"), btn_cw_p2 = page_btn("(CW 2:2)");
 static button_data_t btn_dfn_p1 = page_btn("(DFN 1:3)"), btn_dfn_p2 = page_btn("(DFN 2:3)"),
                      btn_dfn_p3 = page_btn("(DFN 3:3)");
+static button_data_t btn_dfl_p1 = page_btn("(DFL 1:2)"), btn_dfl_p2 = page_btn("(DFL 2:2)");
 static button_data_t btn_mem_p1 = page_btn("(MEM 1:2)"), btn_mem_p2 = page_btn("(MEM 2:2)");
 
 buttons_page_t        buttons_page_vol_1 = {{&btn_vol_p1, &btn_vol, &btn_sql, &btn_rfg, &btn_tx_pwr}};
@@ -582,8 +627,9 @@ static buttons_page_t page_dfn_1 = {{&btn_dfn_p1, &btn_dnf, &btn_dnf_center, &bt
 static buttons_page_t page_dfn_2 = {{&btn_dfn_p2, &btn_nb, &btn_nb_level, &btn_nb_width}};
 static buttons_page_t page_dfn_3 = {{&btn_dfn_p3, &btn_nr, &btn_nr_level}};
 
-/* one page, no page button */
-static buttons_page_t page_dfl = {{&btn_flt_low, &btn_flt_high, &btn_flt_bw, &btn_step, &btn_flt_reset}};
+static buttons_page_t page_dfl_1 = {{&btn_dfl_p1, &btn_flt_low, &btn_flt_high, &btn_flt_bw, &btn_step}};
+static buttons_page_t page_dfl_2 = {{&btn_dfl_p2, &btn_flt_preset[0], &btn_flt_preset[1], &btn_flt_preset[2],
+                                     &btn_flt_reset}};
 
 static buttons_page_t page_mem_1 = {{&btn_mem_p1, &btn_mem[0], &btn_mem[1], &btn_mem[2], &btn_mem[3]}};
 static buttons_page_t page_mem_2 = {{&btn_mem_p2, &btn_mem[4], &btn_mem[5], &btn_mem[6], &btn_mem[7]}};
@@ -593,7 +639,7 @@ buttons_group_t buttons_group_gen = {&buttons_page_vol_1, &page_vol_2,
 buttons_group_t buttons_group_app = {&page_app_1, &page_app_2, &page_app_3, &page_app_4, &page_app_5, &page_app_6, &page_app_7, &page_app_8};
 buttons_group_t buttons_group_key = {&page_key_1, &page_key_2, &page_cw_1, &page_cw_2};
 buttons_group_t buttons_group_dfn = {&page_dfn_1, &page_dfn_2, &page_dfn_3};
-buttons_group_t buttons_group_dfl = {&page_dfl};
+buttons_group_t buttons_group_dfl = {&page_dfl_1, &page_dfl_2};
 buttons_group_t buttons_group_vm = {&page_mem_1, &page_mem_2};
 
 /* The APP pages as they come, four apps to a page in this order. Settings > Apps hides apps (cfg/apps_list.h, #351):
@@ -878,7 +924,6 @@ void buttons_init(lv_obj_t *parent) {
         for (size_t i = 0; i < g.n; i++) {
             button_data_t *first = g.pages[i]->items[0];
 
-            if (first->press != button_next_page_cb) continue;   /* DFL: one page */
             first->next = g.pages[(i + 1) % g.n];
             first->prev = g.pages[(i + g.n - 1) % g.n];
         }
@@ -892,6 +937,10 @@ void buttons_init(lv_obj_t *parent) {
     if (!subscribed) {
         log_power_init();
         cfg_sm.p_apps_hidden.subscribe_delayed(apps_hidden_cb, NULL);
+        cfg_sm.cp_cur_filter_low.subscribe_delayed(presets_refresh_cb, NULL);
+        cfg_sm.cp_cur_filter_high.subscribe_delayed(presets_refresh_cb, NULL);
+        cfg_sm.p_key_tone.subscribe_delayed(presets_refresh_cb, NULL);
+        cfg_sm.cp_cur_mode.subscribe_delayed_and_notify(presets_refresh_cb, NULL);
         subscribed = true;
     }
 }
@@ -1057,23 +1106,6 @@ void buttons_page_text(char *out, size_t size) {
 static void say_page(buttons_page_t *page) {
     button_data_t *first = page->items[0];
 
-    if (page == &page_dfl && voice_auto_active()) {    /* DFL's one page has no page button to name it */
-        char s2[600];
-        size_t n2 = (size_t)snprintf(s2, sizeof(s2), "Filter page");
-
-        for (int i = 0; i < 5 && n2 + 8 < sizeof(s2); i++) {
-            button_data_t *d = page->items[i];
-
-            if (!d) continue;
-            const char *t = button_text(d);
-
-            if (!t || !t[0]) continue;
-            n2 += snprintf(s2 + n2, sizeof(s2) - n2, "%s F%d %s%s", i == 0 ? "." : ",", i + 1, t,
-                           d->disabled ? unavailable : "");
-        }
-        voice_say_clean(s2, true);
-        return;
-    }
     if (voice_auto_active() && (!first || first->type != BTN_TEXT || !first->label || first->label[0] != '(')) {
         char keys[600];
 
@@ -1406,14 +1438,19 @@ static void set_btn_text(disp_btn_t *b, const char *text) {
             return;
         }
         /* A small name over the value; VISION: the value as big as the button takes (capitals and
-         * digits: no overlap); narrow: the biggest that fits its width */
+         * digits: no overlap); narrow, or a value too long for that ("300-2500 Hz"): the biggest that fits its width */
         bool fit = lv_font_get_line_height(&sony_22) + lv_font_get_line_height(&sony_32) + 9
                    <= btn_h(b);
         lv_label_set_text(b->label, name);
         lv_obj_set_style_text_font(b->label, &sony_18, 0);
-        lv_obj_set_style_text_color(b->label, TC(text_head), 0);
+        /* VISION, a lit one (the filter in use): both lines in the lit button's text colour, the name's on it was hard
+         * to read */
+        bool lit = theme_shape.vision && b->data && b->data->mark;
+        lv_obj_set_style_text_color(b->label, lit ? TC(btn_active_text) : TC(text_head), 0);
+        lv_obj_set_style_text_color(b->value, lit ? TC(btn_active_text) : TC(btn_text), 0);
         lv_obj_align(b->label, LV_ALIGN_TOP_MID, 0, theme_shape.vision ? 0 : fit ? 4 : 2);
-        lv_obj_set_style_text_font(b->value, btn_narrow(b) ? narrow_value_font(b, nl + 1) : &sony_30, 0);
+        bool wide = btn_narrow(b) || lv_txt_get_width(nl + 1, strlen(nl + 1), &sony_30, 0, LV_TEXT_FLAG_NONE) > btn_w(b) - 8;
+        lv_obj_set_style_text_font(b->value, wide ? narrow_value_font(b, nl + 1) : &sony_30, 0);
         lv_obj_align(b->value, LV_ALIGN_BOTTOM_MID, 0, theme_shape.vision ? 0 : fit ? -5 : -2);
         lv_label_set_text(b->value, nl + 1);
         lv_obj_clear_flag(b->value, LV_OBJ_FLAG_HIDDEN);
