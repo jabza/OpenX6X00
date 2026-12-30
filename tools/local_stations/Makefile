@@ -6,8 +6,8 @@ CFLAGS := -std=gnu11 -Wall -Wextra -O2 -g -I $(SRC) -DBOARD_SHARE='"../../rootfs
 
 all: test
 
-local_stations_test: local_stations_test.c $(SRC)/local_stations.c $(SRC)/local_stations.h $(SRC)/qth/qth.c
-	$(CC) $(CFLAGS) -o $@ local_stations_test.c $(SRC)/qth/qth.c -lm -lpthread
+local_stations_test: local_stations_test.c $(SRC)/local_stations.c $(SRC)/local_stations.h $(SRC)/qth/qth.c $(SRC)/sun.c
+	$(CC) $(CFLAGS) -o $@ local_stations_test.c $(SRC)/qth/qth.c $(SRC)/sun.c -lm -lpthread
 
 test: local_stations_test
 	./local_stations_test

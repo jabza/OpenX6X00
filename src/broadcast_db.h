@@ -45,7 +45,17 @@ size_t broadcast_db_find_matches(int32_t freq_hz, int tolerance_hz, broadcast_ma
  * next broadcast_db_init(), the update of the list in Settings: broadcast_db_revision() tells */
 const broadcast_match_t *broadcast_db_entry(size_t i);
 uint8_t broadcast_db_weekdays(size_t i);
+/* The first days of the broadcasters' seasons, which change with the clocks in Europe: about the last Sundays of March
+ * and October */
+#define BROADCAST_SUMMER 328
+#define BROADCAST_WINTER 1028
 struct tm;
 bool broadcast_db_on_air(size_t i, const struct tm *utc);
+/* The i-th's season, month * 100 + day, each end -1 without one: a start after the stop goes over the new year. False:
+ * of the season the list was made for alone, not every year's */
+bool broadcast_db_season(size_t i, int *from, int *to);
+
+/* A line of the list's form in another file (special_stations.c), which it takes apart. False: broken */
+bool broadcast_db_parse(char *line, broadcast_match_t *m, uint8_t *weekdays, int *from, int *to);
 
 #endif /* X6100_BROADCAST_DB_H */

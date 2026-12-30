@@ -65,16 +65,22 @@ static int cmp_local(const void *a, const void *b) {
     return (x->hz > y->hz) - (x->hz < y->hz);
 }
 
-int bc_local_rows(const local_station_t *around, int n, bc_part_t part, bc_local_t *rows, int max) {
-    int rows_n = 0, kept = 0, fm = 0;
+int bc_local_rows(const local_station_t *around, int n, bc_part_t part, time_t utc, bool on_air, bc_local_t *rows,
+                  int max) {
+    int  rows_n = 0, kept = 0, fm = 0;
+    bool was_on = false;
 
     for (int i = 0; i < n && rows_n < max; i++) {
-        bc_part_t p = bc_part_of(around[i].khz * 1000);
+        const local_station_t *st = &around[i];
+        bc_part_t             p = bc_part_of(st->khz * 1000);
+        bool                  on = local_station_on(st, utc), before = i && st[-1].khz == st->khz && was_on;
 
+        was_on = on;
         if (p == BC_ALL || (part != BC_ALL && p != part)) continue;
-        snprintf(rows[rows_n].name, sizeof(rows[rows_n].name), "%s", around[i].name);
-        rows[rows_n].hz    = around[i].khz * 1000;
-        rows[rows_n].field = around[i].field;
+        if (before || (on_air && !on)) continue;        /* the one heard while the station before it is off */
+        rows[rows_n] = (bc_local_t){.hz = st->khz * 1000, .field = st->field, .hours = st->hours, .on_air = on,
+                                    .covered = !on && i + 1 < n && st[1].khz == st->khz};
+        snprintf(rows[rows_n].name, sizeof(rows[rows_n].name), "%s", st->name);
         rows_n++;
     }
     qsort(rows, rows_n, sizeof(*rows), cmp_local);
@@ -231,7 +237,7 @@ static const area_t *area_of(const char *code) {
 }
 
 /* -1 none: clandestine stations, those not identified */
-static int itu_flag(const char *itu) {
+int bc_itu_flag(const char *itu) {
     const char *iso = code_text(itu_flags, COUNT(itu_flags), itu);
 
     if (!iso) iso = code_text(itu_codes, COUNT(itu_codes), itu);
@@ -405,7 +411,7 @@ bool bc_world_open(void) {
     for (int c = 0; c < w.lands_n; c++) {
         const char *itu = broadcast_db_entry(co_first[c])->itu;
 
-        w.lands[c] = (land_t){co_first[c], (int16_t)itu_flag(itu), bc_country_name(itu)};
+        w.lands[c] = (land_t){co_first[c], (int16_t)bc_itu_flag(itu), bc_country_name(itu)};
     }
     qsort(w.lands, w.lands_n, sizeof(*w.lands), cmp_land);
     for (int c = 0; c < w.lands_n; c++)
@@ -479,6 +485,19 @@ static bool goes_on(int p, int i, int end) {
 /* A station's lines end here */
 static int lines_end(int station) {
     return station + 1 < w.stations_n ? (int)w.stations[station + 1].line : w.lines_n;
+}
+
+int bc_world_count(void) {
+    return w.stations_n;
+}
+
+const char *bc_station_name(int station) {
+    return broadcast_db_entry(w.stations[station].entry)->station;
+}
+
+int32_t bc_station_entry(int station, int i) {
+    i += w.stations[station].line;
+    return i < lines_end(station) ? (int32_t)w.lines[i].entry : -1;
 }
 
 bool bc_station_on(int station, int32_t hz) {
@@ -708,23 +727,17 @@ int bc_time_flag(const bc_time_t *t) {
     char itu[8];
 
     for (int i = 0; i < t->n; i++)
-        if (shows(t, i) && sent_from(line_of(t, i), itu, sizeof(itu))) return itu_flag(itu);
+        if (shows(t, i) && sent_from(line_of(t, i), itu, sizeof(itu))) return bc_itu_flag(itu);
     return bc_country_flag(w.stations[w.lines[t->at].station].country);
 }
 
-void bc_time_days(const bc_time_t *t, char *out, size_t size) {
+void bc_days_text(uint8_t wdays, char *out, size_t size) {
     static const char *const names[] = {N_("Mo"), N_("Tu"), N_("We"), N_("Th"), N_("Fr"), N_("Sa"), N_("Su")};
     size_t                   n = 0;
 
-#define DAY(d) (t->wdays >> (((d) + 1) % 7) & 1)     /* from Monday on; the list's bit 0 is Sunday */
+#define DAY(d) (wdays >> (((d) + 1) % 7) & 1)     /* from Monday on; the list's bit 0 is Sunday */
     out[0] = 0;
-    if ((t->wdays & 0x7F) == 0x7F) return;
-    if (!t->wdays) {        /* no weekday in it: a date, "14Jun"; or the mode */
-        const char *s = line_of(t, 0)->days;
-
-        snprintf(out, size, "%s", !strcmp(s, "USB") || !strcmp(s, "LSB") ? "" : s);
-        return;
-    }
+    if ((wdays & 0x7F) == 0x7F) return;
     for (int d = 0, to; d < 7 && n < size; d = to + 1) {
         to = d;
         if (!DAY(d)) continue;
@@ -734,6 +747,19 @@ void bc_time_days(const bc_time_t *t, char *out, size_t size) {
         if (to > d && n < size) n += snprintf(out + n, size - n, "-%s", _(names[to]));
     }
 #undef DAY
+}
+
+void bc_time_days(const bc_time_t *t, char *out, size_t size) {
+    bc_days_text(t->wdays, out, size);
+    if (!t->wdays) {        /* no weekday in it: a date, "14Jun"; or the mode */
+        const char *s = line_of(t, 0)->days;
+
+        snprintf(out, size, "%s", !strcmp(s, "USB") || !strcmp(s, "LSB") ? "" : s);
+    }
+}
+
+bool bc_is_digital(const char *name) {
+    return strstr(name, "DIGITAL");
 }
 
 const char *bc_time_station(const bc_time_t *t) {
@@ -788,6 +814,14 @@ static bool is_utility(const broadcast_match_t *m, int32_t khz) {
 }
 
 bc_mode_t bc_time_mode(const bc_time_t *t) {
+    /* A keyed carrier among the time signals, and voices on one side with a tone the list has among them too */
+    static const struct {
+        const char *name;
+        bc_mode_t  mode;
+    } odd[] = {
+        {"RWM", BC_MODE_CW},          {"OK0EPB", BC_MODE_CW},         {"The Pip", BC_MODE_USB},
+        {"Stalingrad", BC_MODE_USB},  {"Star-Star", BC_MODE_USB},
+    };
     const broadcast_match_t *m = line_of(t, 0);
 
     for (int i = 0; i < t->n; i++)
@@ -795,7 +829,9 @@ bc_mode_t bc_time_mode(const bc_time_t *t) {
             m = line_of(t, i);
             break;
         }
-    if (!strcmp(m->language, "-CW") || strstr(m->station, "RWM")) return BC_MODE_CW;    /* RWM: a carrier, keyed */
+    for (int i = 0; i < COUNT(odd); i++)
+        if (strstr(m->station, odd[i].name)) return odd[i].mode;
+    if (!strcmp(m->language, "-CW")) return BC_MODE_CW;
     if (!strcmp(m->language, "-TS")) return BC_MODE_AM;
     if (strstr(m->days, "LSB")) return BC_MODE_LSB;
     if (strstr(m->days, "USB") || !strcmp(m->language, "-HF") || !strcmp(m->language, "-TY")) return BC_MODE_USB;

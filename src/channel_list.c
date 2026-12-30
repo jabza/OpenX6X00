@@ -505,6 +505,22 @@ bool channels_add_named(const char *name) {
     return true;
 }
 
+bool channels_add_station(const char *name, uint32_t freq, radio_mode_t mode) {
+    if (!channels_load() || list_len == CHANNELS_MAX) return false;
+
+    channel_t *c = &list[list_len];
+
+    memset(c, 0, sizeof(*c));
+    read_vfo(c);
+    c->freq = freq;
+    c->mode = mode;
+    snprintf(c->name, sizeof(c->name), "%s", name);
+    list_len++;
+    if (channels_save()) return true;
+    list_len--;
+    return false;
+}
+
 bool channels_move(uint16_t from, uint16_t to) {
     if (from >= list_len || to >= list_len) return false;
 

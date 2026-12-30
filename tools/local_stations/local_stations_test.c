@@ -4,8 +4,9 @@
  *  Host test of src/local_stations.c, which is included for its insides: the names in the US and the UK on the list the
  *  image ships, with locators of 4 and 6 characters; the edges of the tolerance, two channels side by side, one station
  *  from several transmitters, an aerial that favours a side, lines that are broken or out of order, on a list of its
- *  own; no locator, no file, a locator that changes while the list is read. scheduler_put() is a queue the test empties,
- *  as the GUI's loop does.
+ *  own; stations licensed for the day or the night only, by the sun at the transmitter, near a pole too; no locator, no
+ *  file, a locator that changes while the list is read. scheduler_put() is a queue the test empties, as the GUI's loop
+ *  does, and the time is the test's.
  *
  *  `local_stations_test bench [locator ...]`: how long a list takes to read, and a lookup.
  */
@@ -15,7 +16,17 @@
 static const char *list_file;
 #define LOCAL_STATIONS_FILE list_file
 
+static time_t clock_now;
+
+static time_t test_time(time_t *t) {
+    if (t) *t = clock_now;
+    return clock_now;
+}
+#define time test_time
+
 #include "local_stations.c"
+
+#undef time
 
 #define SHIPPED BOARD_SHARE "/local_stations.csv"
 #define OWN     "test_list.csv"
@@ -247,6 +258,89 @@ static void test_own(void) {
 }
 
 /* A directed aerial's loss: on its bearings, between two of them, and over north */
+/* A minute of 2026, UTC */
+static time_t minute(int mon, int day, int hour, int min) {
+    struct tm utc = {.tm_year = 126, .tm_mon = mon - 1, .tm_mday = day, .tm_hour = hour, .tm_min = min};
+
+    return timegm(&utc);
+}
+
+/* By day only and by night only: who is named on a frequency, and the list around */
+static void test_hours(void) {
+    static const struct {
+        const char *what;
+        int        mon, day, hour, min;
+        bool       day_on;
+    } boston[] = {      /* sunrise 12:13, sunset 21:20 UTC on 30 December; 09:07 and 00:25 on 21 June */
+        {"noon", 12, 30, 17, 0, true},             {"midnight", 12, 30, 5, 0, false},
+        {"before sunrise", 12, 30, 12, 5, false},  {"after sunrise", 12, 30, 12, 21, true},
+        {"before sunset", 12, 30, 21, 12, true},   {"after sunset", 12, 30, 21, 28, false},
+        {"a June evening", 6, 21, 0, 15, true},    {"a June night", 6, 21, 0, 35, false},
+    };
+    local_station_t       s, barrow = {.hours = 'D', .lat = 71.3f, .lon = -156.8f}, any = {.lat = 71.3f, .lon = -156.8f};
+    const local_station_t *a;
+    int                   n, days = 0, nights = 0;
+
+    own_list("640;42.35;-71.06;10;;Night;N\n"
+             "700;42.35;-71.06;10;;Day Alone;D\n"
+             "830;42.35;-71.06;50;;Day;D\n"
+             "830;42.36;-71.10;1;;Small\n"
+             "900;42.35;-71.06;10;;Always\n"
+             "950;42.35;-71.06;10;;Odd Mark;X\n"
+             "88100;42.35;-71.06;10;100;FM;D\n");
+    clock_now = minute(12, 30, 17, 0);
+    at(OWN, "FN42li");
+    for (size_t i = 0; i < sizeof(boston) / sizeof(boston[0]); i++) {
+        clock_now = minute(boston[i].mon, boston[i].day, boston[i].hour, boston[i].min);
+        CHECK(!strcmp(name(830000), boston[i].day_on ? "Day" : "Small"), "%s: \"%s\" on 830", boston[i].what, name(830000));
+        CHECK(!strcmp(name(700000), "Day Alone"), "%s: \"%s\" on 700", boston[i].what, name(700000));
+        CHECK(local_stations_find(700000, &s) && s.hours == 'D' && s.strong == boston[i].day_on &&
+              local_station_on(&s, clock_now) == boston[i].day_on, "%s: the station on 700 by day", boston[i].what);
+        CHECK(local_stations_find(640000, &s) && s.hours == 'N' && s.strong != boston[i].day_on &&
+              local_station_on(&s, clock_now) != boston[i].day_on, "%s: the station on 640 by night", boston[i].what);
+        CHECK(local_stations_find(900000, &s) && !s.hours && s.strong && local_station_on(&s, clock_now), "%s: 900 is on",
+              boston[i].what);
+        CHECK(local_stations_find(950000, &s) && !s.hours && s.strong, "%s: another mark is none", boston[i].what);
+    }
+    /* Right behind one of the day the one that is heard while it is off */
+    n = local_stations_around(&a);
+    CHECK(n == 7 && !strcmp(a[2].name, "Day") && !strcmp(a[3].name, "Small") && a[2].khz == 830 && a[3].khz == 830 &&
+          a[2].hours == 'D' && !a[3].hours, "the list around: %d stations", n);
+    CHECK(fabsf(a[2].lat - 42.35f) < 0.01f && fabsf(a[2].lon + 71.06f) < 0.01f, "it is at %g %g", a[2].lat, a[2].lon);
+
+    /* North of Alaska: the sun does not set in June nor rise in December */
+    for (int h = 0; h < 24; h++) {
+        days   += local_station_on(&barrow, minute(6, 21, h, 0));
+        nights += local_station_on(&barrow, minute(12, 21, h, 0));
+        CHECK(local_station_on(&any, minute(6, 21, h, 0)) && local_station_on(&any, minute(12, 21, h, 0)), "always on");
+    }
+    CHECK(days == 24 && !nights, "by day only at 71 N: on %d hours in June, %d in December", days, nights);
+    barrow.hours = 'N';
+    CHECK(!local_station_on(&barrow, minute(6, 21, 9, 0)) && local_station_on(&barrow, minute(12, 21, 21, 0)),
+          "by night only at 71 N");
+
+    /* The shipped list: known daytimers, and clear channels that are on all night */
+    static const struct {
+        const char *qth;
+        int32_t    khz;
+        const char *station;
+        char       hours;
+    } known[] = {
+        {"EN34iv", 770, "KUOM Minneapolis", 'D'},  {"EN61fx", 750, "WNDZ Portage", 'D'},
+        {"FN42li", 1030, "WBZ Boston", 0},         {"EN61eu", 720, "WGN Chicago", 0},
+        {"EM66oe", 650, "WSM Nashville", 0},       {"EN34iv", 830, "WCCO Minneapolis", 0},
+    };
+
+    for (size_t i = 0; i < sizeof(known) / sizeof(known[0]); i++) {
+        clock_now = minute(12, 30, 18, 0);
+        at(SHIPPED, known[i].qth);
+        CHECK(local_stations_find(known[i].khz * 1000, &s) && !strcmp(s.name, known[i].station) && s.hours == known[i].hours,
+              "%s %d kHz: \"%s\", hours %d", known[i].qth, known[i].khz, s.name, s.hours);
+        CHECK(local_station_on(&s, clock_now) && local_station_on(&s, minute(12, 30, 6, 0)) == !known[i].hours,
+              "%s by night", known[i].station);
+    }
+}
+
 static void test_aerial(void) {
     tx_t t = {.khz = 98100, .power = 20, .height = 40, .directed = true, .loss = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22}};
     static const struct { float bearing, db; } want[] = {
@@ -363,12 +457,14 @@ int main(int argc, char **argv) {
         for (int i = 2; i < argc; i++) bench(argv[i]);
         return 0;
     }
+    clock_now = minute(12, 30, 18, 0);      /* day in all the US, but for the tests of the hours */
     test_fields();
     test_aerial();
     test_us();
     test_uk();
     test_own();
     test_place();
+    test_hours();
     local_stations_set_place("", changed);
     unlink(OWN);
     printf("%s: %d cases, %d bad\n", bad ? "FAIL" : "OK", cases, bad);

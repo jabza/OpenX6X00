@@ -29,6 +29,7 @@ typedef struct station {
     uint8_t             wdays;      /* bit 0 Sunday .. bit 6 Saturday */
     int                 from_md;    /* season month * 100 + day, -1 none */
     int                 to_md;
+    char                persistence;    /* P column: '4' winter only, '5' summer only, '6' a part of this season only */
 } station_t;
 
 static station_t    *list;
@@ -248,7 +249,19 @@ static bool parse_line(char *line, station_t *st) {
     st->wdays = wdays_of(st->m.days);
     st->from_md = month_day(col[C_START]);
     st->to_md = month_day(col[C_STOP]);
+    st->persistence = col[C_P][0];
     return st->m.station[0] != 0;        /* nothing left of the name: not a station */
+}
+
+bool broadcast_db_parse(char *line, broadcast_match_t *m, uint8_t *weekdays, int *from, int *to) {
+    station_t st;
+
+    if (!parse_line(line, &st)) return false;
+    *m = st.m;
+    *weekdays = st.wdays;
+    *from = st.from_md;
+    *to = st.to_md;
+    return true;
 }
 
 bool broadcast_db_init(void) {
@@ -337,6 +350,19 @@ uint8_t broadcast_db_weekdays(size_t i) {
 
 bool broadcast_db_on_air(size_t i, const struct tm *utc) {
     return on_air(&list[i], utc);
+}
+
+bool broadcast_db_season(size_t i, int *from, int *to) {
+    const station_t *st = &list[i];
+    bool            dated = st->from_md >= 0 || st->to_md >= 0, winter = st->persistence == '4';
+
+    *from = st->from_md;
+    *to = st->to_md;
+    if (!dated && (winter || st->persistence == '5')) {
+        *from = winter ? BROADCAST_WINTER : BROADCAST_SUMMER;
+        *to = (winter ? BROADCAST_SUMMER : BROADCAST_WINTER) - 1;
+    }
+    return st->persistence != '6';
 }
 
 size_t broadcast_db_find_matches(int32_t freq_hz, int tolerance_hz, broadcast_match_t *out, size_t max) {

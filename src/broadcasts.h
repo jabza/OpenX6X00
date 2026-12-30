@@ -35,12 +35,16 @@ typedef struct {
     char    name[40];       /* the station; the part's heading when hz is 0 */
     int32_t hz;
     float   field;          /* dBuV/m */
+    char    hours;          /* 'D', 'N': on by day or by night only, else 0 (local_station_t) */
+    bool    on_air;
+    bool    covered;        /* off, and another one is heard on its frequency now */
 } bc_local_t;
 
-/* local_stations_around()'s n stations as the rows of the list, at most max: FM then MW, each under its heading when
- * part is BC_ALL and both are there; the strongest first. A name on several transmitters is there with the strongest
- * and those not much weaker */
-int bc_local_rows(const local_station_t *around, int n, bc_part_t part, bc_local_t *rows, int max);
+/* local_stations_around()'s n stations as the rows of the list at utc, at most max: FM then MW, each under its heading
+ * when part is BC_ALL and both are there; the strongest first. A name on several transmitters is there with the
+ * strongest and those not much weaker. on_air: only those on the air, else also the ones off now */
+int bc_local_rows(const local_station_t *around, int n, bc_part_t part, time_t utc, bool on_air, bc_local_t *rows,
+                  int max);
 
 /* 1 weak .. 4 strong, for the bars */
 int bc_strength(int32_t hz, float field);
@@ -87,6 +91,12 @@ void bc_world_minute(const struct tm *utc);
 /* Where the radio is, degrees; known false: nowhere. For bc_station_t's first */
 void bc_world_place(bool known, float lat, float lon);
 
+/* All the world's stations, 0 to bc_world_count() - 1: a name, and its lines in the list for broadcast_db_entry(), the
+ * i-th; -1 past the last */
+int bc_world_count(void);
+const char *bc_station_name(int station);
+int32_t bc_station_entry(int station, int i);
+
 /* The rows, *rows good until the next of these three calls or bc_world_close(). on_air: only what is on the air now.
  * Countries by name; the stations of all the world by name, those of one country and the times with those on the
  * air first, then by name and by frequency */
@@ -116,8 +126,14 @@ bc_mode_t bc_time_mode(const bc_time_t *t);
 /* The metre band of a short wave broadcast, 49 for 5900-6200 kHz; 0 none */
 int bc_metres(int32_t hz);
 
-/* EiBi's codes in words; the code itself when it is not one of ours. The country in the GUI's language */
+/* EiBi's codes in words; the code itself when it is not one of ours. The country in the GUI's language, and its flag's
+ * number in flags.h, -1 none */
 const char *bc_country_name(const char *itu);
+int bc_itu_flag(const char *itu);
+/* "Mo-Fr" of the bits of weekdays, "" for every day and for none */
+void bc_days_text(uint8_t wdays, char *out, size_t size);
+/* Sent as digital radio (DRM), which the radio does not decode: the list has it in the name */
+bool bc_is_digital(const char *name);
 
 #ifdef __cplusplus
 }

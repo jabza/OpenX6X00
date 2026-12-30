@@ -1,11 +1,12 @@
 /*
  *  SPDX-License-Identifier: LGPL-2.1-or-later
  *
- *  Broadcasts: the stations to listen to, in two lists (broadcasts.c). Local: the FM and medium wave ones around the
- *  radio's locator, the strongest first. Global: the medium and short wave ones of the EiBi list from A to Z, each with
- *  its country and flag, or with Group the countries, each opening its stations; those on the air now, or all. The MFK
+ *  Broadcasts: the stations to listen to, in three lists. Local: the FM and medium wave ones around the radio's locator,
+ *  the strongest first (broadcasts.c). Global: the medium and short wave ones of the EiBi list from A to Z, each with
+ *  its country and flag, or with Group the countries, each opening its stations; those on the air now, or all. Special:
+ *  number stations and other odd ones, what is on now and what comes next, or by kind (special_stations.c). The MFK
  *  chooses, a press tunes the station, in AM, wide FM, or what it is heard in, or opens the times of one that is on
- *  several frequencies; Save keeps it as a channel of the Channels app.
+ *  several frequencies; Save keeps the one chosen as a channel of the Channels app.
  *
  *  A list can have hundreds of rows, so it is no table: a row's texts are made as it is drawn, and only those in sight.
  *
@@ -28,6 +29,7 @@
 #include "qth/qth.h"
 #include "radio.h"
 #include "screen_main.h"
+#include "special_stations.h"
 #include "station.h"
 #include "styles.h"
 #include "theme.h"
@@ -47,14 +49,19 @@
 #define FLAG_ROOM 26            /* a flag, 16 wide, and the space after it */
 #define RIGHT(w)  (ROW_W - 18 - (w))     /* clear of the scroll bar */
 #define LONG_LIST 50            /* rows, from which on a quick turn goes faster */
+#define ANY       INT32_MIN     /* mark_t's start: whichever */
 #ifdef BOARD_X6200
 #define HAS_FM    true
 #else
 #define HAS_FM    false         /* the X6100 has no FM band */
 #endif
 
-/* WORLD: every station from A to Z. Grouped, COUNTRIES and then the STATIONS of one. TIMES: a station's */
-typedef enum { LOCAL, WORLD, COUNTRIES, STATIONS, TIMES } level_t;
+/* params.bc_list */
+enum { LIST_LOCAL, LIST_GLOBAL, LIST_SPECIAL, LISTS };
+
+/* WORLD: every station from A to Z. Grouped, COUNTRIES and then the STATIONS of one. TIMES: a station's.
+ * Special's: GUIDE by time, KINDS by kind, GUIDE_TIMES a station's */
+typedef enum { LOCAL, WORLD, COUNTRIES, GUIDE, KINDS, STATIONS, TIMES, GUIDE_TIMES } level_t;
 
 /* A row again after the list was made again, else the one in its place */
 typedef struct {
@@ -94,11 +101,12 @@ static dialog_t dialog = {
 dialog_t *dialog_broadcasts = &dialog;
 
 static app_frame_t         frame;
-static lv_obj_t           *list, *note, *note_text, *count;
+static lv_obj_t           *list, *note, *note_text, *count, *about;
 static int                 row_h;
 static struct {
     int freq, more, hours, days, metres;                /* widths, by the font of the theme */
     int name, land;                                     /* the station and its country in WORLD: what is left */
+    int when, special;                                  /* Special's time and name */
 } w;
 static lv_timer_t         *timer;
 static ObserverDelayed    *freq_obs;    /* the row the radio is on follows the VFO */
@@ -107,25 +115,27 @@ static level_t             level;
 static int                 rows_n, sel = -1;
 static int                 land = -1, station = -1;     /* the country and the station open or chosen last */
 static int                 place = -1;          /* the station's among all from A to Z */
-static int                 row_up[TIMES + 1];   /* the row a press on a level opened, for the way back */
-static int                 minute = -1;         /* the one the lists are of */
+static int                 special = -1;        /* Special's, open or chosen last, */
+static int32_t             special_start;       /* and which of its times */
+static int                 row_up[GUIDE_TIMES + 1];     /* the row a press on a level opened, for the way back */
+static int                 minute = -1;         /* the one the world's lists are of */
+static int32_t             filled;              /* the one the rows are of */
 static char                around[8];           /* the locator the local rows are of */
 static bc_local_t          local[LOCAL_MAX];
+static bool                part_time;           /* some of the local ones are not on round the clock */
 static const bc_country_t *countries;
 static const bc_station_t *stations;
 static const bc_time_t    *times;
+static const sp_row_t     *guide;
 static const char         *station_name;        /* the one whose times are open */
 static bool                world_open;          /* broadcasts.c has read the list: from the first look at Global on */
-
-static int32_t             tuned_hz;            /* what was tuned here last, for Save */
-static char                tuned_name[48];
 
 /* ---- the settings ---- */
 
 static bc_part_t part_now(void) {
-    int p = params.bc_global.x ? params.bc_world_part.x : params.bc_local_part.x;
+    int p = params.bc_list.x == LIST_LOCAL ? params.bc_local_part.x : params.bc_world_part.x;
 
-    if (params.bc_global.x) return p == BC_MW || p == BC_SW ? (bc_part_t)p : BC_ALL;
+    if (params.bc_list.x != LIST_LOCAL) return p == BC_MW || p == BC_SW ? (bc_part_t)p : BC_ALL;
     if (!HAS_FM) return BC_MW;
     return p == BC_FM || p == BC_MW ? (bc_part_t)p : BC_ALL;
 }
@@ -136,11 +146,17 @@ static bool air_only(void) {
 
 /* The level a list opens on, and the one ESC closes the window from */
 static level_t top(void) {
-    return !params.bc_global.x ? LOCAL : params.bc_group.x ? COUNTRIES : WORLD;
+    if (params.bc_list.x == LIST_GLOBAL) return params.bc_group.x ? COUNTRIES : WORLD;
+    if (params.bc_list.x == LIST_SPECIAL) return params.bc_kinds.x ? KINDS : GUIDE;
+    return LOCAL;
 }
 
 static bool inside(void) {
-    return level > COUNTRIES;
+    return level > KINDS;
+}
+
+static bool of_special(void) {
+    return level == GUIDE || level == KINDS || level == GUIDE_TIMES;
 }
 
 static const char *part_name(bc_part_t p) {
@@ -148,35 +164,43 @@ static const char *part_name(bc_part_t p) {
 }
 
 static const char *list_label(void) {
-    return inside() ? "Back" : params.bc_global.x ? "List:\nGlobal" : "List:\nLocal";
+    if (inside()) return "Back";
+    return params.bc_list.x == LIST_GLOBAL ? "List:\nGlobal" : params.bc_list.x == LIST_SPECIAL ? "List:\nSpecial"
+                                                                                               : "List:\nLocal";
 }
 
 static const char *filter_label(void) {
     static char s[24];
 
-    if (!params.bc_global.x && !HAS_FM) return "MW only";
+    if (params.bc_list.x == LIST_SPECIAL) return "Filter";      /* greyed: a name and no value */
+    if (params.bc_list.x == LIST_LOCAL && !HAS_FM) return "MW only";
     snprintf(s, sizeof(s), _("Filter:\n%s"), _(part_name(part_now())));
     return s;
 }
 
 static const char *show_label(void) {
-    if (!params.bc_global.x) return "Show";         /* nothing to choose, greyed: a name and a value are not */
+    if (btn_show.disabled) return "Show";
     return air_only() ? "Show:\nOn air" : "Show:\nAll";
 }
 
 static const char *group_label(void) {
-    if (!params.bc_global.x) return "Group";
+    if (params.bc_list.x == LIST_LOCAL) return "Group";
+    if (params.bc_list.x == LIST_SPECIAL) return params.bc_kinds.x ? "View:\nGrouped" : "View:\nScheduled";
     return params.bc_group.x ? "Group:\nCountry" : "Group:\nOff";
 }
 
 static void show_buttons(void) {
-    btn_filter.disabled = !HAS_FM && !params.bc_global.x;
-    btn_show.disabled   = !params.bc_global.x;      /* the local stations are on all day, and of the place */
-    btn_group.disabled  = !params.bc_global.x;
+    int l = params.bc_list.x;
+
+    btn_filter.disabled = l == LIST_SPECIAL || (l == LIST_LOCAL && !HAS_FM);
+    btn_show.disabled   = l == LIST_SPECIAL || (l == LIST_LOCAL && !part_time);     /* they are on all day */
+    btn_group.disabled  = l == LIST_LOCAL;
+    btn_save.disabled   = sel < 0 || level == COUNTRIES;        /* no station chosen */
     buttons_refresh(&btn_list);
     buttons_refresh(&btn_filter);
     buttons_refresh(&btn_show);
     buttons_refresh(&btn_group);
+    buttons_refresh(&btn_save);
 }
 
 /* ---- the rows ---- */
@@ -192,18 +216,28 @@ static int32_t row_hz(int r) {
         case WORLD:
         case STATIONS: return stations[r].freqs == 1 ? stations[r].first.hz : 0;
         case TIMES:    return times[r].hz;
+        case GUIDE:    return guide[r].freqs == 1 ? guide[r].hz : 0;
+        case KINDS:    return guide[r].lines == 1 ? guide[r].hz : 0;
+        case GUIDE_TIMES: return guide[r].hz;
         default:       return 0;
     }
 }
 
 static bool is_heading(int r) {
-    return level == LOCAL && !local[r].hz;
+    return level == LOCAL ? !local[r].hz : of_special() && guide[r].station < 0;
 }
 
-/* The radio is on it; a station: on one of its frequencies on the air now */
+/* The frequency in the row, of several the one it shows; 0 a country */
+static int32_t shown_hz(int r) {
+    return of_stations() ? stations[r].first.hz : of_special() ? guide[r].hz : row_hz(r);
+}
+
+/* The radio is on it; a station: on one of its frequencies on the air now, or at the row's time */
 static bool is_current(int r) {
     int32_t hz = cparam_i_get(cfg_fg_freq);
 
+    if (of_special()) return sp_row_has(&guide[r], hz);
+    if (level == LOCAL && local[r].covered) return false;
     return (row_hz(r) && row_hz(r) == hz) || (of_stations() && bc_station_on(stations[r].id, hz));
 }
 
@@ -215,13 +249,16 @@ static mark_t mark_of(int r) {
     if (level == COUNTRIES) m.id = countries[r].id;
     if (of_stations()) m = (mark_t){.row = r, .id = stations[r].id};
     if (level == TIMES) m.start = times[r].start;
+    if (level == LOCAL) m.id = local[r].covered;                    /* two on one frequency */
+    if (level == GUIDE || level == KINDS) m = (mark_t){.row = r, .id = guide[r].station};
+    if (level == GUIDE || level == GUIDE_TIMES) m.start = guide[r].start;
     return m;
 }
 
 static bool is_mark(int r, const mark_t *m) {
     mark_t o = mark_of(r);
 
-    return !is_heading(r) && o.id == m->id && o.hz == m->hz && o.start == m->start;
+    return !is_heading(r) && o.id == m->id && o.hz == m->hz && (o.start == m->start || m->start == ANY);
 }
 
 static int text_w(const char *s) {
@@ -240,25 +277,61 @@ static const char *const mode_names[] = {
 };
 
 static bc_mode_t row_mode(int r) {
+    if (of_special()) return sp_mode(guide[r].station);
     if (level == LOCAL) return bc_part_of(local[r].hz) == BC_FM ? BC_MODE_WFM : BC_MODE_AM;
     return bc_time_mode(of_stations() ? &stations[r].first : &times[r]);
 }
 
+static const char *row_name(int r) {
+    if (level == GUIDE_TIMES && sp_line_name(&guide[r])[0]) return sp_line_name(&guide[r]);
+    if (level == GUIDE || level == KINDS) return sp_name(guide[r].station);
+    return level == LOCAL ? local[r].name : of_stations() ? stations[r].name : station_name;
+}
+
+static bool is_digital(int r) {
+    return level != LOCAL && level != COUNTRIES && !of_special() && bc_is_digital(row_name(r));
+}
+
+/* "9410 kHz AM", "1557 kHz DRM: noise here" */
+static const char *tuning_text(int r, char *s, size_t size) {
+    char f[24];
+
+    freq_text(shown_hz(r), f, sizeof(f));
+    if (is_digital(r)) snprintf(s, size, _("%s DRM: noise here"), f);
+    else snprintf(s, size, "%s %s", f, mode_names[row_mode(r)]);
+    return s;
+}
+
 /* "9410 kHz AM - Mo-Fr 14:00-15:00 (+2 times) - Hindi, English - South Asia - from Oman" */
-static void time_text(const bc_time_t *t, int more, char *s, size_t size) {
-    char   f[24], days[32], lng[64], area[64], from[64];
+static void time_text(int r, const bc_time_t *t, int more, char *s, size_t size) {
+    char   f[80], days[32], lng[64], area[64], from[64];
     size_t n;
 
     bc_time_days(t, days, sizeof(days));
     bc_time_languages(t, lng, sizeof(lng));
     bc_time_target(t, area, sizeof(area));
     bc_time_from(t, from, sizeof(from));
-    n = snprintf(s, size, "%s %s - %s%s%02i:%02i-%02i:%02i", freq_text(t->hz, f, sizeof(f)), mode_names[bc_time_mode(t)],
-                 days, days[0] ? " " : "", t->start / 60, t->start % 60, t->stop / 60, t->stop % 60);
+    n = snprintf(s, size, "%s - %s%s%02i:%02i-%02i:%02i", tuning_text(r, f, sizeof(f)), days, days[0] ? " " : "",
+                 t->start / 60, t->start % 60, t->stop / 60, t->stop % 60);
     if (more && n < size) n += snprintf(s + n, size - n, _(more == 1 ? " (+%i time)" : " (+%i times)"), more);
     if (lng[0] && n < size) n += snprintf(s + n, size - n, " - %s", lng);
     if (area[0] && n < size) n += snprintf(s + n, size - n, " - %s", area);
     if (from[0] && n < size) snprintf(s + n, size - n, _(" - from %s"), from);
+}
+
+/* "13375 kHz USB - Tu Fr 15:00-15:10 - Russia" */
+static void guide_text(int r, char *s, size_t size) {
+    const sp_row_t *g = &guide[r];
+    const char     *country = sp_country(g->station);
+    char            f[80], hours[64];
+    size_t          n = 0;
+
+    sp_hours_text(g, hours, sizeof(hours));
+    if (!hours[0]) snprintf(hours, sizeof(hours), "%s", g->when == SP_NO_TIMES ? _("no fixed times") : _("all day"));
+    if (level != GUIDE_TIMES && text_w(row_name(r)) > w.special) n = snprintf(s, size, "%s - ", row_name(r));
+    n += snprintf(s + n, size - n, "%s - %s%s%s", tuning_text(r, f, sizeof(f)), hours, country[0] ? " - " : "", country);
+    if (!row_hz(r) && n < size)
+        snprintf(s + n, size - n, "%s", level == GUIDE ? _(" - press: its frequencies") : _(" - press: all its times"));
 }
 
 /* "17 of 304 stations": where the row is, right in the line under the list */
@@ -271,21 +344,29 @@ static void show_count(void) {
         if (r <= sel) pos++;
     }
     if (!total) lv_label_set_text(count, "");
-    else if (total == 1 && level != TIMES) lv_label_set_text(count, "");    /* it is there to see */
+    else if (total == 1 && level < TIMES) lv_label_set_text(count, "");     /* it is there to see */
     else lv_label_set_text_fmt(count, level == COUNTRIES ? "%i of %i countries"
-                                      : level == TIMES ? "%i of %i" : "%i of %i stations", pos, total);
+                                      : level >= TIMES || level == GUIDE ? "%i of %i" : "%i of %i stations", pos, total);
 }
 
 static void show_status(void) {
-    char s[300], f[24];
+    char s[300], f[80];
 
     if (sel < 0 || is_heading(sel)) {
         lv_label_set_text(frame.status, "");
     } else if (level == LOCAL) {
         static const char *const strengths[] = {N_("weak"), N_("fair"), N_("good"), N_("strong")};
+        const bc_local_t        *l = &local[sel];
+        int                      n;
 
-        lv_label_set_text_fmt(frame.status, "%s - %s %s - %s", local[sel].name, freq_text(local[sel].hz, f, sizeof(f)),
-                              mode_names[row_mode(sel)], _(strengths[bc_strength(local[sel].hz, local[sel].field) - 1]));
+        n = snprintf(s, sizeof(s), "%s - %s - %s", l->name, tuning_text(sel, f, sizeof(f)),
+                     _(strengths[bc_strength(l->hz, l->field) - 1]));
+        if (l->hours) n += snprintf(s + n, sizeof(s) - n, " - %s", l->hours == 'D' ? _("by day only") : _("by night only"));
+        if (!l->on_air) snprintf(s + n, sizeof(s) - n, ", %s", _("off the air now"));
+        (lv_label_set_text)(frame.status, s);
+    } else if (of_special()) {
+        guide_text(sel, s, sizeof(s));
+        (lv_label_set_text)(frame.status, s);
     } else if (level == COUNTRIES) {
         int n = 0;
 
@@ -297,14 +378,16 @@ static void show_status(void) {
         int                 n = 0;
 
         if (text_w(st->name) > w.name) n = snprintf(s, sizeof(s), "%s - ", st->name);      /* cut in its row */
-        if (row_hz(sel)) time_text(&st->first, st->times - 1, s + n, sizeof(s) - n);
+        if (!row_hz(sel) && is_digital(sel)) n += snprintf(s + n, sizeof(s) - n, "%s", _("DRM: noise here - "));
+        if (row_hz(sel)) time_text(sel, &st->first, st->times - 1, s + n, sizeof(s) - n);
         else snprintf(s + n, sizeof(s) - n, air_only() ? _("On the air on %i frequencies now - press: open")
                                                        : _("%i frequencies - press: open"), st->freqs);
         (lv_label_set_text)(frame.status, s);
     } else {
-        time_text(&times[sel], 0, s, sizeof(s));
+        time_text(sel, &times[sel], 0, s, sizeof(s));
         (lv_label_set_text)(frame.status, s);
     }
+    (lv_label_set_text)(about, of_special() && sel >= 0 ? sp_text(guide[sel].station) : "");
     show_count();
 }
 
@@ -318,7 +401,8 @@ static void show_head(void) {
         return;
     }
     lv_label_set_text_fmt(frame.head_left, "BROADCASTS   #%06x %s#", theme_hex(TC_accent),
-                          !inside() ? _("Global") : level == STATIONS ? bc_country(land) : station_name);
+                          level == STATIONS ? bc_country(land) : inside() ? station_name
+                          : of_special() ? _("Special") : _("Global"));
     gmtime_r(&now, &utc);
     lv_label_set_text_fmt(frame.head_right, "%02i:%02i UTC", utc.tm_hour, utc.tm_min);
 }
@@ -357,6 +441,12 @@ static bool world_ready(void) {
     return true;
 }
 
+/* The special stations, with the times the world's list has for them. False: their file is not there, or broken */
+static bool special_ready(void) {
+    world_ready();
+    return !sp_stale() || sp_open();
+}
+
 static void fill_local(void) {
     const local_station_t *there;
     const char            *qth = station_qth();
@@ -373,7 +463,10 @@ static void fill_local(void) {
         return;
     }
     snprintf(around, sizeof(around), "%s", qth);
-    rows_n = bc_local_rows(there, n, part_now(), local, LOCAL_MAX);
+    part_time = false;
+    for (int i = 0; i < n && !part_time; i++)
+        part_time = there[i].hours && (part_now() == BC_ALL || part_now() == bc_part_of(there[i].khz * 1000));
+    rows_n = bc_local_rows(there, n, part_now(), time(NULL), air_only(), local, LOCAL_MAX);
     if (rows_n) {
         show_note(NULL);
     } else if (strlen(qth) < 4) {
@@ -383,6 +476,8 @@ static void fill_local(void) {
         snprintf(s, sizeof(s), _("No local stations known around %s.\nThe radio knows those of the United Kingdom and the "
                                  "United States for now.\n\nGlobal has the stations of the world."), qth);
         show_note(s);
+    } else if (part_time && air_only()) {
+        show_note("Nothing on the air here now.\nShow: All has every time of the day.");
     } else {
         snprintf(s, sizeof(s), _("No %s station near enough to %s to be heard."), part_name(part_now()), qth);
         show_note(s);
@@ -417,6 +512,28 @@ static void fill_world(void) {
                            : "Nothing here in this part of the dial.");
 }
 
+/* A row's time in Special */
+static const char *when_text(int r, char *s, size_t size) {
+    if (level == KINDS && guide[r].when == SP_ON) snprintf(s, size, "%s", _("on now"));
+    else sp_when_text(&guide[r], filled, s, size);
+    return s;
+}
+
+static void fill_special(void) {
+    rows_n = !special_ready() ? 0 : level == GUIDE ? sp_guide(filled, &guide)
+             : level == KINDS ? sp_kinds(filled, &guide) : sp_times(special, filled, &guide);
+    rows_n = LV_MIN(rows_n, 32000 / row_h);
+    w.when = 0;     /* as wide as they are; the name has the rest */
+    for (int r = 0; r < rows_n; r++) {
+        char s[48];
+
+        if (!is_heading(r)) w.when = LV_MAX(w.when, text_w(when_text(r, s, sizeof(s))) + PAD);
+    }
+    w.special = RIGHT(16) - PAD - DOT_W - w.when - PAD - w.freq - 6 - w.more - 2 * PAD;
+    show_note(rows_n ? NULL : "The file of the special stations is missing or broken.\nThe next update of the firmware "
+                              "brings it again.\n\nGlobal has the stations of the world.");
+}
+
 /* The rows in sight, whole ones */
 static int in_sight(void) {
     return lv_obj_get_content_height(list) / row_h;
@@ -436,12 +553,17 @@ static void show_sel(void) {
         land    = stations[sel].country;
     } else if (sel >= 0 && level == COUNTRIES) {
         land = countries[sel].id;
+    } else if (sel >= 0 && (level == GUIDE || level == KINDS)) {
+        special       = guide[sel].station;
+        special_start = guide[sel].start;
     }
     show_status();
 }
 
 /* The row for one that is no longer there: from A to Z the next, else the one at its place */
 static int instead(const mark_t *was) {
+    for (int r = 0; r < rows_n && level == LOCAL; r++)      /* another one on its frequency */
+        if (was->hz && local[r].hz == was->hz) return r;
     if (level != WORLD && level != COUNTRIES) return LV_CLAMP(0, was->row, rows_n - 1);
     for (int r = 0; r < rows_n; r++)
         if (level == WORLD ? stations[r].place >= place : countries[r].id >= was->id) return r;
@@ -453,7 +575,9 @@ static int instead(const mark_t *was) {
 static void fill(mark_t was) {
     int on = -1;
 
+    filled = (int32_t)(time(NULL) / 60);
     if (level == LOCAL) fill_local();
+    else if (of_special()) fill_special();
     else fill_world();
 
     sel = -1;
@@ -480,10 +604,37 @@ static void fill_from_top(void) {
     fill(was);
 }
 
-/* The top of a list, on what was chosen there last */
+/* The list's place on the window and its rows: Special has a second line under it, what one hears there */
+static void layout(void) {
+    bool two  = level == GUIDE || level == KINDS;
+    int  line = lv_font_get_line_height(&sony_20) + 2;
+    int  y    = DIALOG_H - (two ? 2 * line + 2 : APP_FRAME_STATUS_H + 4);
+    int  h    = two ? y - 6 - APP_FRAME_BODY_Y : APP_FRAME_BODY_H;
+
+    row_h = lv_font_get_line_height(ROW_FONT) + (!two ? 8 : theme_shape.vision ? 4 : 6);
+    row_h = (h - 2) / ((h - 2) / row_h);        /* no row cut in two at the bottom */
+    lv_obj_set_height(list, h);
+    lv_obj_set_height(note, h);
+    lv_obj_set_y(frame.status, y);
+    lv_obj_set_y(count, y);
+    lv_obj_set_y(about, y + line);
+}
+
+/* The top of a list, on what was chosen there last: opened (row -1), another view (0), or the way back. The guide opens
+ * at its top, with what is on now */
 static void open_top(int row) {
+    mark_t to = {.row = row, .id = station};
+
     level = top();
-    fill(level == LOCAL ? NEW : (mark_t){.row = row, .id = level == WORLD ? station : land});
+    layout();
+    if (level == LOCAL) to = NEW;
+    if (level == COUNTRIES) to.id = land;
+    if (level == GUIDE || level == KINDS) {
+        to.id    = special;
+        to.start = level == KINDS ? 0 : row > 0 ? special_start : ANY;
+    }
+    if (level == GUIDE && row < 0) to = (mark_t){.row = 0, .id = -2};
+    fill(to);
 }
 
 /* ---- spoken ---- */
@@ -510,6 +661,11 @@ static void say_sel(const char *first) {
         else snprintf(what, sizeof(what), "%s, %g kilohertz", local[sel].name, hz / 1e3);
     } else if (level == COUNTRIES) {
         snprintf(what, sizeof(what), "%s, %i stations", countries[sel].name, countries[sel].stations);
+    } else if (of_special()) {
+        char when[48];
+
+        snprintf(what, sizeof(what), "%s, %s, %g kilohertz", level == GUIDE_TIMES ? "" : row_name(sel),
+                 when_text(sel, when, sizeof(when)), guide[sel].hz / 1e3);
     } else {
         const bc_time_t *t = level == TIMES ? &times[sel] : &stations[sel].first;
         const char      *on = t->on_air ? "on the air, " : "", *from = level == WORLD ? bc_country(land) : "";
@@ -560,15 +716,19 @@ static void home_cb(Subject *subj, void *user_data) {
 
 /* ---- the actions ---- */
 
-static void tune(int32_t hz, bc_mode_t mode, const char *name) {
-    static const int32_t radio_modes[] = {
-        [BC_MODE_AM] = radio_mode_am, [BC_MODE_USB] = radio_mode_usb, [BC_MODE_LSB] = radio_mode_lsb,
-        [BC_MODE_CW] = radio_mode_cw, [BC_MODE_WFM] = radio_mode_wfm,
-    };
+static const int32_t radio_modes[] = {
+    [BC_MODE_AM] = radio_mode_am, [BC_MODE_USB] = radio_mode_usb, [BC_MODE_LSB] = radio_mode_lsb,
+    [BC_MODE_CW] = radio_mode_cw, [BC_MODE_WFM] = radio_mode_wfm,
+};
+
+static void tune(int r) {
+    int32_t         hz = row_hz(r);
+    bc_mode_t       mode = row_mode(r);
+    const char      *name = row_name(r);
+    char            f[80];
     cfg_band_dial_t next;
     int32_t         band = hz < 30000000 ? cfg_band_of(hz) : -1;
     bool            keep = band >= 0 && !(home_kept && home.band_id == band) && cfg_band_dial_get(hz, &next);
-    char            f[24];
 
     if (radio_get_state() != RADIO_RX) {
         msg_update_text_fmt("Broadcasts: not while transmitting");
@@ -590,17 +750,15 @@ static void tune(int32_t hz, bc_mode_t mode, const char *name) {
     home_hz   = hz;
     home_mode = cparam_i_get(cfg_cur_mode);
 
-    tuned_hz = hz;
-    snprintf(tuned_name, sizeof(tuned_name), "%s", name);
     freq_strip_set_label(name, hz);
-    msg_update_text_fmt("%s - %s %s", name, freq_text(hz, f, sizeof(f)), mode_names[mode]);
+    msg_update_text_fmt("%s\n%s", name, tuning_text(r, f, sizeof(f)));
     lv_obj_invalidate(list);
 }
 
 /* The broadcast list was read again under the rows (its update in Settings, on after that window was closed): they are
  * made again first */
 static bool rows_gone(void) {
-    if (level == LOCAL || !bc_world_stale()) return false;
+    if (level == LOCAL || !(bc_world_stale() || (of_special() && rows_n && sp_stale()))) return false;
     level = top();
     fill(NEW);
     return true;
@@ -642,10 +800,18 @@ static void press(int r) {
 
     if (rows_gone() || r < 0 || r >= rows_n || is_heading(r)) return;
     if (row_hz(r)) {
-        tune(row_hz(r), row_mode(r), level == LOCAL ? local[r].name : of_stations() ? stations[r].name : station_name);
+        tune(r);
         return;
     }
     row_up[level] = r;
+    if (of_special()) {
+        to           = (mark_t){.row = -1, .id = -1, .hz = guide[r].hz, .start = guide[r].start};
+        station_name = sp_name(guide[r].station);
+        level        = GUIDE_TIMES;
+        fill(to);
+        say_sel(station_name);
+        return;
+    }
     if (level == COUNTRIES) {
         level = STATIONS;
         to.id = station;
@@ -680,17 +846,17 @@ static void list_cb(button_data_t *b) {
         back();
         return;
     }
-    params_bool_set(&params.bc_global, !params.bc_global.x);
+    params_uint8_set(&params.bc_list, (params.bc_list.x + 1) % LISTS);
     rows_n = 0;
     open_top(-1);
-    say_sel(level == LOCAL ? "Local" : "Global");
+    say_sel(level == LOCAL ? "Local" : of_special() ? "Special" : "Global");
 }
 
 static void filter_cb(button_data_t *b) {
     (void)b;
     bc_part_t      p = part_now();
-    params_uint8_t *var = params.bc_global.x ? &params.bc_world_part : &params.bc_local_part;
-    bc_part_t      first = params.bc_global.x ? BC_MW : BC_FM;
+    params_uint8_t *var = params.bc_list.x == LIST_LOCAL ? &params.bc_local_part : &params.bc_world_part;
+    bc_part_t      first = params.bc_list.x == LIST_LOCAL ? BC_FM : BC_MW;
 
     if (rows_gone()) return;
     params_uint8_set(var, (uint8_t)(p == BC_ALL ? first : p == first ? first + 1 : BC_ALL));
@@ -710,6 +876,12 @@ static void show_cb(button_data_t *b) {
 static void group_cb(button_data_t *b) {
     (void)b;
     if (rows_gone()) return;
+    if (of_special()) {
+        params_bool_set(&params.bc_kinds, !params.bc_kinds.x);
+        open_top(0);
+        say_sel(params.bc_kinds.x ? "Grouped" : "Scheduled");
+        return;
+    }
     params_bool_set(&params.bc_group, !params.bc_group.x);
     open_top(0);
     say_sel(params.bc_group.x ? "By country" : "All stations");
@@ -717,15 +889,22 @@ static void group_cb(button_data_t *b) {
 
 static void save_cb(button_data_t *b) {
     (void)b;
-    char    name[CHANNEL_NAME_MAX];
-    int32_t f = cparam_i_get(cfg_fg_freq);
-    bool    row = !rows_gone() && sel >= 0 && is_current(sel);
+    char name[CHANNEL_NAME_MAX], f[80], on[24];
+    bool saved;
 
-    /* What the radio is on now, named after the station tuned here, or the row it is on */
-    snprintf(name, sizeof(name), "%.*s", (int)sizeof(name) - 1, tuned_name[0] && tuned_hz == f ? tuned_name
-                                       : !row ? "" : level == LOCAL ? local[sel].name
-                                       : of_stations() ? stations[sel].name : station_name);
-    if (channels_add_named(name)) msg_update_text_fmt("Saved channel %s", name);
+    if (rows_gone() || sel < 0 || !shown_hz(sel)) return;
+    snprintf(name, sizeof(name), "%.*s", (int)sizeof(name) - 1, row_name(sel));
+    /* The radio is on the station chosen: what it is on now, which of its frequencies, SAM. Else the row's, untuned */
+    if (is_current(sel)) {
+        saved = channels_add_named(name);
+        freq_text(cparam_i_get(cfg_fg_freq), f, sizeof(f));
+        snprintf(on, sizeof(on), " %s", channels_mode_name(cparam_i_get(cfg_cur_mode)));
+    } else {
+        saved = channels_add_station(name, shown_hz(sel), radio_modes[row_mode(sel)]);
+        freq_text(shown_hz(sel), f, sizeof(f));
+        snprintf(on, sizeof(on), " %s", mode_names[row_mode(sel)]);
+    }
+    if (saved) msg_update_text_fmt("Saved channel %s\n%s%s", name, f, on);
     else msg_update_text_fmt("Channel not saved");
 }
 
@@ -828,9 +1007,17 @@ static void block(pen_t *pen, int x, int y, int w, int h, int radius, lv_color_t
     lv_draw_rect(pen->ctx, &d, &a);
 }
 
-/* On the air */
+/* Green on the air, grey not. On a chosen row whose colour swallows them, and in 1bit, which has no grey: in the
+ * text's colour, filled or a ring */
 static void dot(pen_t *pen, int r, bool on) {
-    if (on) block(pen, PAD, (row_h - 10) / 2, 10, 10, 5, r == sel ? TC(sel_text) : TC(ok));
+    int        y = (row_h - 10) / 2;
+    lv_color_t paper = r == sel ? TC(sel_bg) : TC(near_bg), color = on ? TC(ok) : lv_color_hex(0x808080);
+    bool       plain = theme_shape.mono;
+
+    if (r == sel && LV_ABS(lv_color_brightness(color) - lv_color_brightness(paper)) < 40) plain = true;
+    if (plain) color = r == sel ? TC(sel_text) : TC(text);
+    block(pen, PAD, y, 10, 10, 5, color);
+    if (plain && !on) block(pen, PAD + 2, y + 2, 6, 6, 3, paper);
 }
 
 /* Four bars, as the WiFi's: of the ones not reached only their foot */
@@ -871,7 +1058,8 @@ static void draw_row(pen_t *pen, int r) {
 
     switch (level) {
         case LOCAL:
-            put(pen, PAD, RIGHT(210), false, main, local[r].name);
+            dot(pen, r, local[r].on_air);
+            put(pen, PAD + DOT_W, RIGHT(210) - DOT_W, false, main, local[r].name);
             put(pen, RIGHT(200), 140, true, value, freq_text(local[r].hz, f, sizeof(f)));
             bars(pen, RIGHT(33), bc_strength(local[r].hz, local[r].field), r == sel ? TC(sel_text) : TC(ok), TC(off));
             break;
@@ -881,7 +1069,7 @@ static void draw_row(pen_t *pen, int r) {
             int                 x = PAD + DOT_W;
 
             dot(pen, r, st->on_air);
-            put(pen, x, w.name, false, st->on_air || lit ? main : more, st->name);
+            put(pen, x, w.name, false, main, st->name);
             x += w.name + PAD;
             put(pen, x, w.freq, true, value, freq_text(st->first.hz, f, sizeof(f)));
             x += w.freq + 6;
@@ -892,6 +1080,43 @@ static void draw_row(pen_t *pen, int r) {
             x += w.more + PAD;
             flag(pen, x, bc_country_flag(st->country));
             put(pen, x + FLAG_ROOM, w.land, false, more, bc_country(st->country));
+            break;
+        }
+
+        case GUIDE:
+        case KINDS: {
+            const sp_row_t *g = &guide[r];
+            bool            on = g->when == SP_ON || g->when == SP_ALL_DAY;
+            int             x = PAD + DOT_W;
+
+            dot(pen, r, on);
+            put(pen, x, w.when, false, value, when_text(r, s, sizeof(s)));
+            x += w.when + PAD;
+            put(pen, x, w.special, false, main, sp_name(g->station));
+            x += w.special + PAD;
+            put(pen, x, w.freq, true, value, freq_text(g->hz, f, sizeof(f)));
+            x += w.freq + 6;
+            if (g->freqs > 1) {
+                snprintf(s, sizeof(s), "+%i", g->freqs - 1);
+                put(pen, x, w.more, false, more, s);
+            }
+            flag(pen, RIGHT(16), sp_flag(g->station));
+            break;
+        }
+
+        case GUIDE_TIMES: {
+            const sp_row_t *g = &guide[r];
+            int             x = PAD + DOT_W;
+
+            dot(pen, r, g->when == SP_ON || g->when == SP_ALL_DAY);
+            put(pen, x, w.when, false, main, when_text(r, s, sizeof(s)));
+            x += w.when + PAD;
+            put(pen, x, w.freq, true, value, freq_text(g->hz, f, sizeof(f)));
+            x += w.freq + 16;
+            sp_hours_text(g, s, sizeof(s));
+            put(pen, x, s[0] ? text_w(s) + 1 : 0, false, more, s);
+            if (s[0]) x += text_w(s) + 2 * PAD;
+            put(pen, x, RIGHT(0) - x, false, main, sp_line_name(g));
             break;
         }
 
@@ -907,7 +1132,7 @@ static void draw_row(pen_t *pen, int r) {
             int                 x = PAD + DOT_W;
 
             dot(pen, r, st->on_air);
-            put(pen, x, w.name, false, st->on_air || lit ? main : more, st->name);
+            put(pen, x, w.name, false, main, st->name);
             x += w.name + PAD;
             put(pen, x, w.freq, true, value, freq_text(st->first.hz, f, sizeof(f)));
             x += w.freq + 16;
@@ -960,7 +1185,8 @@ static void draw_cb(lv_event_t *e) {
     pen_t            pen = {.ctx = lv_event_get_draw_ctx(e)};
     int              top, last;
 
-    if (level != LOCAL && bc_world_stale()) return;     /* the timer makes the rows again */
+    /* The timer makes the rows again */
+    if ((level != LOCAL && bc_world_stale()) || (of_special() && sp_stale())) return;
     lv_obj_get_content_coords(list, &body);
     if (!_lv_area_intersect(&clip, &body, pen.ctx->clip_area)) return;
     was                = pen.ctx->clip_area;
@@ -977,7 +1203,8 @@ static void draw_cb(lv_event_t *e) {
 
         pen.row = (lv_area_t){body.x1, top + r * row_h, body.x2, top + (r + 1) * row_h - 1};
         if (is_heading(r)) {
-            put(&pen, PAD, RIGHT(PAD), false, TC(text_head), local[r].name);
+            put(&pen, PAD, RIGHT(PAD), false, TC(text_head), level == LOCAL ? local[r].name
+                                               : level == GUIDE ? sp_guide_head(&guide[r]) : sp_kind_head(&guide[r]));
             continue;
         }
         if (r == sel) {
@@ -1011,13 +1238,15 @@ static void freq_changed(Subject *subj, void *user_data) {
     if (list) lv_obj_invalidate(list);
 }
 
-/* The rows again, where they are on the screen: a finger may have scrolled the list away from the row chosen */
+/* The rows again, the one chosen where it is on the screen though some before it are gone: a finger may have scrolled
+ * the list away from it, too */
 static void refresh(void) {
-    lv_coord_t y = lv_obj_get_scroll_y(list);
-    int        was = sel;
+    int y = lv_obj_get_scroll_y(list), was = sel;
 
     fill(mark_of(sel));
-    if (sel == was) lv_obj_scroll_to_y(list, y, LV_ANIM_OFF);
+    if (sel < 0 || was < 0) return;
+    y = LV_CLAMP(0, y + (sel - was) * row_h, LV_MAX(0, rows_n - in_sight()) * row_h);
+    lv_obj_scroll_to_y(list, y, LV_ANIM_OFF);
 }
 
 /* A station starts or stops with the minute; the locator changes on the road, and its stations take a moment to read */
@@ -1026,9 +1255,9 @@ static void tick_cb(lv_timer_t *t) {
     if (level == LOCAL) {
         const char *qth = station_qth();
 
-        if (strncmp(around, qth, sizeof(around) - 1)) refresh();
+        if (strncmp(around, qth, sizeof(around) - 1) || time(NULL) / 60 != filled) refresh();
         else local_stations_set_place(qth, NULL);
-    } else if (!rows_gone() && time(NULL) / 60 != minute) {
+    } else if (!rows_gone() && (time(NULL) / 60 != filled || !rows_n)) {
         refresh();
     }
 }
@@ -1061,14 +1290,18 @@ static void construct_cb(lv_obj_t *parent) {
     lv_obj_set_width(count, wide);
     lv_obj_set_pos(count, DIALOG_W - 18 - wide, DIALOG_H - APP_FRAME_STATUS_H - 4);
     lv_obj_set_width(frame.status, DIALOG_W - 2 * 18 - wide - 14);
+    about = lv_label_create(dialog.obj);
+    lv_obj_set_style_text_font(about, &sony_20, 0);
+    lv_obj_set_style_text_color(about, TC(text), 0);
+    lv_label_set_long_mode(about, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_x(about, 18);
+    lv_obj_set_width(about, DIALOG_W - 2 * 18);
 
     list = lv_obj_create(dialog.obj);
     app_frame_body(list);
     lv_obj_set_style_pad_all(list, 0, 0);
     lv_obj_set_style_text_font(list, ROW_FONT, 0);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    row_h = lv_font_get_line_height(ROW_FONT) + 8;
-    row_h = (APP_FRAME_BODY_H - 2) / ((APP_FRAME_BODY_H - 2) / row_h);     /* no row cut in two at the bottom */
     columns();
     lv_obj_add_event_cb(list, size_cb, LV_EVENT_GET_SELF_SIZE, NULL);
     lv_obj_add_event_cb(list, draw_cb, LV_EVENT_DRAW_MAIN, NULL);
@@ -1095,7 +1328,7 @@ static void construct_cb(lv_obj_t *parent) {
     rows_n = 0;
     open_top(-1);
     say_sel("Broadcasts. Small knob: the stations, press: tune or open. F1 list or back, F2 filter, F3 on air or all, "
-            "F4 by country, F5 save");
+            "F4 by country, or by time or kind, F5 save");
     freq_obs = subject_subscribe_delayed((Subject *)cfg_fg_freq, freq_changed, NULL);
     timer    = lv_timer_create(tick_cb, 1000, NULL);
 }
@@ -1106,6 +1339,7 @@ static void destruct_cb(void) {
     lv_timer_del(timer);
     lv_group_remove_obj(dialog.obj);
     bc_world_close();
+    sp_close();
     list       = NULL;
     world_open = false;
     rows_n     = 0;
