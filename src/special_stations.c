@@ -361,7 +361,7 @@ static void add_time(int station, sp_when_t when, int32_t start) {
     for (int i = st->line; i < st->line + st->lines; i++) {         /* by frequency */
         const line_t *l = &s.lines[i];
 
-        if (!is_in(l, &r)) continue;
+        if (!is_in(l, &r) || (when == SP_ON && start + l->minutes <= s.now)) continue;
         r.freqs += l->hz != last;
         last = l->hz;
         if (r.hz && off_best(l->hz) >= off_best(r.hz)) continue;

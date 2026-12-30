@@ -329,7 +329,7 @@ static void guide_text(int r, char *s, size_t size) {
 
     sp_hours_text(g, hours, sizeof(hours));
     if (!hours[0]) snprintf(hours, sizeof(hours), "%s", g->when == SP_NO_TIMES ? _("no fixed times") : _("all day"));
-    if (level != GUIDE_TIMES && text_w(row_name(r)) > w.special) n = snprintf(s, size, "%s - ", row_name(r));
+    if (level != GUIDE_TIMES && text_w(row_name(r)) > w.special) n = snprintf(s, size, "%.99s - ", row_name(r));
     n += snprintf(s + n, size - n, "%s - %s%s%s", tuning_text(r, f, sizeof(f)), hours, country[0] ? " - " : "", country);
     if (!row_hz(r) && n < size)
         snprintf(s + n, size - n, "%s", level == GUIDE ? _(" - press: its frequencies") : _(" - press: all its times"));
@@ -670,7 +670,7 @@ static void say_sel(const char *first) {
     } else {
         const bc_time_t *t = level == TIMES ? &times[sel] : &stations[sel].first;
         const char      *on = t->on_air ? "on the air, " : "", *from = level == WORLD ? bc_country(land) : "";
-        size_t           n = level == TIMES ? 0 : snprintf(what, sizeof(what), "%s%s%s, ", stations[sel].name,
+        size_t           n = level == TIMES ? 0 : snprintf(what, sizeof(what), "%.99s%s%s, ", stations[sel].name,
                                                            from[0] ? ", " : "", from);
 
         bc_time_languages(t, lng, sizeof(lng));
@@ -699,15 +699,20 @@ static int32_t          home_hz;                /* the station's */
 static int32_t          home_vfo;               /* the one tuned */
 static ObserverDelayed *home_obs;               /* stays: the band is mostly left with this window closed */
 
-static void home_back(void) {
+/* The band is still on the station, for the VFO tuned */
+static bool home_on_station(void) {
     cfg_band_dial_t now;
 
+    return cfg_band_dial_get(home_hz, &now) && now.band_id == home.band_id &&
+           abs(now.val[1 + (home_vfo != RADIO_VFO_A)] - home_hz) <= 5000;
+}
+
+static void home_back(void) {
     if (!home_kept || cfg_band_current() == home.band_id || param_i_get(cfg_band_current_vfo) != home_vfo ||
         dialog_restores_radio() || main_screen_digital_app())
         return;
     home_kept = false;
-    if (!cfg_band_dial_get(home_hz, &now) || now.band_id != home.band_id) return;
-    if (abs(now.val[1 + (home_vfo != RADIO_VFO_A)] - home_hz) <= 5000) cfg_band_dial_put(&home);
+    if (home_on_station()) cfg_band_dial_put(&home);
 }
 
 static void home_cb(Subject *subj, void *user_data) {
@@ -730,12 +735,15 @@ static void tune(int r) {
     char            f[80];
     cfg_band_dial_t next;
     int32_t         band = hz < 30000000 ? cfg_band_of(hz) : -1;
-    bool            keep = band >= 0 && !(home_kept && home.band_id == band) && cfg_band_dial_get(hz, &next);
+    bool            keep;
 
     if (radio_get_state() != RADIO_RX) {
         msg_update_text_fmt("Broadcasts: not while transmitting");
         return;
     }
+    if (home_kept && home.band_id == band && !home_on_station()) home_kept = false;     /* tuned on since: its own now */
+    keep = band >= 0 && !(home_kept && home.band_id == band) && cfg_band_dial_get(hz, &next);
+
     /* The frequency first, as the Channels app: a tune into another band loads that band's mode, which the station's
      * then replaces. SAM is AM too */
     main_screen_set_freq(hz);
@@ -957,6 +965,7 @@ static void tap_cb(lv_event_t *e) {
     lv_area_t  a;
     int        r;
 
+    if (rows_gone()) return;
     lv_indev_get_point(lv_indev_get_act(), &p);
     lv_obj_get_content_coords(list, &a);
     r = (p.y - a.y1 + lv_obj_get_scroll_y(list)) / row_h;
