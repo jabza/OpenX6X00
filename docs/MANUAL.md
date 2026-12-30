@@ -395,14 +395,26 @@ Apps and the cluster column can take a knob temporarily.
 - X6200: the MFK has an inner ring. The inner ring chooses the MFK's control,
   the next one or the one before on its list, and the outer ring changes its
   value, with no press. The X6100's MFK has no inner ring: it uses the press.
+- X6200, in a window (Settings, an app's settings): the outer ring moves the
+  cursor from control to control, and the inner ring changes the control the
+  cursor is on, at once, with no press first. A switch goes on clockwise and
+  off the other way; a slider and a number go a step up or down a click; a
+  list (Band plan, Filter colour, VFO line width...) goes to its next or its
+  previous choice and stops at its ends, without opening. A slider with two
+  knobs (Brightness) moves the knob a press has chosen, the right one at
+  first. On a button, a text field or a table the inner ring does nothing,
+  as before. The press and the outer ring work as they always did: press,
+  turn, press. Up to v0.3.17.5 the inner ring did nothing in a window.
 - X6200, MFK rings (Settings > Display > INTERFACE, Stock by default; also on
   the web configurator's Display page): which of the lower knob's two rings
   is which. Stock, as the maker's firmware: the outer ring is the MFK, it
   changes the value while the value is lit and chooses the control while the
   name is lit, and it walks the items of apps, lists, menus and Settings; the
-  inner ring steps the MFK's control on the main screen and sets TX power
-  in FT8, JS8, RTTY, SSTV and WeFax. With Swapped the inner ring is the MFK
-  and the outer ring steps the control or sets TX power in those apps.
+  inner ring steps the MFK's control on the main screen, sets TX power in
+  FT8, JS8, RTTY, SSTV and WeFax, and sets the control under the cursor in
+  a window (above; in those apps' settings too, where it leaves the power
+  alone). With Swapped the inner ring is the MFK and the outer ring does
+  what the inner one does in Stock.
   It changes at once, without a restart, and the MFK of the Remote
   and Panel pages stays the MFK in both. The X6100 has no such row
   (issue #354).

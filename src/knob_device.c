@@ -19,6 +19,7 @@
 #include "screen_light.h"
 #include "control_owner.h"
 #include "key_input.h"
+#include "ring_set.h"
 
 #include <fcntl.h>
 #include <linux/input.h>
@@ -55,8 +56,11 @@ static void vol_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
             ctl_local_input();
             if (!woke) {
                 /* The control ring in the digital apps works on every page, even when a map or list has
-                 * the keys. Take the whole turn before making PREV/NEXT keys. Left counts positive here. */
-                if (knob->mfk_step && sum && mfk_digital_power(-sum)) return;
+                 * the keys. Take the whole turn before making PREV/NEXT keys. Left counts positive here. Not
+                 * with the cursor on a setting of theirs: the ring then sets that one, never the power unseen. */
+                if (knob->mfk_step && sum && !ring_sets(lv_group_get_focused(keyboard_group)) &&
+                    mfk_digital_power(-sum))
+                    return;
                 knob->pending          = sum;
                 data->continue_reading = true;
             }
@@ -68,9 +72,15 @@ static void vol_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
         int32_t step = knob->pending > 0 ? 1 : -1;     /* positive counts are turns to the left */
 
         knob->pending -= step;
-        data->state            = LV_INDEV_STATE_PRESSED;
-        data->key              = step > 0 ? knob->left[knob->state] : knob->right[knob->state];
-        data->continue_reading = true;
+        if (knob->mfk_step && ring_set(lv_group_get_focused(keyboard_group), -step)) {
+            /* The cursor is on a switch, a slider, a number or a dropdown of a window: this ring sets it (ring_set.h),
+             * where its key went to that control and did nothing. No key of this click */
+            data->continue_reading = knob->pending != 0;
+        } else {
+            data->state            = LV_INDEV_STATE_PRESSED;
+            data->key              = step > 0 ? knob->left[knob->state] : knob->right[knob->state];
+            data->continue_reading = true;
+        }
     }
     knob->key_down = data->state == LV_INDEV_STATE_PRESSED;
 }
