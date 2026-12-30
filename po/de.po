@@ -829,6 +829,14 @@ msgstr "APPS"
 msgid "MFK: choose - press: open - APP or ESC: close"
 msgstr "MFK: wählen - drücken: öffnen - APP oder ESC: schließen"
 
+#: src/apps_menu.c src/screen_main.c
+msgid "Broadcasts"
+msgstr "Rundfunk"
+
+#: src/apps_menu.c
+msgid "Local, worldwide"
+msgstr "Lokal, weltweit"
+
 #: src/audio.c
 msgid "X6100 GUI Play"
 msgstr "X6100 GUI Wiedergabe"
@@ -932,6 +940,554 @@ msgstr "%s: %d gefunden, %d insgesamt bekannt, gespeichert."
 #: src/broadcast_db.c
 msgid "AAAAAAACeEEEieIIDNnOOOO?OoUoUYTsaaaaaaaceeeeiiiidnooooo?ouuuuy?y"
 msgstr "AAAAAAACeEEEieIIDNnOOOO?OoUoUYTsaaaaaaaceeeeiiiidnooooo?ouuuuy?y"
+
+#: src/broadcasts.c
+msgid "Alaska"
+msgstr "Alaska"
+
+#: src/broadcasts.c
+msgid "Ascension Island"
+msgstr "Ascension"
+
+#: src/broadcasts.c
+msgid "Antarctica"
+msgstr "Antarktis"
+
+#: src/broadcasts.c
+msgid "Azores"
+msgstr "Azoren"
+
+#: src/broadcasts.c
+msgid "Ceuta"
+msgstr "Ceuta"
+
+#: src/broadcasts.c
+msgid "Clandestine"
+msgstr "Untergrundsender"
+
+#: src/broadcasts.c
+msgid "Canary Islands"
+msgstr "Kanarische Inseln"
+
+#: src/broadcasts.c
+msgid "Diego Garcia"
+msgstr "Diego Garcia"
+
+#: src/broadcasts.c
+msgid "Galapagos Islands"
+msgstr "Galapagosinseln"
+
+#: src/broadcasts.c
+msgid "Hawaii"
+msgstr "Hawaii"
+
+#: src/broadcasts.c
+msgid "International waters"
+msgstr "Internationale Gewässer"
+
+#: src/broadcasts.c
+msgid "Kaliningrad"
+msgstr "Kaliningrad"
+
+#: src/broadcasts.c
+msgid "Madeira"
+msgstr "Madeira"
+
+#: src/broadcasts.c
+msgid "Melilla"
+msgstr "Melilla"
+
+#: src/broadcasts.c
+msgid "Easter Island"
+msgstr "Osterinsel"
+
+#: src/broadcasts.c
+msgid "United Nations"
+msgstr "Vereinte Nationen"
+
+#: src/broadcasts.c
+msgid "Not identified"
+msgstr "Nicht identifiziert"
+
+#: src/broadcasts.c
+msgid "Arabic"
+msgstr "Arabisch"
+
+#: src/broadcasts.c
+msgid "Pashto and Dari"
+msgstr "Paschtu und Dari"
+
+#: src/broadcasts.c
+msgid "Amharic"
+msgstr "Amharisch"
+
+#: src/broadcasts.c
+msgid "Albanian"
+msgstr "Albanisch"
+
+#: src/broadcasts.c
+msgid "Amoy"
+msgstr "Amoy"
+
+#: src/broadcasts.c
+msgid "Tibetan"
+msgstr "Tibetisch"
+
+#: src/broadcasts.c
+msgid "Armenian"
+msgstr "Armenisch"
+
+#: src/broadcasts.c
+msgid "Azeri"
+msgstr "Aserbaidschanisch"
+
+#: src/broadcasts.c
+msgid "Bengali"
+msgstr "Bengalisch"
+
+#: src/broadcasts.c
+msgid "Bambara"
+msgstr "Bambara"
+
+#: src/broadcasts.c
+msgid "Burmese"
+msgstr "Birmanisch"
+
+#: src/broadcasts.c
+msgid "Bislama"
+msgstr "Bislama"
+
+#: src/broadcasts.c
+msgid "Bulgarian"
+msgstr "Bulgarisch"
+
+#: src/broadcasts.c
+msgid "Belarusian"
+msgstr "Belarussisch"
+
+#: src/broadcasts.c
+msgid "Chinese"
+msgstr "Chinesisch"
+
+#: src/broadcasts.c
+msgid "Cantonese"
+msgstr "Kantonesisch"
+
+#: src/broadcasts.c
+msgid "Creole"
+msgstr "Kreolisch"
+
+#: src/broadcasts.c
+msgid "Czech"
+msgstr "Tschechisch"
+
+#: src/broadcasts.c
+msgid "German"
+msgstr "Deutsch"
+
+#: src/broadcasts.c
+msgid "Dari"
+msgstr "Dari"
+
+#: src/broadcasts.c
+msgid "English"
+msgstr "Englisch"
+
+#: src/broadcasts.c
+msgid "Esperanto"
+msgstr "Esperanto"
+
+#: src/broadcasts.c
+msgid "French"
+msgstr "Französisch"
+
+#: src/broadcasts.c
+msgid "Farsi"
+msgstr "Farsi"
+
+#: src/broadcasts.c
+msgid "Fulani"
+msgstr "Fulfulde"
+
+#: src/broadcasts.c
+msgid "Greek"
+msgstr "Griechisch"
+
+#: src/broadcasts.c
+msgid "Hausa"
+msgstr "Hausa"
+
+#: src/broadcasts.c
+msgid "Hebrew"
+msgstr "Hebräisch"
+
+#: src/broadcasts.c
+msgid "Hindi"
+msgstr "Hindi"
+
+#: src/broadcasts.c
+msgid "Hakka"
+msgstr "Hakka"
+
+#: src/broadcasts.c
+msgid "Croatian"
+msgstr "Kroatisch"
+
+#: src/broadcasts.c
+msgid "Hungarian"
+msgstr "Ungarisch"
+
+#: src/broadcasts.c
+msgid "Indonesian"
+msgstr "Indonesisch"
+
+#: src/broadcasts.c
+msgid "Icelandic"
+msgstr "Isländisch"
+
+#: src/broadcasts.c
+msgid "Japanese"
+msgstr "Japanisch"
+
+#: src/broadcasts.c
+msgid "Korean"
+msgstr "Koreanisch"
+
+#: src/broadcasts.c
+msgid "Kyrgyz"
+msgstr "Kirgisisch"
+
+#: src/broadcasts.c
+msgid "Khmer"
+msgstr "Khmer"
+
+#: src/broadcasts.c
+msgid "Kurdish"
+msgstr "Kurdisch"
+
+#: src/broadcasts.c
+msgid "Kazakh"
+msgstr "Kasachisch"
+
+#: src/broadcasts.c
+msgid "Latin"
+msgstr "Latein"
+
+#: src/broadcasts.c
+msgid "Lao"
+msgstr "Laotisch"
+
+#: src/broadcasts.c
+msgid "Mandarin"
+msgstr "Mandarin"
+
+#: src/broadcasts.c
+msgid "Malay"
+msgstr "Malaiisch"
+
+#: src/broadcasts.c
+msgid "Mongolian"
+msgstr "Mongolisch"
+
+#: src/broadcasts.c
+msgid "Nepali"
+msgstr "Nepali"
+
+#: src/broadcasts.c
+msgid "Dutch"
+msgstr "Niederländisch"
+
+#: src/broadcasts.c
+msgid "Oromo"
+msgstr "Oromo"
+
+#: src/broadcasts.c
+msgid "Punjabi"
+msgstr "Pandschabi"
+
+#: src/broadcasts.c
+msgid "Pashto"
+msgstr "Paschtu"
+
+#: src/broadcasts.c
+msgid "Quechua"
+msgstr "Quechua"
+
+#: src/broadcasts.c
+msgid "Russian"
+msgstr "Russisch"
+
+#: src/broadcasts.c
+msgid "Romanian"
+msgstr "Rumänisch"
+
+#: src/broadcasts.c
+msgid "Ladino"
+msgstr "Ladino"
+
+#: src/broadcasts.c
+msgid "Sinhala"
+msgstr "Singhalesisch"
+
+#: src/broadcasts.c
+msgid "Slovak"
+msgstr "Slowakisch"
+
+#: src/broadcasts.c
+msgid "Somali"
+msgstr "Somali"
+
+#: src/broadcasts.c
+msgid "Serbian"
+msgstr "Serbisch"
+
+#: src/broadcasts.c
+msgid "Sudanese Arabic"
+msgstr "Sudanarabisch"
+
+#: src/broadcasts.c
+msgid "Slovenian"
+msgstr "Slowenisch"
+
+#: src/broadcasts.c
+msgid "Swahili"
+msgstr "Swahili"
+
+#: src/broadcasts.c
+msgid "Thai"
+msgstr "Thailändisch"
+
+#: src/broadcasts.c
+msgid "Tagalog"
+msgstr "Tagalog"
+
+#: src/broadcasts.c
+msgid "Tamil"
+msgstr "Tamil"
+
+#: src/broadcasts.c
+msgid "Tigrinya"
+msgstr "Tigrinya"
+
+#: src/broadcasts.c
+msgid "Tajik"
+msgstr "Tadschikisch"
+
+#: src/broadcasts.c
+msgid "Tok Pisin"
+msgstr "Tok Pisin"
+
+#: src/broadcasts.c
+msgid "Turkish"
+msgstr "Türkisch"
+
+#: src/broadcasts.c
+msgid "Uighur"
+msgstr "Uigurisch"
+
+#: src/broadcasts.c
+msgid "Ukrainian"
+msgstr "Ukrainisch"
+
+#: src/broadcasts.c
+msgid "Urdu"
+msgstr "Urdu"
+
+#: src/broadcasts.c
+msgid "Uzbek"
+msgstr "Usbekisch"
+
+#: src/broadcasts.c
+msgid "Vietnamese"
+msgstr "Vietnamesisch"
+
+#: src/broadcasts.c
+msgid "Morse"
+msgstr "Morse"
+
+#: src/broadcasts.c
+msgid "music"
+msgstr "Musik"
+
+#: src/broadcasts.c
+msgid "time signal"
+msgstr "Zeitzeichen"
+
+#: src/broadcasts.c
+msgid "Asia"
+msgstr "Asien"
+
+#: src/broadcasts.c
+msgid "Central Africa"
+msgstr "Zentralafrika"
+
+#: src/broadcasts.c
+msgid "Central America"
+msgstr "Mittelamerika"
+
+#: src/broadcasts.c
+msgid "Central Asia"
+msgstr "Zentralasien"
+
+#: src/broadcasts.c
+msgid "Central Europe"
+msgstr "Mitteleuropa"
+
+#: src/broadcasts.c
+msgid "Central North America"
+msgstr "Mittleres Nordamerika"
+
+#: src/broadcasts.c
+msgid "Caucasus"
+msgstr "Kaukasus"
+
+#: src/broadcasts.c
+msgid "former USSR"
+msgstr "ehem. UdSSR"
+
+#: src/broadcasts.c
+msgid "East Africa"
+msgstr "Ostafrika"
+
+#: src/broadcasts.c
+msgid "Eastern Europe"
+msgstr "Osteuropa"
+
+#: src/broadcasts.c
+msgid "Eastern North America"
+msgstr "Östliches Nordamerika"
+
+#: src/broadcasts.c
+msgid "Eastern Oceania"
+msgstr "Östliches Ozeanien"
+
+#: src/broadcasts.c
+msgid "Far East"
+msgstr "Fernost"
+
+#: src/broadcasts.c
+msgid "world"
+msgstr "Welt"
+
+#: src/broadcasts.c
+msgid "India"
+msgstr "Indien"
+
+#: src/broadcasts.c
+msgid "Latin America"
+msgstr "Lateinamerika"
+
+#: src/broadcasts.c
+msgid "North Africa"
+msgstr "Nordafrika"
+
+#: src/broadcasts.c
+msgid "North America"
+msgstr "Nordamerika"
+
+#: src/broadcasts.c
+msgid "North Asia"
+msgstr "Nordasien"
+
+#: src/broadcasts.c
+msgid "Northern Europe"
+msgstr "Nordeuropa"
+
+#: src/broadcasts.c
+msgid "Northern India"
+msgstr "Nordindien"
+
+#: src/broadcasts.c
+msgid "Northern Oceania"
+msgstr "Nördliches Ozeanien"
+
+#: src/broadcasts.c
+msgid "Oceania"
+msgstr "Ozeanien"
+
+#: src/broadcasts.c
+msgid "Southern Africa"
+msgstr "Südliches Afrika"
+
+#: src/broadcasts.c
+msgid "South Asia"
+msgstr "Südasien"
+
+#: src/broadcasts.c
+msgid "South East Europe"
+msgstr "Südosteuropa"
+
+#: src/broadcasts.c
+msgid "Southern Europe"
+msgstr "Südeuropa"
+
+#: src/broadcasts.c
+msgid "Southern India"
+msgstr "Südindien"
+
+#: src/broadcasts.c
+msgid "Southern Oceania"
+msgstr "Südliches Ozeanien"
+
+#: src/broadcasts.c
+msgid "Siberia"
+msgstr "Sibirien"
+
+#: src/broadcasts.c
+msgid "Tasmania"
+msgstr "Tasmanien"
+
+#: src/broadcasts.c
+msgid "Tibet"
+msgstr "Tibet"
+
+#: src/broadcasts.c
+msgid "West Africa"
+msgstr "Westafrika"
+
+#: src/broadcasts.c
+msgid "West Asia"
+msgstr "Westasien"
+
+#: src/broadcasts.c
+msgid "Western Europe"
+msgstr "Westeuropa"
+
+#: src/broadcasts.c
+msgid "Western North America"
+msgstr "Westliches Nordamerika"
+
+#: src/broadcasts.c
+msgid "Western Oceania"
+msgstr "Westliches Ozeanien"
+
+#: src/broadcasts.c
+msgid "Mo"
+msgstr "Mo"
+
+#: src/broadcasts.c
+msgid "Tu"
+msgstr "Di"
+
+#: src/broadcasts.c
+msgid "We"
+msgstr "Mi"
+
+#: src/broadcasts.c
+msgid "Th"
+msgstr "Do"
+
+#: src/broadcasts.c
+msgid "Fr"
+msgstr "Fr"
+
+#: src/broadcasts.c
+msgid "Sa"
+msgstr "Sa"
+
+#: src/broadcasts.c
+msgid "Su"
+msgstr "So"
 
 #: src/bt_dev.c
 #, c-format
@@ -1676,6 +2232,14 @@ msgstr ""
 #: src/button_bar.cpp
 msgid "not used"
 msgstr ""
+
+#: src/button_bar.cpp
+msgid ""
+"Broad-\n"
+"casts"
+msgstr ""
+"Rund-\n"
+"funk"
 
 #: src/card_space.c
 #, c-format
@@ -2961,6 +3525,213 @@ msgstr "Birdies sind stetige Träger, die das Funkgerät selbst erzeugt. Dieser 
 #: src/dialog_birdie.c
 msgid "Disconnect the antenna, then press Start. A few minutes: every active band the radio transmits on."
 msgstr "Antenne abklemmen, dann Start drücken. Einige Minuten: jedes aktive Band, auf dem das Funkgerät sendet."
+
+#: src/dialog_broadcasts.c
+msgid ""
+"List:\n"
+"Global"
+msgstr ""
+"Liste:\n"
+"Weltweit"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"List:\n"
+"Local"
+msgstr ""
+"Liste:\n"
+"Lokal"
+
+#: src/dialog_broadcasts.c
+msgid "MW only"
+msgstr "Nur MW"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid ""
+"Filter:\n"
+"%s"
+msgstr ""
+"Filter:\n"
+"%s"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Show:\n"
+"On air"
+msgstr ""
+"Zeigen:\n"
+"Jetzt"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Group:\n"
+"Country"
+msgstr ""
+"Gruppe:\n"
+"Land"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Group:\n"
+"Off"
+msgstr ""
+"Gruppe:\n"
+"Aus"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid " (+%i time)"
+msgstr " (+%i Zeit)"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid " (+%i times)"
+msgstr " (+%i Zeiten)"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid " - from %s"
+msgstr " - aus %s"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i of %i countries"
+msgstr "%i von %i Ländern"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i of %i"
+msgstr "%i von %i"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i of %i stations"
+msgstr "%i von %i Sendern"
+
+#: src/dialog_broadcasts.c
+msgid "weak"
+msgstr "schwach"
+
+#: src/dialog_broadcasts.c
+msgid "strong"
+msgstr "stark"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i stations on the air now - press: open"
+msgstr "%i Sender jetzt auf Sendung - drücken: öffnen"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i stations - press: open"
+msgstr "%i Sender - drücken: öffnen"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "On the air on %i frequencies now - press: open"
+msgstr "Jetzt auf %i Frequenzen - drücken: öffnen"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i frequencies - press: open"
+msgstr "%i Frequenzen - drücken: öffnen"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "BROADCASTS   #%06x %s#"
+msgstr "RUNDFUNK   #%06x %s#"
+
+#: src/dialog_broadcasts.c
+msgid "Local"
+msgstr "Lokal"
+
+#: src/dialog_broadcasts.c
+msgid "Global"
+msgstr "Weltweit"
+
+#: src/dialog_broadcasts.c
+msgid "Reading the stations around you..."
+msgstr "Sender der Umgebung werden gelesen..."
+
+#: src/dialog_broadcasts.c
+msgid ""
+"The stations around you need your locator (QTH):\n"
+"Settings > General > STATION > QTH locator, or a GPS fix.\n"
+"\n"
+"Global has the stations of the world."
+msgstr ""
+"Die Sender der Umgebung brauchen deinen Locator (QTH):\n"
+"Einstellungen > Allgemein > STATION > QTH-Locator, oder GPS.\n"
+"\n"
+"Weltweit hat die Sender der Welt."
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid ""
+"No local stations known around %s.\n"
+"The radio knows those of the United Kingdom and the United States for now.\n"
+"\n"
+"Global has the stations of the world."
+msgstr ""
+"Keine lokalen Sender um %s bekannt.\n"
+"Das Funkgerät kennt bisher die des Vereinigten Königreichs und der USA.\n"
+"\n"
+"Weltweit hat die Sender der Welt."
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "No %s station near enough to %s to be heard."
+msgstr "Kein %s-Sender nahe genug bei %s zu hören."
+
+#: src/dialog_broadcasts.c
+msgid ""
+"No list of stations.\n"
+"Settings > Info > Broadcast list gets it."
+msgstr ""
+"Keine Senderliste.\n"
+"Einstellungen > Info > Rundfunkliste holt sie."
+
+#: src/dialog_broadcasts.c
+msgid ""
+"Nothing on the air here now.\n"
+"Show: All has every time of the day."
+msgstr ""
+"Hier ist jetzt nichts auf Sendung.\n"
+"Zeigen: Alle hat alle Tageszeiten."
+
+#: src/dialog_broadcasts.c
+msgid "Nothing here in this part of the dial."
+msgstr "Nichts in diesem Bereich."
+
+#: src/dialog_broadcasts.c
+msgid "Broadcasts: not while transmitting"
+msgstr "Rundfunk: nicht beim Senden"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i station"
+msgstr "%i Sender"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i stations"
+msgstr "%i Sender"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i on the air"
+msgstr "%i auf Sendung"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i on the air, %i in all"
+msgstr "%i auf Sendung, %i insgesamt"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%i times"
+msgstr "%i Zeiten"
 
 #: src/dialog_cb.c src/wefax_window.c
 msgid "Plan"
@@ -14908,6 +15679,10 @@ msgstr ""
 #: src/settings_window.cpp
 msgid "Settings. Tabs on the F-keys"
 msgstr ""
+
+#: src/settings_window.cpp
+msgid " APP Broadcasts "
+msgstr " APP Rundfunk "
 
 #: src/smeter.c
 #, c-format
