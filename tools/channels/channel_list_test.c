@@ -347,6 +347,28 @@ int main(int argc, char **argv) {
           "Add with the carrier off the dial: the carrier's frequency");
     freq.v = 14074000, carrier.v = 0;
 
+    /* The quick save (channel_save.c): the radio's settings taken at the press, added once the name is typed, wherever
+     * the dial is by then */
+    {
+        channel_t later;
+        uint16_t  n = channels_count();
+
+        memset(&later, 0x55, sizeof(later));
+        freq.v = 5000000;
+        channels_read_current(&later);
+        check(later.freq == 5000000 && !later.name[0] && !later.app[0] && later.att, "read: the radio, no name, no app");
+        freq.v = 14074000;
+        snprintf(later.name, sizeof(later.name), "WWV");
+        check(channels_add(&later) && channels_count() == n + 1 && channels_get(n)->freq == 5000000 &&
+              !strcmp(channels_get(n)->name, "WWV") && count(get_file(), "\"WWV\"") == 1,
+              "added at the end as it was read, with its name, and written");
+        check(channels_load() && channels_count() == n + 1 && channels_get(n)->freq == 5000000 && channels_delete(n) &&
+              channels_count() == n, "on the card; and out again");
+        memset(later.name, 'N', sizeof(later.name));    /* no end: not past its 32 bytes */
+        check(channels_add(&later) && strlen(channels_get(n)->name) == CHANNEL_NAME_MAX - 1 && channels_delete(n),
+              "a name with no end is cut to the 31 that fit");
+    }
+
     /* a recall: 2 is DDK2 (RTTY), 0 PLAIN (none), 4 LATER (HELL) */
     check(!strcmp(recall(2, true, &opened), "app=RTTY freq=4582200 mode=USB-D agc=SLOW pre=0 att=1") && opened,
           "a recall from the window: the app first, then frequency, mode, AGC, PRE, ATT");

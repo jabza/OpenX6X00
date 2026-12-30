@@ -1390,7 +1390,7 @@ static void assigned_keys(void) {
     for (size_t i = 0; i < key_binding_count; i++)
         assert(*key_bindings[i].value == key_bindings[i].initial);
     for (int i = 0; i < 5; i++) assert(home->items[i] == buttons_page_vol_1.items[i]);
-    assert(params.long_fst == ACTION_STEP_DOWN && params.press_f1 == ACTION_STEP_UP);
+    assert(params.long_fst == ACTION_CHANNEL_SAVE && params.press_f1 == ACTION_STEP_UP);
     assert(!key_override(KEYPAD_FST) && !key_override(KEYPAD_BAND_UP));
 }
 

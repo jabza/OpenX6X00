@@ -479,6 +479,23 @@ bool channels_add_current(void) {
     return false;
 }
 
+void channels_read_current(channel_t *c) {
+    memset(c, 0, sizeof(*c));
+    read_vfo(c);
+}
+
+bool channels_add(const channel_t *c) {
+    if (list_len == CHANNELS_MAX) return false;
+
+    list[list_len] = *c;
+    list[list_len].name[CHANNEL_NAME_MAX - 1] = '\0';
+    list[list_len].app[CHANNEL_APP_MAX - 1] = '\0';
+    list_len++;
+    if (channels_save()) return true;
+    list_len--;
+    return false;
+}
+
 bool channels_add_named(const char *name) {
     if (!channels_load() || !channels_add_current()) return false;
     if (name && *name && !channels_set_name(channels_count() - 1, name)) {

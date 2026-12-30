@@ -55,6 +55,9 @@ typedef enum {
     ACTION_WF_FULL,     /* appended after SWL_SAVE: the waterfall over the whole main screen, or back (#302) */
     ACTION_CHARGER,     /* 24, appended after WF_FULL: the Charger setting to its next state, Off, On, Shadow (#276) */
 
+    /* This fork's own, well clear of the numbers RF.Guru appends above */
+    ACTION_CHANNEL_SAVE = 80,   /* what the radio is on as a new channel, its name asked first (channel_save.h) */
+
     ACTION_APP_RTTY = 100,
     ACTION_APP_FT8,
     ACTION_APP_SWRSCAN,

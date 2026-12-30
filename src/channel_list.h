@@ -64,6 +64,10 @@ const char *channels_current_name(void);            /* first exact match, NULL o
 void channels_on_change(void (*cb)(void));          /* after a successful load or save */
 
 bool channels_add_current(void);                    /* the current settings, no name, at the end */
+/* The same in two steps, for a save that asks the name in between (channel_save.c): the current settings into c, no
+ * name and no app; later c at the end, with the name it was given */
+void channels_read_current(channel_t *c);
+bool channels_add(const channel_t *c);
 /* The file read first, then the current settings at the end with that name (the HF Air Band and CB apps' Save): false
  * when either write fails, the list then as it was */
 bool channels_add_named(const char *name);

@@ -80,6 +80,8 @@
 #include "ops_room.h"
 #include "dialog_snake.h"
 #include "qth_entry.h"
+#include "channel_save.h"
+#include "text_popup.h"
 #include "recorder_window.h"
 #include "wifi_window.h"
 #include "dialog_psk.h"
@@ -491,6 +493,21 @@ static void swl_save_channel(void) {
         snprintf(text, sizeof(text), name && *name ? "Saved channel %s" : "Saved channel", name);
         channel_overlay_show(text);
     }
+}
+
+/* "Save channel" (FST held, unless Settings > Keys gave it something else): the same, but the name asked first, the
+ * station's offered. With a window open, or a text box of RTTY's or the marker's, there is no place for the keyboard,
+ * and the walkie screen (its Step held) is worked with a thumb: saved at once then, as "SWL: save channel" does */
+static void channel_save(void) {
+    broadcast_match_t   first[BROADCAST_MAX_MATCHES];
+    int                 local;
+
+    if (dialog_type_is_run(dialog_channel_save)) return;    /* held again with the name open: that one goes on */
+    if (dialog_is_run() || textarea_window_is_open() || walkie_on()) {
+        swl_save_channel();
+        return;
+    }
+    channel_save_start(obj, swl_find(cparam_i_get(cfg_fg_freq), first, &local) > 0 ? first[0].station : NULL);
 }
 
 /* Memories 1-9 are the hand mic's (long press on a digit); the backup one keeps the radio
@@ -968,6 +985,7 @@ void main_screen_action(press_action_t action) {
         /* The X6100 mic's GENE and NW on any key: the X6200's mic has neither (#155) */
         case ACTION_SWL_PANEL:      swl_gene(); break;
         case ACTION_SWL_SAVE:       swl_save_channel(); break;
+        case ACTION_CHANNEL_SAVE:   channel_save(); break;
 
         case ACTION_APP_QTH:        /* over an open app, that app closed first; open already, its text stays */
             if (dialog_type_is_run(dialog_qth)) break;
@@ -1802,7 +1820,7 @@ static void front_key_cb(lv_event_t *e) {
             }
             break;
 
-        case KEYPAD_FST:    /* long: what Settings > Keys gives it, the step back down unless changed */
+        case KEYPAD_FST:    /* long: what Settings > Keys gives it, Save channel unless changed */
             if (tap) {
                 step_freq_step(true);
             } else if (hold) {

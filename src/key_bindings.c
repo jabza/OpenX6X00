@@ -15,7 +15,7 @@ static const key_action_t front_actions[] = {
     {"Frequency lock on/off", ACTION_FREQ_LOCK, "Dial lock"},
     {"Speech mode", ACTION_VOICE_MODE, "Speech"},
     {"Step up", ACTION_STEP_UP, "Step up"},
-    {"Step down", ACTION_STEP_DOWN, "Step down"},     /* FST's long press until it is changed */
+    {"Step down", ACTION_STEP_DOWN, "Step down"},     /* FST's long press up to the fork's v0.3.17.5 */
     {"WF mode", ACTION_WF_MODE, "WF mode"},
     {"WF 3D on/off", ACTION_WF_3D, "WF 3D"},
     {"WF full screen on/off", ACTION_WF_FULL, "WF full"},
@@ -23,6 +23,7 @@ static const key_action_t front_actions[] = {
     {"CW ZAP", ACTION_CW_ZAP, "CW ZAP"},
     {"SWL panel", ACTION_SWL_PANEL, "SWL"},
     {"SWL: save channel", ACTION_SWL_SAVE, "SWL save"},
+    {"Save channel", ACTION_CHANNEL_SAVE, "Save\nchannel"},
     {"ATT on/off", ACTION_ATT_TOGGLE, "ATT"},
     {"PRE on/off", ACTION_PRE_TOGGLE, "PRE"},
     {"Tuner on/off", ACTION_ATU_TOGGLE, "ATU"},
@@ -88,6 +89,7 @@ static const key_action_t mic_actions[] = {
     {"CW ZAP", ACTION_CW_ZAP},
     {"SWL panel", ACTION_SWL_PANEL},
     {"SWL: save channel", ACTION_SWL_SAVE},
+    {"Save channel", ACTION_CHANNEL_SAVE},
     {"ATT on/off", ACTION_ATT_TOGGLE},
     {"PRE on/off", ACTION_PRE_TOGGLE},
     {"Tuner on/off", ACTION_ATU_TOGGLE},
@@ -120,7 +122,7 @@ const key_binding_t key_bindings[] = {
     STORED(long_msg, "MSG", KEYS_LONG, ACTION_RECORDER),
     STORED(long_dfn, "DFN", KEYS_LONG, ACTION_VOICE_MODE),
     STORED(long_dfl, "DFL", KEYS_LONG, ACTION_WF_FULL),
-    STORED(long_fst, "FST", KEYS_LONG, ACTION_STEP_DOWN),
+    STORED(long_fst, "FST", KEYS_LONG, ACTION_CHANNEL_SAVE),    /* up to the fork's v0.3.17.5 the step back down */
     STORED(press_f1, "F1", KEYS_MIC, ACTION_STEP_UP),
     STORED(press_f2, "F2", KEYS_MIC, ACTION_NONE),
 #ifdef BOARD_X6200

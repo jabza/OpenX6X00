@@ -559,7 +559,9 @@ locks alone.
 
 **Long presses.** Each button group (GEN, APP, KEY, MSG, DFN, DFL) has a
 long-press action, and so has FST, the tuning step key. By default, tapping
-FST steps up and holding it steps down. The steps are 10 Hz, 100 Hz, 500 Hz, 1 kHz,
+FST steps up and holding it saves what the radio is on as a channel (Save
+channel, below), until you give it another action (Step down, as up to
+v0.3.17.5, say). The steps are 10 Hz, 100 Hz, 500 Hz, 1 kHz,
 5 kHz, 10 kHz, 25 kHz and 100 kHz; up to v0.3.9 they stopped at 5 kHz (#234).
 [Tuning steps from, to](#waterfall) (Settings > Display) narrows them to a
 range of them.
@@ -576,7 +578,7 @@ Out of the box:
 | MSG | RX recorder on/off |
 | DFN | speech mode |
 | DFL | WF full screen on/off: the waterfall over the whole screen, and back; with the CW decoder's or RTTY's text on the screen, that text over the whole screen too (see [Waterfall](#waterfall)). Up to v0.3.13 DFL had none; a radio whose DFL long press was set in Settings > Keys, to None too, keeps what it was set to. The X6100 hand mic's FIL held does DFL's long press |
-| FST | step down |
+| FST | Save channel: what the radio is on (frequency, mode, AGC, PRE, ATT) as a new entry of [Channels](#channels), its name asked first. Up to v0.3.17.5 step down; a radio whose FST long press was set in Settings > Keys keeps what it was set to. The step goes down as well as up on MFK 5:5 |
 
 A key let go while the radio is busy (a band change, an app closing) is a
 tap however late the radio reads it. Up to v0.3.12 one read after the long
@@ -584,7 +586,7 @@ press time counted as held: a tap of F1 did its long action (#233).
 
 | Kind | Actions |
 |---|---|
-| Quick | none, screenshot, RX recorder on/off, screen rec on/off, mute, speech mode, Charger Off/On/Shadow (the [Charger](#general-tab) setting to its next state, shown on the screen, #276), frequency lock on/off, step up, step down, WF mode, WF 3D on/off, WF full screen on/off (the waterfall over the whole screen, and back: see [Waterfall](#waterfall)), CW decoder on/off, CW ZAP (in CW and CW-R, the dial onto the signal the CW Tuner hears, as the CW 1:2 ZAP button; up to v0.3.9 neither was a key action, #196), SWL panel (as the X6100 hand mic's GENE: the broadcast stations on the air within 2 kHz, again the next one), SWL: save channel (as its NW: the station shown saved as a channel; up to v0.3.11 neither was a key action, so an X6200 could not open the panel, #155), ATT on/off, PRE on/off, tuner on/off, tuner tune (transmits a carrier), TUNE ext. tuner on/off (a carrier for a tuner at the antenna, see [TUNE for an external tuner](#tune-for-an-external-tuner)) |
+| Quick | none, screenshot, RX recorder on/off, screen rec on/off, mute, speech mode, Charger Off/On/Shadow (the [Charger](#general-tab) setting to its next state, shown on the screen, #276), frequency lock on/off, step up, step down, WF mode, WF 3D on/off, WF full screen on/off (the waterfall over the whole screen, and back: see [Waterfall](#waterfall)), CW decoder on/off, CW ZAP (in CW and CW-R, the dial onto the signal the CW Tuner hears, as the CW 1:2 ZAP button; up to v0.3.9 neither was a key action, #196), SWL panel (as the X6100 hand mic's GENE: the broadcast stations on the air within 2 kHz, again the next one), SWL: save channel (as its NW: the station shown saved as a channel; up to v0.3.11 neither was a key action, so an X6200 could not open the panel, #155), Save channel (the same with the name asked first: see [Channels](#channels); FST held unless changed), ATT on/off, PRE on/off, tuner on/off, tuner tune (transmits a carrier), TUNE ext. tuner on/off (a carrier for a tuner at the antenna, see [TUNE for an external tuner](#tune-for-an-external-tuner)) |
 | Digital modes | RTTY, FT8, WSPR, JS8, SSTV, WeFax, NavTex, RADE |
 | Tools | Cluster, xOTA Hunter, CW Trainer, CW Keyboard, CW Console, Mail, Field Ops, Bands, Propagation, Channels, SWL list, Scanner, Internet radio, Zello, SVXConnect, AllStarLink, EchoLink, DMR, D-Star/Fusion, HFDL, Flights, HF Air Band, CB, Weather, RX recorder, SWR Scan, GPS / Clock, QTH grid, Settings |
 
@@ -2343,7 +2345,7 @@ restart.
 |---|---|
 | WLK 1 | MEM/VFO, Band +, Band -, TX power |
 | WLK 2 | AM/FM, SSB (held: DIG), ATU (held: tune, it transmits), PRE (held: ATT) |
-| WLK 3 | AGC (held: split), A/B (held: copy), Step (held: as FST held, the step back down unless Settings > Keys gives it another action), Lock (the [frequency lock](#buttons-and-knobs)) |
+| WLK 3 | AGC (held: split), A/B (held: copy), Step (held: as FST held, Save channel unless Settings > Keys gives it another action), Lock (the [frequency lock](#buttons-and-knobs)) |
 | WLK 4 | Store, Clear (held), Vol Sql RF Pwr (the levels page), Exit (held) |
 
 - GEN, KEY, DFN, DFL and VM open their pages as on the main screen.
@@ -7968,6 +7970,21 @@ starts off and has no effect on the name beside the main frequency.
   name"); held, it sets the app.
 - Drag picks the channel up and the button becomes Drop: the MFK carries the
   channel up and down, Drop saves the new order.
+- Without opening the window: hold FST on the main screen (the key action
+  Save channel, which Settings > Keys can give to another key or take from
+  FST). The keyboard opens, "Save as:", with the name of the broadcast
+  station on air on this frequency in it when the station list has one, to
+  keep, change or clear. The check mark (ENTER on a keyboard) adds the
+  channel at the end of the list in use with that name, "Saved channel ..."; with
+  no name it is "CHANNEL n", to be named later with Edit. The keyboard icon
+  (ESC) saves nothing, "Channel not saved". What is saved is the radio as
+  it was when the key was held, wherever the dial goes while the name is
+  typed. A channel with exactly these settings already in the list is not
+  saved twice ("Already saved: ..."), and a full list takes no more
+  ("Channels full"). With a window or a text box open there is no room for
+  the keyboard, and the walkie screen (Step held) is no place to type: the
+  channel is saved at once then, named after the station if there is one,
+  as SWL: save channel does.
 - Hand mic: V/M opens the window (not over another window; over RTTY it does, and RTTY puts the radio back as it closes);
   UP and DOWN (the H-22's arrow keys) tune the channel
   before or after the last one tuned and show its name for a moment, without
