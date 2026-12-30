@@ -44,6 +44,10 @@ bool waterfall_mini_draw(lv_color_t *buf, lv_coord_t w, lv_coord_t h, uint32_t c
  * to within 50 Hz. */
 int32_t waterfall_view_shift(void);
 
+/* The VFO line over the band plan's strip too, which lies on the waterfall: made after it; its place, as the strip's */
+void waterfall_line_over_init(lv_obj_t *parent, lv_coord_t y);
+void waterfall_line_over_set_y(lv_coord_t y);
+
 /* LV_EVENT_DRAW_MAIN_END of an object drawn on the DRM primary plane (waterfall,
  * spectrum): its area of the GUI fully transparent, whatever is behind it */
 void direct_hole_cb(lv_event_t *e);
