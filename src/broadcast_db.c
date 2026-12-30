@@ -29,7 +29,9 @@ typedef struct station {
     uint8_t             wdays;      /* bit 0 Sunday .. bit 6 Saturday */
     int                 from_md;    /* season month * 100 + day, -1 none */
     int                 to_md;
-    char                persistence;    /* P column: '4' winter only, '5' summer only, '6' a part of this season only */
+    char                persistence;    /* P column: '4' winter only, '5' summer only, '6' a part of this season only,
+                                        * '8' not on the air */
+    uint8_t             nth;        /* "1.Sa": the first Saturday of the month only; 0 each */
 } station_t;
 
 static station_t    *list;
@@ -247,6 +249,7 @@ static bool parse_line(char *line, station_t *st) {
     field(st->m.target, sizeof(st->m.target), col[C_TARGET]);
     field(st->m.remarks, sizeof(st->m.remarks), col[C_REMARKS]);
     st->wdays = wdays_of(st->m.days);
+    if (st->m.days[0] >= '1' && st->m.days[0] <= '5' && st->m.days[1] == '.') st->nth = st->m.days[0] - '0';
     st->from_md = month_day(col[C_START]);
     st->to_md = month_day(col[C_STOP]);
     st->persistence = col[C_P][0];
@@ -301,28 +304,49 @@ bool broadcast_db_init(void) {
     return list_len > 0;
 }
 
+/* The first and the last day, -1 none: its own dates, else those of the P column */
+static void season_of(const station_t *st, int *from, int *to) {
+    bool winter = st->persistence == '4';
+
+    *from = st->from_md;
+    *to = st->to_md;
+    if (*from < 0 && *to < 0 && (winter || st->persistence == '5')) {
+        *from = winter ? BROADCAST_WINTER : BROADCAST_SUMMER;
+        *to = (winter ? BROADCAST_SUMMER : BROADCAST_WINTER) - 1;
+    }
+}
+
 static bool on_air(const station_t *st, const struct tm *utc) {
     int now = utc->tm_hour * 60 + utc->tm_min;
     int from = st->m.start_minute, to = st->m.stop_minute;
     int wday = utc->tm_wday;
     int md = (utc->tm_mon + 1) * 100 + utc->tm_mday;
+    int mday = utc->tm_mday, first, last;
+
+    if (st->persistence == '8') return false;
 
     /* from == to is all day; past midnight the hours still belong to the day it started */
     if (from < to && (now < from || now >= to)) return false;
     if (from > to) {
         if (now < from && now >= to) return false;
-        if (now < to) wday = (wday + 6) % 7;
+        if (now < to) {
+            struct tm eve = {.tm_year = utc->tm_year, .tm_mon = utc->tm_mon, .tm_mday = utc->tm_mday - 1};
+
+            wday = (wday + 6) % 7;
+            if (st->nth && timegm(&eve) != -1) mday = eve.tm_mday;
+        }
     }
     if (!(st->wdays & (1 << wday))) return false;
+    if (st->nth && (mday - 1) / 7 + 1 != st->nth) return false;
 
     /* a season that wraps the new year (Oct to Mar) is the outside of the range */
-    if (st->from_md >= 0 && st->to_md >= 0) {
-        if (st->from_md <= st->to_md) return md >= st->from_md && md <= st->to_md;
-        return md >= st->from_md || md <= st->to_md;
+    season_of(st, &first, &last);
+    if (first >= 0 && last >= 0) {
+        if (first <= last) return md >= first && md <= last;
+        return md >= first || md <= last;
     }
-    if (st->from_md >= 0) return md >= st->from_md;
-    if (st->to_md >= 0) return md <= st->to_md;
-    return true;
+    if (first >= 0) return broadcast_begun(first, md);
+    return last < 0 || md <= last;
 }
 
 size_t broadcast_db_count(void) {
@@ -346,16 +370,8 @@ bool broadcast_db_on_air(size_t i, const struct tm *utc) {
 }
 
 bool broadcast_db_season(size_t i, int *from, int *to) {
-    const station_t *st = &list[i];
-    bool            dated = st->from_md >= 0 || st->to_md >= 0, winter = st->persistence == '4';
-
-    *from = st->from_md;
-    *to = st->to_md;
-    if (!dated && (winter || st->persistence == '5')) {
-        *from = winter ? BROADCAST_WINTER : BROADCAST_SUMMER;
-        *to = (winter ? BROADCAST_SUMMER : BROADCAST_WINTER) - 1;
-    }
-    return st->persistence != '6';
+    season_of(&list[i], from, to);
+    return list[i].persistence != '6';
 }
 
 size_t broadcast_db_find_matches(int32_t freq_hz, int tolerance_hz, broadcast_match_t *out, size_t max) {
