@@ -94,6 +94,12 @@ static unsigned pend_seq;           /* the number of the request pending */
 static uint8_t  tag_next = 1;
 static unsigned gen_next;
 
+/* The client whose PTT on went to the GUI last, no PTT off since: gone (out of range, its app ended), it sends none, and
+ * the GUI cannot see that behind the pty. The radio stayed in TX: btcat then sends the PTT off itself */
+static int      ptt_ep = -1;
+static unsigned ptt_seq;            /* the number of that PTT on */
+static int      ptt_owed = -1;      /* the slot of the client gone, its PTT off still to go */
+
 static long now_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -136,6 +142,7 @@ static void ep_close(int i) {
     }
     ep[i].fd = -1; ep[i].len = 0; ep[i].hold_n = 0; ep[i].cur = -1;
     if (pending == i) pending = -1;    /* the next request goes; this one's answer is dropped when it comes */
+    if (ptt_ep == i) { ptt_owed = i; ptt_ep = -1; }
     if (was_bt) write_clients();
 }
 
@@ -235,6 +242,7 @@ static void to_owner(uint8_t *f, size_t n) {
         e->last = now_ms();
     }
     if (reply) {
+        if (ptt_ep >= 0 && s == ptt_seq && f[4] == 0xFA) ptt_ep = -1;    /* refused: nothing of its to end */
         tx_head = s + 1;
         if (live) pending = -1;                /* reply done */
     }
@@ -258,11 +266,30 @@ static void from_gui(void) {
     }
 }
 
+/* A request of endpoint i's to the GUI, tagged */
+static void to_gui(int i, uint8_t *f, size_t n) {
+    unsigned s = tx_next++;
+    txq[s % TXQ_N] = (tx_t){ i, ep[i].gen, f[3], tag_next };
+    f[3] = tag_next;                   /* the GUI answers to the tag */
+    tag_next = tag_next % TAG_N + 1;
+    write_all(gui_fd, f, n);
+    pending = i; pend_ts = now_ms(); pend_seq = s;
+    ep[i].cur = s;
+}
+
 static void dispatch(void) {
     /* late: the next request goes; the late one keeps its tag, so its answer still finds its owner (#387) */
     if (pending >= 0 && now_ms() - pend_ts > REQ_TMO_MS) pending = -1;
     if (pending >= 0) return;
     if (tx_next - tx_head >= TXQ_N) return;    /* that many unanswered: none more until the GUI answers one */
+    if (ptt_owed >= 0) {                       /* before any client's request; its answer goes to nobody */
+        uint8_t off[] = { 0xFE, 0xFE, RADIO_ADDR, 0xE0, 0x1C, 0x00, 0x00, 0xFD };
+        int     i     = ptt_owed;
+        ptt_owed = -1;
+        to_gui(i, off, sizeof(off));
+        ep[i].cur = -1;
+        return;
+    }
     for (int k = 0; k < MAX_EP; k++) {
         int i = (rr + k) % MAX_EP;
         if (ep[i].fd < 0) continue;
@@ -270,13 +297,11 @@ static void dispatch(void) {
         size_t n;
         while ((n = take_frame(ep[i].buf, &ep[i].len, f)) > GUI_MAX) {}  /* too long for the GUI */
         if (n) {
-            unsigned s = tx_next++;
-            txq[s % TXQ_N] = (tx_t){ i, ep[i].gen, f[3], tag_next };
-            f[3] = tag_next;                   /* the GUI answers to the tag */
-            tag_next = tag_next % TAG_N + 1;
-            write_all(gui_fd, f, n);
-            pending = i; pend_ts = now_ms(); pend_seq = s;
-            ep[i].cur = s;
+            to_gui(i, f, n);
+            if (n == 8 && f[4] == 0x1C && f[5] == 0x00) {   /* PTT on or off */
+                ptt_ep  = f[6] ? i : -1;
+                ptt_seq = pend_seq;
+            }
             rr = (i + 1) % MAX_EP;
             return;
         }

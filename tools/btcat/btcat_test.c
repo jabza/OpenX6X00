@@ -22,6 +22,9 @@
  *    6. a client asks and goes, a new one takes its slot and asks: it gets its own echo and answer, never the
  *       late answer of the one before
  *    7. a request the GUI reads and loses (never answers): the next, from another client, is answered in time
+ *    8. a client keys and goes (out of range, its app ended): the radio does not stay in TX, the PTT off goes ahead of
+ *       another client's request, whose own echo and answer come after it; and one that goes without keying, or after
+ *       its own PTT off, does not end another client's TX
  *  The first request of 1 and 2 is apart: one that starts after a quiet while can meet a frame already on its way,
  *  as on any line with transceive, and Hamlib tries it again.
  *
@@ -538,6 +541,43 @@ int main(void) {
         CHECK(u_echo && u_ans && ms < 600, "after a lost request: the next one's echo %d, answer %d, in %ld ms",
               u_echo, u_ans, ms);
         CHECK(!fl, "the client whose request was lost got a frame of %zu bytes", fl);
+    }
+
+    /* 8. a client that keys and goes */
+    {
+        const uint8_t on[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD}, off[] = {0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x00, 0xFD};
+        host_t *gone = calloc(1, sizeof(host_t)), *idle = calloc(1, sizeof(host_t));
+        int     u_echo = 0, u_ans = 0;
+        sleep_ms(400);
+        host_flush(usb);
+        gone->fd = bt_connect();
+        sleep_ms(50);
+        host_write_paced(gone, on, sizeof(on), 0);
+        sleep_ms(100);
+        CHECK(atomic_load(&ptt) == 1, "a Bluetooth client's PTT on did not reach the GUI");
+        atomic_store(&read_replies, 1);
+        close(gone->fd);
+        host_write_paced(usb, rd04, 6, 0);
+        own_frames(usb, rd04, 1500, &u_echo, &u_ans, NULL);
+        sleep_ms(100);
+        atomic_store(&read_replies, 0);
+        CHECK(atomic_load(&ptt) == 0, "the client that keyed is gone and the radio is still in TX");
+        CHECK(u_echo && u_ans, "the other client meanwhile: echo %d, answer %d", u_echo, u_ans);
+
+        /* another client's TX is its own */
+        idle->fd = bt_connect();
+        sleep_ms(50);
+        host_write_paced(idle, on, sizeof(on), 0);
+        sleep_ms(50);
+        host_write_paced(idle, off, sizeof(off), 0);
+        sleep_ms(50);
+        host_write_paced(usb, on, sizeof(on), 0);
+        sleep_ms(50);
+        close(idle->fd);
+        sleep_ms(200);
+        CHECK(atomic_load(&ptt) == 1, "a client that had unkeyed went and ended another one's TX");
+        host_write_paced(usb, off, sizeof(off), 0);
+        sleep_ms(50);
     }
 
     printf("%s: btcat (%d failed)\n", fails ? "FAIL" : "ok", fails);
