@@ -2433,7 +2433,7 @@ lv_obj_t * waterfall_init(lv_obj_t * parent) {
 
     vfo_line = lv_line_create(obj);
     lv_obj_add_style(vfo_line, &vfo_line_style, 0);
-    lv_obj_center(vfo_line);
+    lv_obj_align(vfo_line, LV_ALIGN_TOP_MID, 0, 0);     /* centred, it began half the close-up's strip too low */
     if (theme_shape.mono) {
         lv_obj_set_style_line_color(vfo_line, TC(panel), 0);
         lv_obj_add_event_cb(vfo_line, vfo_core_cb, LV_EVENT_DRAW_POST, NULL);
