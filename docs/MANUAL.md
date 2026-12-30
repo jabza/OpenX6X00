@@ -6203,7 +6203,7 @@ Cluster app (APP > Cluster; pages `(CLUSTER 1:2)` and `(CLUSTER 2:2)`):
 - Turning the MFK browses the list (this stops the VFO following). An MFK
   press or the Tune button tunes to the spot. The mode comes
   from the comment (CW, FT8, SSB, ...) or else from the band plan: CW, USB-D
-  on the FT8/FT4 frequencies, LSB below 10 MHz, USB above; on 4 m, 2 m and
+  on the FT8/FT4 frequencies, LSB below 10 MHz (USB on 60 m), USB above; on 4 m, 2 m and
   70 cm CW at the bottom of the band (below 70.100, 144.100, 432.100), USB-D
   on 70.154 and 144.174, USB up to 70.250, 144.500 and 432.500, FM above
   (and on 70 cm below 432.000).
