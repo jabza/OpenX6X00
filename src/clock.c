@@ -59,6 +59,7 @@ static int              est_min = -1;
 static bool             est_approx;
 static bool             est_ext;        /* the estimate was made on external power */
 static bool             no_battery;     /* the base found no battery */
+static bool             early;          /* the readings do not count yet (bat_watch.h): dimmed, never low */
 static lv_coord_t       power_col = 4;  /* the power row's gaps: between the labels, and more before the supply's */
 static lv_coord_t       power_half = 4; /* (power_gaps) */
 
@@ -121,7 +122,7 @@ static power_t power_get(void) {
     /* Charging is the base's flag (radio.c drops it when the charger is off) or a time to full, which rides over a
      * reading where the flag blinks off */
     p.chg = !p.full && (p.est >= 0 || charging);
-    p.low = !p.ext && (cap_bat <= 20 || (p.est >= 0 && p.est < 30));
+    p.low = !early && !p.ext && (cap_bat <= 20 || (p.est >= 0 && p.est < 30));
     return p;
 }
 
@@ -302,6 +303,11 @@ static void show_time() {
         label_color(power_labels[i], red ? TC(tx)
                                     : (theme_shape.deck && i % 2) ? TC(text_mute) : TC(text_soft));
     }
+    /* Not settled yet: at half strength. Not in 1bit, which has no half */
+    lv_opa_t opa = early && !theme_shape.mono ? LV_OPA_50 : LV_OPA_COVER;
+
+    for (int i = 0; i < 4; i++)
+        if (lv_obj_get_style_text_opa(power_labels[i], 0) != opa) lv_obj_set_style_text_opa(power_labels[i], opa, 0);
     power_gaps(fit);
 
     pthread_mutex_unlock(&power_mux);
@@ -320,7 +326,7 @@ static void draw_cb(lv_event_t *e) {
     const char      *ampm;
     ops_room_clock_t c = {.h = clock_hour(t->tm_hour, &ampm), .m = t->tm_min, .s = t->tm_sec, .cap = cap_bat, .ext = p.ext,
                           .est_min = p.est, .approx = est_approx, .known = p.known, .battery = p.battery,
-                          .full = p.full, .low = p.low, .v_ext = v_ext};
+                          .full = p.full, .low = p.low, .early = early, .v_ext = v_ext};
     pthread_mutex_unlock(&power_mux);
     ops_room_clock_draw(lv_event_get_target(e), lv_event_get_draw_ctx(e), &c);
 }
@@ -410,13 +416,22 @@ lv_obj_t * clock_init(lv_obj_t * parent) {
     return obj;
 }
 
-void clock_update_power(float ext, float bat, uint8_t cap, bool charge_flag) {
+static void power_set(float ext, float bat, uint8_t cap, bool charge_flag, bool not_yet) {
     pthread_mutex_lock(&power_mux);
     v_ext = ext;
     v_bat = bat;
     cap_bat = cap;
     charging = charge_flag;
+    early = not_yet;
     pthread_mutex_unlock(&power_mux);
+}
+
+void clock_update_power(float ext, float bat, uint8_t cap, bool charge_flag) {
+    power_set(ext, bat, cap, charge_flag, false);
+}
+
+void clock_update_power_early(float ext, float bat, uint8_t cap, bool charge_flag) {
+    power_set(ext, bat, cap, charge_flag, true);
 }
 
 void clock_update_estimate(int minutes, bool approx) {

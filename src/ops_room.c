@@ -80,11 +80,12 @@ void ops_room_clock_draw(lv_obj_t *o, lv_draw_ctx_t *dc, const ops_room_clock_t 
     /* INTERNAL (red on battery) or EXTERNAL, and the charge; nothing until the first reading of the power, and
      * NO BATT on a supply without one */
     if (c->known) {
-        text(dc, &sony_14, c->ext ? TC(ok) : TC(err), x1 + 12, y1 + 4, LV_TEXT_ALIGN_LEFT,
+        text(dc, &sony_14, c->early ? dim : c->ext ? TC(ok) : TC(err), x1 + 12, y1 + 4, LV_TEXT_ALIGN_LEFT,
              c->ext ? "EXTERNAL" : "INTERNAL");
         if (c->battery) snprintf(buf, sizeof(buf), "%u%%", c->cap);
         else snprintf(buf, sizeof(buf), "NO BATT");
-        text(dc, &sony_14, low ? TC(err) : c->battery ? TC(text) : dim, x2 - 12, y1 + 4, LV_TEXT_ALIGN_RIGHT, buf);
+        text(dc, &sony_14, low ? TC(err) : c->battery && !c->early ? TC(text) : dim, x2 - 12, y1 + 4,
+             LV_TEXT_ALIGN_RIGHT, buf);
     }
 
     /* HH:MM big, :SS small, the lot centred */
@@ -118,7 +119,7 @@ void ops_room_clock_draw(lv_obj_t *o, lv_draw_ctx_t *dc, const ops_room_clock_t 
         else if (c->known && c->full) snprintf(buf, sizeof(buf), "FULL");
         else snprintf(buf, sizeof(buf), "--h--");
     }
-    text(dc, &sony_14, low ? TC(err) : TC(text), x2 - 12, y1 + 46, LV_TEXT_ALIGN_RIGHT, buf);
+    text(dc, &sony_14, low ? TC(err) : c->early ? dim : TC(text), x2 - 12, y1 + 46, LV_TEXT_ALIGN_RIGHT, buf);
 }
 
 /* ---- The S-meter in hexagons ---- */

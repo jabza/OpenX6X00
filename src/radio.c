@@ -3541,6 +3541,16 @@ static bool radio_tick() {
                 clock_update_power(pack->vext * 0.1f, pack->vbat * 0.1f, cap, pack->charging && !falling);
                 battery_log(pack, hide_estimate);
             }
+#ifdef BOARD_X6200
+            /* The X6200's top bar has the power from the first reading with a voltage, not an empty place for
+             * the BAT_SETTLE_MS: dimmed, without a time left and never red, until the readings count. Only the
+             * top bar: the log, the warnings, the spoken % and the power-off wait as before */
+            else if (pack->vbat >= BAT_NONE || pack->vext >= BAT_NONE) {
+                int early = bat_early_cap(pack->vbat, pack->batcap);
+
+                clock_update_power_early(pack->vext * 0.1f, pack->vbat * 0.1f, early < 0 ? 0 : early, pack->charging);
+            }
+#endif
 
             /* The base's warnings, once its readings count (bat_watch.h): shown when one comes on, and again
              * every 30 s while any lasts. told: those shown in the last 30 s. One that blinks (the DC input

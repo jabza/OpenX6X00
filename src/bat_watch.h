@@ -98,6 +98,12 @@ bool bat_warn_reading(bat_warn_t *n, const bat_watch_t *w, bool tx, uint64_t now
  * from its discharge 8.3 to 6.4 V on the bench */
 uint8_t bat_cap_of_volts(uint8_t vbat);
 
+/* The % of a reading that does not count yet (BAT_SETTLE_MS), for the top bar alone, which shows it as not settled:
+ * the base's where it has one, else the voltage's (a stuck gauge says 0-3 %, #49). -1: no battery measured.
+ * Nothing is logged, warned of or switched off by it */
+#define BAT_EARLY_BASE_MIN 4    /* under it the base may have lost count (#49) */
+int bat_early_cap(uint8_t vbat, uint8_t batcap);
+
 /* The % to show on battery, on receive: the base's, and the voltage's while that is more than
  * BAT_CAP_APART over it, until they meet within BAT_CAP_MET with the voltage's at BAT_CAP_STEEP or more.
  * The base counts the charge it sees: a pack charged with the radio off stayed near empty at 8.2 V,

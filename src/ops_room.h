@@ -24,6 +24,7 @@ typedef struct {
     bool    battery;    /* a battery there */
     bool    full;       /* on a supply at 100% */
     bool    low;        /* on battery under the guard level */
+    bool    early;      /* the readings do not count yet (bat_watch.h): in the dim colour */
     float   v_ext;      /* the supply's voltage */
 } ops_room_clock_t;
 

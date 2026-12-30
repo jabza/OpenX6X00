@@ -118,6 +118,11 @@ uint8_t bat_cap_of_volts(uint8_t vbat) {
     return cap[vbat - 68];
 }
 
+int bat_early_cap(uint8_t vbat, uint8_t batcap) {
+    if (vbat < BAT_NONE) return -1;
+    return batcap >= BAT_EARLY_BASE_MIN && batcap <= 100 ? batcap : bat_cap_of_volts(vbat);
+}
+
 /* The voltage the voltage's % is of: down at once, up a step after BAT_CAP_UP_READS readings over it (bat_watch.h) */
 static uint8_t cap_volts(bat_watch_t *w, uint8_t vbat) {
     w->up_reads = vbat > w->cap_vbat && w->up_reads < BAT_CAP_UP_READS ? w->up_reads + 1 : 0;

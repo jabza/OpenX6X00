@@ -974,6 +974,13 @@ void clock_update_no_battery(bool none) {
     (void)none;
 }
 
+void clock_update_power_early(float ext, float bat, uint8_t cap, bool charge) {
+    (void)ext;
+    (void)bat;
+    (void)cap;
+    (void)charge;
+}
+
 void clock_update_power(float ext, float bat, uint8_t cap, bool charge) {
     (void)ext;
     (void)bat;

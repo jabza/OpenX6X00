@@ -9,7 +9,8 @@
  *  apart from the power-off (bat_warn_reading, #500), at both radios' pace: with it on receive, none for a TX that sags
  *  the battery and is over with the battery back up, after the TX when it is not, during one that goes on. Then the
  *  voltage's % (bat_watch_cap) on a 0.1 V step, and on external power (bat_watch_cap_ext) with a base that has lost
- *  count (#223), on a supply that does not hold the battery up too, and one that counts right.
+ *  count (#223), on a supply that does not hold the battery up too, and one that counts right. And the % of the top bar
+ *  before the readings count (bat_early_cap).
  */
 
 #include "bat_watch.h"
@@ -670,6 +671,18 @@ int main(void) {
           "rows: on a supply, the base's own (charging at 7.6 V, 21 %) is taken", 0);
     r = (bat_row_t){0, -1, false};
     check(bat_row_cap(&r, 77, 0, false) == 0, "rows: the first row as it is", 0);
+
+    /* The top bar's % before the readings count (the X6200 shows it dimmed from the first reading): the base's,
+     * the voltage's where the base says 0-3 % or nonsense, none without a battery. The watch itself is not touched:
+     * no power-off, no warning from such a reading */
+    check(bat_early_cap(81, 80) == 80 && bat_early_cap(74, 4) == 4 && bat_early_cap(84, 100) == 100, "early: the base's", 0);
+    check(bat_early_cap(81, 0) == bat_cap_of_volts(81) && bat_early_cap(81, 3) == bat_cap_of_volts(81) &&
+          bat_early_cap(81, 255) == bat_cap_of_volts(81), "early: the voltage's for 0-3 % and over 100", bat_early_cap(81, 0));
+    check(bat_early_cap(0, 80) == -1 && bat_early_cap(BAT_NONE - 1, 0) == -1 && bat_early_cap(BAT_NONE, 50) == 50,
+          "early: none under 3 V", bat_early_cap(0, 80));
+    start();
+    feed(BAT_LOW - 5, 0, false, false, BAT_SETTLE_MS - READ_MS);
+    check(!w.counts && !w.low && bat_early_cap(BAT_LOW - 5, 2) == 0, "early: a flat battery shows, and nothing starts", w.low);
 
     printf("bat_watch (%s): %d checks, %d failed\n", BOARD_BAT_LOW == 60 ? "X6100" : "X6200", checks, fails);
     return fails != 0;

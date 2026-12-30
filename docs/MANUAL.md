@@ -1445,9 +1445,12 @@ more.
 Right after power-on the base may not have measured the battery yet: one
 X6100 reported nothing for about 3 seconds, then a charge that climbed to the
 real one over about 7 more. The radio does not take those first readings: the
-box at the top right stays empty, and the battery's readings count from about
-15 seconds after the base's first reading with a voltage, some 15 to 20 seconds
-after the screen comes up. The warnings and the power-off work from then on.
+battery's readings count from about 15 seconds after the base's first reading
+with a voltage, some 15 to 20 seconds after the screen comes up. The warnings
+and the power-off work from then on. Until then the X6100's box at the top
+right stays empty; the X6200's shows what the base says from its first
+reading, dimmed, without a time left and never in red, and turns to its
+normal colour when the readings count.
 The GUI log (app_logs) lists what the base sent until then, as
 "battery: start-up reading" lines.
 
@@ -1484,8 +1487,10 @@ display at % + time, the default; the other choices are below):
 - External supply only, no battery fitted: the plug sign and the external
   voltage, "12.1v". When the X6200's base reports no battery, a red cross in
   place of the battery.
-- Just after power-on: nothing, for 15 to 20 seconds, while the base's first
-  readings settle (see [low battery](#low-battery)).
+- Just after power-on, for 15 to 20 seconds, while the base's first readings
+  settle (see [low battery](#low-battery)): on the X6200 the reading dimmed,
+  the % or the voltages alone; on the X6100 nothing. The 1bit theme has no
+  half strength: there it is the plain reading without a time left.
 
 Power display. Where: Settings > Display > MAIN SCREEN (also on the web
 configurator's Display page). What the box shows (issues #108 and #119):

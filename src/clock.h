@@ -24,6 +24,8 @@ typedef enum {
 
 lv_obj_t * clock_init(lv_obj_t * parent);
 void clock_update_power(float ext, float bat, uint8_t cap, bool charge);
+/* The same of a reading that does not count yet (bat_watch.h): shown dimmed, never red, until the first that does */
+void clock_update_power_early(float ext, float bat, uint8_t cap, bool charge);
 float clock_battery_volts(void);
 bool clock_ext_low(float ext);   /* colour the external voltage when shown */
 void clock_power_get(float *ext, float *bat, uint8_t *cap, bool *charge);
