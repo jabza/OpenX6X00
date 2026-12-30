@@ -12,7 +12,9 @@
 #include <atomic>
 #include <cstdio>
 #include <iterator>
+#include <map>
 #include <string_view>
+#include <vector>
 
 // SettingsManager-level operations exposed to C. cfg_api_init lives in
 // cfg_api.cpp (it also fills the extern parameter pointers); these are the
@@ -262,6 +264,92 @@ static int32_t inward_step(int32_t lo, int32_t hi, int32_t step, bool up) {
     return grid <= hi ? static_cast<int32_t>(grid) : lo;
 }
 
+// Rows of the band list that are parts of one band: named alike up to the
+// first space ("40m CW" and "40m SSB", "CB A" to "CB D") and no further apart
+// than the wider of the two is wide, which keeps "Broadcast 49m" and
+// "Broadcast 41m" two bands. a is the one lower on the dial.
+static bool same_band(const BandInfo &a, const BandInfo &b) {
+    if (a.name.compare(0, a.name.find(' '), b.name, 0, b.name.find(' ')) != 0) return false;
+    const int64_t gap = int64_t(b.start_freq) - int64_t(a.stop_freq);
+    const int64_t wide = std::max(int64_t(a.stop_freq) - int64_t(a.start_freq),
+                                  int64_t(b.stop_freq) - int64_t(b.start_freq));
+    return gap <= wide;
+}
+
+// The plain BAND keys, mode following off: one stop for each band, in dial
+// order and round. Of a band the list has in parts the stop is the part the
+// keys left last (key_last, kept with the band's settings), the first time
+// the widest: 40 m SSB, 20 m SSB. Up to v0.3.17.5 each row was a stop, 40 m
+// and 20 m two and CB four, which read as a key that did not leave the band.
+bool SettingsManager::band_step_plain(bool up, const std::string &group) {
+    const int32_t here = cp_fg_freq.get();
+    BandParamsTable::KeyRows rows;
+    // Without the table the groups are unknown: only then a failure
+    if (!BandParamsTable::key_rows(rows, "key_last") && !group.empty()) return false;
+
+    const auto all = BandsTable::all_bands();
+    std::vector<const BandInfo *> stops;    // the rows the keys may take, in dial order
+    for (const auto &b : all) {
+        if (b.type != BAND_ACTIVE ||
+            band_use(static_cast<int32_t>(b.start_freq), static_cast<int32_t>(b.stop_freq)) == BAND_USE_NONE) continue;
+        const auto it = rows.find(b.id);
+        if (it != rows.end() ? !it->second.in_group(group) : !BandParamsTable::KeyRow().in_group(group)) continue;
+        stops.push_back(&b);
+    }
+    // A group with only the current band is valid. An obsolete name should
+    // be reported without silently widening the selection.
+    if (stops.empty()) return group.empty();
+
+    const size_t n = stops.size();
+    std::vector<int> band(n, 0);    // which band a row is a part of
+    int current = -1, parts = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (i) band[i] = band[i - 1] + !same_band(*stops[i - 1], *stops[i]);
+        if (stops[i]->id == band_id_) current = band[i];
+    }
+    // What the keys left last: the stored one, or a later one not written yet
+    auto last = [&](int32_t id) {
+        const auto ram = key_last_.find(id);
+        if (ram != key_last_.end()) return ram->second;
+        const auto it = rows.find(id);
+        return it == rows.end() ? 0 : it->second.hz;
+    };
+    int32_t newest = 0;
+    for (size_t i = 0; i < n; ++i) {
+        newest = std::max(newest, last(stops[i]->id));
+        parts += band[i] == current;
+    }
+
+    for (size_t k = 0; k < 2 * n; ++k) {
+        const bool round = k >= n;
+        const size_t i = up ? k % n : n - 1 - k % n;
+        const auto lo = static_cast<int32_t>(stops[i]->start_freq), hi = static_cast<int32_t>(stops[i]->stop_freq);
+        if (band[i] == current || (up ? lo < here : hi > here) != round) continue;
+
+        const BandInfo *to = nullptr;
+        int32_t to_last = 0;
+        int64_t to_wide = -1;
+        for (size_t j = 0; j < n; ++j) {
+            if (band[j] != band[i]) continue;
+            const int32_t l = last(stops[j]->id);
+            const int64_t w = int64_t(stops[j]->stop_freq) - int64_t(stops[j]->start_freq);
+            if (!to || l > to_last || (l == to_last && !l && w > to_wide)) {
+                to = stops[j];
+                to_last = l;
+                to_wide = w;
+            }
+        }
+        // Only a band in parts needs the note of which one was left
+        if (parts > 1 && newest < INT32_MAX) {
+            key_last_[band_id_] = newest + 1;
+            pending_writes_.write(StorageKey{StorageType::BAND, band_id_, "key_last"}, newest + 1);
+        }
+        p_band_id.set(to->id);
+        return true;
+    }
+    return true;
+}
+
 // The radio and the browser pass the live plan. No plan means hardware
 // recovery, e.g. when the WR12 is disconnected, never a filtered key step.
 bool SettingsManager::band_step(bool up, int (*plan_type)(int32_t)) {
@@ -273,6 +361,7 @@ bool SettingsManager::band_step(bool up, int (*plan_type)(int32_t)) {
     const char *memory = cw ? (on_a ? "key_a_cw" : "key_b_cw")
                        : ssb ? (on_a ? "key_a_ssb" : "key_b_ssb") : nullptr;
     const std::string group = plan_type ? p_band_key_group.get() : "";
+    if (plan_type && !memory) return band_step_plain(up, group);
     BandParamsTable::KeyRows rows;
     if ((memory || !group.empty()) && !BandParamsTable::key_rows(rows, memory)) return false;
 

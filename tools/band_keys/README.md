@@ -11,6 +11,7 @@ The main tuning dial has its own independent switch.
 * In SSB, BAND up from 40 m visits 20 m, 17 m, 15 m, 12 m, 10 m and 6 m with the stock Region 1 list. The radio selects the destination's usual sideband, including USB on 60 m.
 * In CW or CW-R the keys retain that exact mode. From 40 m the next stop is 30 m, then the CW part of 20 m.
 * Other modes keep the ordinary band selection. Apps that own the keys keep them.
+* With the switch off, a band the list has in parts (40 m CW and SSB, 20 m CW and SSB, CB A to D) is one stop: the part the keys left last, the first time the widest. Parts are rows named alike up to the first space and no further apart than the wider one is wide.
 * The keys go round. BAND up from the last stop goes to the first, and BAND down from the first to the last, with groups and mode following too. When no other stop matches, the dial stays put.
 * The radio remembers the dial when a successful mode-aware BAND step leaves a matching segment. Each band and VFO has separate SSB and CW memories. CW and CW-R share the frequency. Changed edges, disabled bands and the current plan take precedence over old memories.
 

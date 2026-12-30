@@ -136,11 +136,12 @@ static void walk() {
     assert(state_resend.load());
 }
 
-// The stock keys, mode following off: a lap of every band the radio tunes, each once, both ways
+// The stock keys, mode following off: a lap of every band the radio tunes, each once, both ways. 40 m, 20 m and CB
+// are in parts in the list (3 and 4, 6 and 7, 201 to 204) and one stop each: the first time the widest part
 static void round_trip() {
     auto &s = cfg_sm;
     sql("INSERT INTO bands VALUES (112,'FM broadcast',87500000,108000000,1), (113,'Airband',118000000,137000000,1)");
-    std::vector<int> lap = {1, 2, 13, 3, 4, 5, 6, 7, 8, 9, 10, 201, 202, 203, 204, 11, 12};
+    std::vector<int> lap = {1, 2, 13, 4, 5, 7, 8, 9, 10, 201, 11, 12};
 #ifdef BOARD_X6200
     lap.insert(lap.end(), {112, 113}); // 4 m, 2 m and 70 cm are for a transverter or the WR12
 #endif
@@ -156,6 +157,62 @@ static void round_trip() {
             assert(s.current_band_id() == lap[i % lap.size()]);
         }
     }
+    // The stop of a band in parts is the part the keys left last. Tuned into the CW part of 20 m (the dial does
+    // that, a row is its frequencies): up leaves the band, down comes back there, and so from below
+    s.p_band_id.set(6);
+    band_step(true);
+    assert(s.current_band_id() == 8);
+    band_step(false);
+    assert(s.current_band_id() == 6);
+    band_step(false);
+    assert(s.current_band_id() == 5);
+    panel(true);
+    assert(s.current_band_id() == 6);
+    // In the band neither key goes to its other part: down from the SSB part of 40 m is 60 m, not 40 m CW
+    s.p_band_id.set(4);
+    band_step(false);
+    assert(s.current_band_id() == 13);
+    s.p_band_id.set(202);
+    band_step(true);
+    assert(s.current_band_id() == 11);
+    band_step(false);
+    assert(s.current_band_id() == 202);
+    band_step(false);
+    assert(s.current_band_id() == 10);
+    // It is kept with the band's settings: what is stored counts where nothing newer is known (a restart),
+    // and the next leaving is newer than it
+    s.flush_all();
+    {
+        BandParamsTable::KeyRows rows;
+        assert(BandParamsTable::key_rows(rows, "key_last"));
+        assert(rows[202].hz > rows[201].hz && rows[6].hz > rows[7].hz && rows[203].hz == 0 && rows[1].hz == 0);
+        sql("INSERT INTO band_params VALUES (203,'key_last'," + std::to_string(rows[202].hz + 50) + ")");
+    }
+    band_step(true);
+    assert(s.current_band_id() == 203);
+    s.p_band_id.set(204);
+    band_step(true);
+    assert(s.current_band_id() == 11);
+    band_step(false);
+    assert(s.current_band_id() == 204);
+    // Rows named alike but apart are bands of their own: the broadcast bands, made active, are a stop each
+    sql("UPDATE bands SET type = 1 WHERE id IN (104, 105, 106)");
+    s.p_band_id.set(5);
+    const std::pair<bool, int> apart[] = {{true, 105}, {true, 106}, {true, 6}, {false, 106}, {false, 105}, {false, 5},
+                                          {false, 104}};
+    for (const auto &[up, id] : apart) {
+        band_step(up);
+        assert(s.current_band_id() == id);
+    }
+    sql("UPDATE bands SET type = 0 WHERE id IN (104, 105, 106)");
+    s.p_band_id.set(4);     /* the laps below from where they began */
+    band_step(false);
+    band_step(true);
+    s.p_band_id.set(201);
+    band_step(true);
+    s.p_band_id.set(7);
+    band_step(true);
+
     // Off a band it cannot use the radio looks down, then up (band_usable_check): neither way round
     s.p_band_id.set(lap.back());
     int32_t hz = s.cp_fg_freq.get();
@@ -371,9 +428,15 @@ static void plain_split() {
             assert(!s.p_band_split.get() && s.p_band_current_vfo.get() == vfo);
         }
     }
-    // With mode following off, the stock key still loads the whole pair.
+    // With mode following off, the stock key still loads the whole pair: of 20 m's wider part, the first time
+    // there, and of the CW part once the keys left the band from it.
     s.p_band_key_mode.set(0);
     start(5, 10116000, radio_mode_cw);
+    panel(true);
+    assert(s.current_band_id() == 7 && s.p_band_split.get() && s.p_band_vfob_freq.get() == 14221000);
+    s.p_band_id.set(6);
+    panel(false);
+    assert(s.current_band_id() == 5);
     panel(true);
     assert(s.current_band_id() == 6 && s.p_band_split.get() && s.p_band_vfob_freq.get() == 14025000);
 }

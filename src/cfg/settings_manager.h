@@ -19,6 +19,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -1240,6 +1241,8 @@ class SettingsManager {
     // Explicit BAND step, round at the ends of the list. The hardware recovery path passes no plan, ignores both
     // filters and stops at the ends.
     bool band_step(bool up, int (*plan_type)(int32_t));
+    // The plain keys: a band the list has in parts ("40m CW", "40m SSB") is one stop
+    bool band_step_plain(bool up, const std::string &group);
     bool dial_step(int32_t here, int32_t proposed, int32_t step, bool allow_jump, cfg_dial_span_fn span);
     static std::string band_key_group_validate(const std::string &s);
 
@@ -1584,6 +1587,8 @@ class SettingsManager {
 
     // -- Member data --
     int band_id_ = 0;
+    // The part of a band the plain BAND keys left last, by row: newer than what is stored (band_step_plain)
+    std::map<int32_t, int32_t> key_last_;
     int mode_group_id_ = 0;
 
     // Re-entrancy guard for switch_band: prevents the p_band_id observer (which

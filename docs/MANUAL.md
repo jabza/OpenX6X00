@@ -1121,6 +1121,17 @@ up from the last band comes the first, down from the first the last. In FT8,
 JS8 and WSPR they go round the app's own list the same way, as they do in
 PSK, Olivia and JTTY.
 
+A band is one stop, also where the band list has it in parts: 40 m and 20 m
+have a CW and an SSB row, CB has four (A to D). A key leaves the band from
+any of them, and coming back lands on the part the keys left it from last,
+with the frequency and mode it had. The first time that is the widest part:
+40 m SSB, 20 m SSB, CB A. To get to another part, tune there with the dial;
+from then on the keys come back to it. Parts are rows named alike up to the
+first space that lie side by side, so rename a row in the web configurator
+(**Frequencies > Bands**) to give it a stop of its own. Up to v0.3.17.5 each
+row was a stop, so the keys stopped twice on 40 m and 20 m and four times on
+CB before going on.
+
 Under **Settings > General > Station**, **Band keys follow current mode**
 and **Main dial follows mode** are separate options. Both start off.
 Leave **Band group** on **All**, or give bands a group in the web

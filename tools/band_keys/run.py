@@ -153,7 +153,8 @@ def check_legacy(d):
     out = run(d / "legacy", capture=True)
     assert "same=1" in out and "state again=1" in out and "same as on A=1" in out, out
     assert "B=30000000 A=29500000 band=10m" in out, out
-    assert "80m, 60m, 40m CW, 40m SSB, 30m, 20m CW, 20m SSB, 17m, 15m, 12m, CB A, CB B, CB C, CB D, 10m, 6m" in out, out
+    # One stop a band: 40 m, 20 m and CB are in parts in the list, and were two, two and four stops up to v0.3.17.5
+    assert "80m, 60m, 40m SSB, 30m, 20m SSB, 17m, 15m, 12m, CB A, 10m, 6m, 160m" in out, out
     for line in out.splitlines():
         if "dial outside the band chosen:" in line:
             assert line.endswith(": 0"), line
