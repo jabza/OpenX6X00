@@ -11,6 +11,8 @@
 # program and pictures here, which git ignores.
 # tunnel_test.py: rootfs/usr/sbin/x6100-tunnel with a stand-in for Cloudflare's program and its download. As root it
 # also runs it shut in, as the radio does; as another user it says what it skipped.
+# ear_test.py (make ears): each decoder of src/mcp_ear_modes.c on a signal from the radio's own encoders, with the whole
+# GUI linked. BUILD: a host build of it (host/build.sh).
 # no_tx.py: src/mcp_*.c and what the web server asks them for, by name: nothing that transmits.
 # BOTTLE: a folder with bottle.py, as in tools/wavelog_live.
 TOP    := ../..
@@ -21,7 +23,8 @@ BOTTLE ?= $(patsubst %/,%,$(dir $(firstword $(wildcard \
 SRC    := $(TOP)/src
 PICTURE := $(SRC)/mcp_picture.c $(SRC)/sstv/sstv_png.c $(SRC)/wefax/thumb.c
 
-DEPS   ?= $(TOP)/build-host/deps
+BUILD  ?= $(TOP)/build-host
+DEPS   ?= $(BUILD)/deps
 
 test: picture_test signal_test morse_test
 	python3 -I -B no_tx.py
@@ -32,6 +35,9 @@ test: picture_test signal_test morse_test
 	./picture_test .
 	./signal_test
 	./morse_test
+
+ears:
+	python3 ear_test.py $(abspath $(BUILD))
 
 picture_test: picture_test.c $(PICTURE) $(SRC)/mcp_picture.h
 	$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra -I$(SRC) -o $@ picture_test.c $(PICTURE) -lpng -ljpeg -lpthread -lm
@@ -47,4 +53,4 @@ morse_test: morse_test.cpp $(SRC)/mcp_morse.cpp $(SRC)/mcp_morse.h $(CW)
 	$(CXX) -std=gnu++17 -O2 -Wall -Wextra -I$(SRC) -I$(SRC)/cw_decoder -I$(DEPS)/include -o $@ morse_test.cpp \
 		$(SRC)/mcp_morse.cpp $(CW) morse_code.o -L$(DEPS)/lib -lliquid -lm -Wl,-rpath,$(DEPS)/lib
 
-.PHONY: test
+.PHONY: test ears

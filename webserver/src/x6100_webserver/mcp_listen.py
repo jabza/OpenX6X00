@@ -30,6 +30,7 @@ HITS_MAX = 500
 TEXT_ROW = 600                  # characters of a text mode in one row
 KEPT = 6                        # jobs, the last ones
 PLACES_MAX = 40
+SCAN_MAX = 300                  # signals in one answer of scan_bands, the places together: some 22 kB
 
 Kind = collections.namedtuple("Kind", "slot dwell tail preset at")
 # slot: s of its transmissions, which begin on the clock's multiples of it; dwell: s at a place when there are several;
@@ -66,6 +67,7 @@ SIGNAL_DB = 12                  # over the noise in one bin: something is there 
 BEACONS = {"20m": 14100000, "17m": 18110000, "15m": 21150000, "12m": 24930000, "10m": 28200000}
 BANDS = {f"{m}m": (lo * 1000, hi * 1000) for lo, hi, m in apps.QSO_DB_BANDS if m < 200 and m != 13}
 BANDS.update({"60m": (5250000, 5410000), "4m": (70000000, 70500000), "2m": (144000000, 146000000)})
+REGION_1 = {"80m": 3800000, "40m": 7200000, "6m": 52000000}      # where these end in Europe and Africa
 
 CONTINENTS = {"europe": "EU", "north america": "NA", "south america": "SA", "africa": "AF", "asia": "AS",
               "oceania": "OC", "australasia": "OC", "antarctica": "AN"}
@@ -96,6 +98,11 @@ Place = collections.namedtuple("Place", "kind hz band search")
 
 def band_of(hz):
     return next((name for name, (lo, hi) in BANDS.items() if lo <= hz <= hi), None)
+
+
+def edges(band, region):
+    lo, hi = BANDS[band]
+    return lo, REGION_1.get(band, hi) if region == 1 else hi
 
 
 def band_named(text):
@@ -732,10 +739,11 @@ def told(row):
 def views(where):
     """activity's places: what is watched, put into as few views of the spectrum as hold it. (places, {hz: (span, parts)}),
     a part (from, to, whole band or range)"""
-    spans, parts = ask("rx_get")["spans"], []
-    for text in where or [str(khz(ask("rx_get")["hz"]))]:
+    rx, parts = ask("rx_get"), []
+    spans = rx["spans"]
+    for text in where or [str(khz(rx["hz"]))]:
         band = band_named(text)
-        ends = BANDS[band] if band else span_named(text)
+        ends = edges(band, rx["region"]) if band else span_named(text)
         if ends:
             parts.append((*ends, True))
             continue
@@ -899,11 +907,11 @@ SIGNAL_CENTRE = 2000            # mcp_ear_modes.h's EAR_SIGNAL_CENTRE
 STEP_S = 0.9                    # of a step's tuning, beside its listening
 
 
-def range_of(text):
+def range_of(text, region):
     """(from, to, name) in Hz of a band or of 7000-7200; (hz, hz, name) of a frequency"""
     band = band_named(text)
     if band:
-        return (*BANDS[band], band)
+        return (*edges(band, region), band)
     lo, dash, hi = text.partition("-")
     if not dash:
         lo = frequency(text)
@@ -913,8 +921,8 @@ def range_of(text):
 
 
 def scan_bands(args):
-    asked, seconds, over = [range_of(t) for t in args["where"]], args.get("seconds_each", 1), args.get("over_noise_db", 10)
-    spans, steps = sorted(ask("rx_get")["spans"]), []
+    rx, seconds, over = ask("rx_get"), args.get("seconds_each", 1), args.get("over_noise_db", 10)
+    asked, spans, steps = [range_of(t, rx["region"]) for t in args["where"]], sorted(rx["spans"]), []
     for lo, hi, name in asked:
         if lo == hi:
             steps.append((name, [(lo, min(s for s in spans if s >= 12000))]))
@@ -926,7 +934,7 @@ def scan_bands(args):
     if count * (seconds + STEP_S) > WAIT_MAX:
         raise Refused(f"That is {count} steps of {spans[-1] // 1000} kHz, more than fits in one call: at most "
                       f"{int(WAIT_MAX / (seconds + STEP_S))}. Scan it in parts")
-    out = []
+    out, most = [], min(args.get("max", 25), SCAN_MAX // len(asked))
     with Lent("scan_bands", "Scanning " + ", ".join(name for name, _ in steps)) as rx:
         for (name, tunings), (lo, hi, _) in zip(steps, asked):
             found, noises, single = [], [], lo == hi
@@ -947,7 +955,7 @@ def scan_bands(args):
                 continue
             found.sort(key=lambda s: -s["over_noise_db"])
             out.append({"where": name, "noise_dbm": round(sum(noises) / len(noises)), "signals_found": len(found),
-                        "signals": found[:args.get("max", 25)]})
+                        "signals": found[:most]})
     return {"utc": utc(), "scanned": out, "note": "noise_dbm is in one bin of the spectrum: compare bands with it, not "
             "with the S meter"}
 
@@ -997,7 +1005,8 @@ def looks_like(s, all_of_it):
 
 
 def analyze_signal(args):
-    hz = receivable(dial_of(args)[0])
+    hz, mode = dial_of(args)
+    hz = receivable(hz + {"USB": 1500, "LSB": -1500}.get((mode or "")[:3], 0))      # what the user hears is beside the dial
     seconds = args.get("seconds", 5)
     with Lent("analyze_signal", f"Measuring the signal on {khz(hz):g} kHz") as rx:
         rx.start("signal", hz, seconds=seconds)
@@ -1097,7 +1106,7 @@ TOOLS = (
      {"where": several("Bands (40m), ranges in kHz (5900-6200), frequencies in kHz (6195) or VFOs (VFO B)", PLACES_MAX),
       "seconds_each": number("How long to look at each step, 1 unless given: longer finds weaker ones", 0.5, 20),
       "over_noise_db": number("How far over the noise a signal has to be, 10 unless given", 3, 60),
-      "max": number("At most this many signals of each, 25 unless given", 1, 100, True)}, ("where",), True),
+      "max": number("At most this many signals of each, 25 unless given; 300 of all together", 1, 100, True)}, ("where",), True),
     ("analyze_signal", "What is this signal", "Measure what is within 1.9 kHz of a frequency, and see it as a waterfall "
      "picture: of each signal its width, strength, tones, speed, keying and what it looks like. For an unknown signal, "
      "or to find the exact frequency and mode to give listen. The radio is put back after.", analyze_signal,

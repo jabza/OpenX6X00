@@ -46,7 +46,7 @@ except ImportError:
 from x6100_webserver import apps, mcp_server as m, settings  # noqa: E402
 
 HOST = "192.168.1.10"
-RX = {"t": "rx", "hz": 6195000, "mode": "AM", "modes": 10, "flo": 0, "fhi": 4000, "tone": 700, "agc": "AUTO",
+RX = {"t": "rx", "hz": 6195000, "mode": "AM", "modes": 10, "region": 1, "flo": 0, "fhi": 4000, "tone": 700, "agc": "AUTO",
       "pre": False, "att": False, "nb": False, "nr": True, "sql": 0, "rfg": 100, "vol": 20, "volmax": 55, "step": 100,
       "span": 96000, "spans": [48000, 96000, 192000], "vfo": "A", "bat": 80, "db": -79.0, "tx": False, "app": "",
       "qth": "IO93LX", "held": "", "split": False,
@@ -478,6 +478,17 @@ class Internet(Base):
         self.assertEqual(self.web("GET", "/api/mcp", headers=self.CF)[0], 200)     # a tunnel elsewhere on the network
         self.assertEqual(self.web("GET", "/api/mcp", peer="127.0.0.1")[0], 200)
 
+
+    def test_fitted(self):
+        """No answer is longer than a client takes: the longest list is cut, and what is left out is said"""
+        row = {"call": "M7TKE", "what": "x" * 180}
+        got, text = m.fitted({"stations": [dict(row, n=i) for i in range(300)], "heard": [dict(row, n=i) for i in range(200)]})
+        self.assertEqual(json.loads(text), got)
+        self.assertTrue(m.ANSWER_MAX * 0.8 < len(text) <= m.ANSWER_MAX, len(text))
+        self.assertEqual((got["stations"][0]["n"], got["heard"][-1]["n"]), (0, 199))
+        self.assertEqual((len(got["stations"]) + got["left_out"]["stations"], len(got["heard"]) + got["left_out"]["heard"]),
+                         (300, 200))
+        self.assertEqual(m.fitted({"stations": [row]}), ({"stations": [row]}, json.dumps({"stations": [row]})))
 
     def test_chunked(self):
         key = self.pair()

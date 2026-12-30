@@ -6,6 +6,7 @@
 
 #include "mcp_radio.h"
 
+#include "band_plan.h"
 #include "board.h"
 #include "broadcast_db.h"
 #include "broadcasts.h"
@@ -108,6 +109,7 @@ cJSON *mcp_radio_state(void) {
     cJSON_AddNumberToObject(r, "hz", cparam_i_get(cfg_fg_freq));
     cJSON_AddStringToObject(r, "mode", mode >= 0 && mode < COUNT(mode_names) ? mode_names[mode] : "");
     cJSON_AddNumberToObject(r, "modes", last_mode() + 1);
+    cJSON_AddNumberToObject(r, "region", band_plan_region());
     cJSON_AddNumberToObject(r, "flo", cparam_i_get(cfg_cur_filter_low));
     cJSON_AddNumberToObject(r, "fhi", cparam_i_get(cfg_cur_filter_high));
     cJSON_AddNumberToObject(r, "tone", param_i_get(cfg_key_tone));

@@ -42,6 +42,8 @@ WITH_INITIALIZE = ("2025-11-25", "2025-06-18")      # the one before these has b
 VERSIONS = (NEWEST,) + WITH_INITIALIZE
 META = "io.modelcontextprotocol/"
 BODY_MAX = 64 * 1024
+ANSWER_MAX = 40000              # characters of an answer: clients put away what is over 50000, or 25000 tokens
+LATEST_LAST = ("heard", "hits")
 CLIENTS_MAX = 8
 INF = float("inf")
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -49,8 +51,11 @@ NAME_RE = re.compile(r"[ -~]{1,32}")
 INSTRUCTIONS = (
     "A Xiegu shortwave transceiver on the user's desk, receive only: no tool transmits, and none can. Frequencies are "
     "in kHz, times UTC. Read get_receiver first; when it says why the radio can't be tuned now, tell the user instead "
-    "of trying again. Who or what is on the air: listen decodes with the radio's own decoders, with no app opened on "
-    "it, and with watch_for waits for hours for a callsign, a country or words. What is on a band: scan_bands. An "
+    "of trying again. What the user calls this, here or what I'm hearing is what the radio is on, whichever VFO that "
+    "is: get_receiver, get_signal and get_spectrum look at it and change nothing; analyze_signal with no frequency "
+    "measures it, and the middle it finds is what to give listen to decode it. Who or what is on the air: listen "
+    "decodes with the radio's own decoders, with no app opened on it, and with watch_for waits for hours for a "
+    "callsign, a country or words. What is on a band: scan_bands. An "
     "unknown signal: analyze_signal, or get_spectrum with its picture. A voice or music you can't hear: record gives "
     "an MP3 with a link. listen, record and check_beacons go on by themselves after the call; get_heard has the rest. "
     "All of these borrow VFO B, so the user's VFO A stays as it is, and put the radio back by themselves. tune does "
@@ -437,6 +442,23 @@ class RpcError(Exception):
         self.code, self.message, self.status, self.data = code, message, status, data
 
 
+def fitted(result):
+    """(result, its JSON) in ANSWER_MAX: the longest of its lists is cut, at the old end where the latest is last"""
+    text, cut = json.dumps(result), {}
+    while len(text) > ANSWER_MAX:
+        size, key = max(((len(json.dumps(v)), k) for k, v in result.items() if isinstance(v, list) and len(v) > 1),
+                        default=(0, None))
+        if not key:
+            break
+        rows = result[key]
+        keep = min(len(rows) - 1, max(1, len(rows) * (size - len(text) + ANSWER_MAX) // size))
+        cut[key] = cut.get(key, 0) + len(rows) - keep
+        result = dict(result, **{key: rows[-keep:] if key in LATEST_LAST else rows[:keep]},
+                      left_out=dict(cut, why="Too long for one answer: ask for less at a time"))
+        text = json.dumps(result)
+    return result, text
+
+
 def server_info():
     return {"name": "xiegu-radio", "title": f"Xiegu {apps.radio_model().upper()} (receive only)",
             "version": app_version()}
@@ -515,7 +537,8 @@ def answer(msg):
         # a picture, base64: content of its own, for the model to look at
         picture = [{"type": "image", "data": result.pop(kind), "mimeType": "image/" + kind}
                    for kind in ("jpeg", "png") if result.get(kind)]
-        return dict(done, content=[{"type": "text", "text": json.dumps(result)}] + picture,
+        result, text = fitted(result)
+        return dict(done, content=[{"type": "text", "text": text}] + picture,
                     structuredContent=result, isError=False)
     raise RpcError(-32601, "Method not found", status=404 if today else 200)
 

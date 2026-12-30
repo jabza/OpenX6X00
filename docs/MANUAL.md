@@ -12874,7 +12874,8 @@ The radio is an MCP server (Model Context Protocol): an AI assistant that
 speaks it, such as Claude, can use the radio's receiver. Ask it for "the
 strongest signals on 40 m now", "tune to Radio 5 Live", "listen to FT8 on 60 m
 for a minute and tell me who you heard", "tell me when you hear M7TKE" or "find
-some Morse and tell me what they say". It cannot transmit.
+some Morse and tell me what they say". Or tune to something yourself and ask
+"what is this?". It cannot transmit.
 
 It is off until you connect something, on the web configurator under
 **Remote > MCP**.

@@ -19,6 +19,7 @@ import os
 import sys
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -276,6 +277,21 @@ class Look(Base):
         self.assertEqual({c["kind"] for c in self.gui.starts}, {"look"})
         self.assertIn("in parts", self.tool(self.key, "scan_bands", {"where": ["1000-30000"], "seconds_each": 5}))
 
+    def test_scan_edges(self):
+        """80 m ends at 3800 in Region 1 and at 4000 elsewhere"""
+        for region, middles in ((1, [3575, 3725]), (2, [3583.333, 3750, 3916.667])):
+            self.gui.starts.clear()
+            with mock.patch.dict(self.gui.state, region=region):
+                self.tool(self.key, "scan_bands", {"where": ["80m"], "seconds_each": 0.5})
+            self.assertEqual([c["hz"] / 1000 for c in self.gui.starts], middles)
+
+    def test_scan_long(self):
+        """A crowded answer is cut, the places alike, and says how many there were"""
+        many = [{"frequency_khz": 7000 + i, "over_noise_db": 20, "width_khz": 0.1} for i in range(100)]
+        with mock.patch.object(ls, "peaks", lambda last, db, over: (-120, many)):
+            got = self.tool(self.key, "scan_bands", {"where": ["7000-7100"] * 5, "seconds_each": 0.5, "max": 100})
+        self.assertEqual([(len(p["signals"]), p["signals_found"]) for p in got["scanned"]], [(60, 100)] * 5)
+
     def test_analyze(self):
         wide = 100
         self.gui.air = {"signal": {"rows": [{"at": time.time(), "seconds": 5, "signals": [
@@ -288,6 +304,18 @@ class Look(Base):
         s = got["result"]["structuredContent"]["signals"][0]
         self.assertTrue(s["looks_like"][0].startswith("RTTY as radio amateurs"))
         self.assertEqual((s["middle_khz"], s["tones_khz"]), (14085, [14084.915, 14085.085]))
+
+    def test_analyze_here(self):
+        """With no frequency, what the user hears on the VFO in use: beside the dial on a sideband, at it elsewhere"""
+        for vfo, mode, middle in (("A", "AM", 7100), ("B", "USB", 7101.5), ("B", "LSB-D", 7098.5), ("A", "CW", 7100)):
+            state = {"vfo": vfo, "vfos": {"A": {"hz": 3600000, "mode": "FM"}, "B": {"hz": 3600000, "mode": "FM"},
+                                          vfo: {"hz": 7100000, "mode": mode}}}
+            self.gui.starts.clear()
+            self.gui.air = {"signal": {"rows": [{"at": time.time(), "seconds": 5, "signals": [], "waterfall": {
+                "width": 100, "seconds": 5, "low_hz": 100, "high_hz": 3900, "levels": "+" * 5000}}]}}
+            with mock.patch.dict(self.gui.state, state):
+                self.tool(self.key, "analyze_signal", {})
+            self.assertEqual(self.gui.starts[0]["hz"], middle * 1000, (vfo, mode))
 
     def test_beacons(self):
         self.gui.air = {"beacons": {"rows": [{"beacon": "4U1UN", "where": "New York", "heard": True, "snr_db": 14, "down_to": "1 W"},
