@@ -133,8 +133,6 @@ static bool    active;      /* between construct and destruct */
 /* Radio state to give back */
 static bool           saved;
 static int32_t        prev_train;
-static bool           mode_changed;
-static radio_mode_t   prev_mode;
 
 /* Learn */
 static char     target[TARGET_MAX];
@@ -250,6 +248,7 @@ static dialog_t dialog = {
     .destruct_cb  = destruct_cb,
     .key_cb       = key_cb,
     .btn_page     = &page_1,
+    .restore_radio = true,  /* it goes to CW: the mode of each band it was open on back, and the frequency */
 };
 
 dialog_t *dialog_cw_trainer = &dialog;
@@ -1658,9 +1657,7 @@ static void construct_cb(lv_obj_t *parent) {
     cw_encoder_require_train(true);
 
     /* CW mode: the decoder listens only there */
-    mode_changed = !is_cw();
-    if (mode_changed) {
-        prev_mode = (radio_mode_t)cparam_i_get(cfg_cur_mode);
+    if (!is_cw()) {
         cparam_i_set(cfg_cur_mode, radio_mode_cw);
     }
     main_screen_lock_mode(true);
@@ -1823,10 +1820,6 @@ static void destruct_cb(void) {
     calls_leave();
     stats_save();
 
-    if (mode_changed && is_cw()) {  /* not when the user changed the mode */
-        cparam_i_set(cfg_cur_mode, prev_mode);
-    }
-    mode_changed = false;
     if (saved) {
         param_i_set(cfg_key_train, prev_train);
         saved = false;

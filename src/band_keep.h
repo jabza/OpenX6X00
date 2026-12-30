@@ -9,8 +9,9 @@
  *
  *  Every app that puts the radio back is kept: app_window.c begins and ends it, for RTTY, which has no window,
  *  screen_main.c. While it is on, each band the radio goes to, by the app, a band key, the dial, CAT or the browser, is
- *  taken as the settings file has it before anything there changes (cfg_on_band_enter). band_keep_end() takes the radio
- *  back first (the backup memory) and puts each band's dial back. A power-off with the app open calls it before the
+ *  taken as the settings file has it before anything there changes (cfg_on_band_enter), the frequencies between the bands
+ *  too (they share one mode). band_keep_end() takes the radio back first (the VFO in use at the opening, then the backup
+ *  memory) and puts each band's dial and the other VFO back. A power-off with the app open calls it before the
  *  settings are flushed (screen_main.c), in receive only: it retunes, so on the air the bands stay as the app left
  *  them. A second begin while it is on (the Scanner's and Propagation's own) does nothing, nor a call with no app open.
  */

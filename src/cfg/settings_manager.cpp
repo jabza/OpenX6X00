@@ -518,6 +518,47 @@ void SettingsManager::switch_band(int new_band_id, bool implicit, int32_t key_hz
     band_switch_active_ = false;
 }
 
+void SettingsManager::vfos_get(cfg_vfos_t *v) {
+    const bool on_a = p_band_current_vfo.get() == RADIO_VFO_A;
+
+    v->vfo        = p_band_current_vfo.get();
+    v->other_band = (on_a ? p_vfob_band : p_vfoa_band).get();
+    v->freq       = (on_a ? p_band_vfob_freq : p_band_vfoa_freq).get();
+    v->mode       = (on_a ? p_band_vfob_mode : p_band_vfoa_mode).get();
+    v->att        = (on_a ? p_band_vfob_att : p_band_vfoa_att).get();
+    v->pre        = (on_a ? p_band_vfob_pre : p_band_vfoa_pre).get();
+    v->agc        = (on_a ? p_band_vfob_agc : p_band_vfoa_agc).get();
+}
+
+void SettingsManager::vfos_put(const cfg_vfos_t *v) {
+    const bool on_a = v->vfo == RADIO_VFO_A;
+
+    if (p_band_current_vfo.get() != v->vfo) {
+        return;
+    }
+    NotifySuppressGuard guard;
+
+    // Independent VFOs: the other one is on a band of its own, whose rows are put back apart. Else its rows are here
+    const bool here = !p_indep_vfo.get() || v->other_band == band_id_ || v->other_band == BAND_UNDEFINED;
+    auto       put  = [here](Parameter<int32_t> &p, int32_t val) {
+        if (p.get() == val) {
+            return;
+        }
+        if (here) {
+            p.set(val);
+        } else {
+            p.set_quiet(val);
+        }
+    };
+    put(on_a ? p_band_vfob_freq : p_band_vfoa_freq, v->freq);
+    put(on_a ? p_band_vfob_mode : p_band_vfoa_mode, v->mode);
+    put(on_a ? p_band_vfob_att : p_band_vfoa_att, v->att);
+    put(on_a ? p_band_vfob_pre : p_band_vfoa_pre, v->pre);
+    put(on_a ? p_band_vfob_agc : p_band_vfoa_agc, v->agc);
+    (on_a ? p_vfob_band : p_vfoa_band).set(v->other_band);
+    cp_bg_freq.recompute();
+}
+
 void SettingsManager::vfo_toggle() {
     const bool    on_a  = p_band_current_vfo.get() == RADIO_VFO_A;
     const int32_t other = (on_a ? p_vfob_band : p_vfoa_band).get();

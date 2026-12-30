@@ -732,7 +732,17 @@ int32_t cfg_band_of(int32_t freq) {
 }
 
 bool cfg_band_dial_get(int32_t freq, cfg_band_dial_t *d) {
-    return cfg_band_dial_get_id(cfg_band_of(freq), d);
+    int32_t id = cfg_band_of(freq);
+
+    return id != BAND_UNDEFINED && cfg_band_dial_get_id(id, d);
+}
+
+void cfg_vfos_get(cfg_vfos_t *v) {
+    cfg_sm.vfos_get(v);
+}
+
+void cfg_vfos_put(const cfg_vfos_t *v) {
+    cfg_sm.vfos_put(v);
 }
 
 void cfg_on_band_enter(void (*cb)(int32_t band_id)) {
@@ -740,9 +750,6 @@ void cfg_on_band_enter(void (*cb)(int32_t band_id)) {
 }
 
 bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d) {
-    if (id == BAND_UNDEFINED) {
-        return false;
-    }
     // The band in use too (a band key, CAT or TCI went there while the app was open): its writes still waiting go in
     // first, so the rows read are its dial as it is. Refused, it was taken at a later visit with the app's in it
     cfg_sm.flush_storage(StorageType::BAND, id);
@@ -760,7 +767,7 @@ bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d) {
 }
 
 bool cfg_band_dial_put(const cfg_band_dial_t *d) {
-    if (d->band_id == BAND_UNDEFINED || d->band_id == cfg_sm.current_band_id()) {
+    if (d->band_id == cfg_sm.current_band_id()) {
         return false;
     }
     cfg_sm.flush_storage(StorageType::BAND, d->band_id);    // what the app left there, written now and not after this

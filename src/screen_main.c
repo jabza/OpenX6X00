@@ -144,6 +144,7 @@
 #include <math.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 static lv_obj_t     *obj;                   /* the screen */
 static lv_obj_t     *spectrum;              /* also the target of the keys and the MFK press */
@@ -245,6 +246,17 @@ static void say_lock(bool on) {
 static lv_timer_t   *lock_reset_timer;
 static int          lock_reset_left;
 
+static void close_apps(void);
+
+/* The radio about to go off or the GUI to restart: the open app closed first, as GEN does, so that it gives back what it
+ * changed (frequency and mode, JS8's filter, the CW Trainer's Train), then Winlink's USB-D. In receive only: it retunes */
+static void apps_leave(void) {
+    if (radio_get_state() == RADIO_RX) {
+        close_apps();
+        winlink_mode_back();
+    }
+}
+
 static void lock_reset_say(void) {
     msg_update_text_fmt("Keep holding LOCK to restart: %i s", lock_reset_left);   /* fits the box whole */
 }
@@ -256,6 +268,10 @@ static void lock_reset_tick(lv_timer_t *t) {
     }
     lv_timer_del(t);
     lock_reset_timer = NULL;
+    apps_leave();
+    params_flush();
+    cfg_api_flush_all();
+    sync();             /* on battery the reset switches the radio off */
     radio_bb_reset();
     exit(1);
 }
@@ -941,7 +957,9 @@ void main_screen_action(press_action_t action) {
         case ACTION_SWL_PANEL:      swl_gene(); break;
         case ACTION_SWL_SAVE:       swl_save_channel(); break;
 
-        case ACTION_APP_QTH:        dialog_construct(dialog_qth, obj); break;
+        case ACTION_APP_QTH:        /* over an open app, that app closed first; open already, its text stays */
+            if (!dialog_type_is_run(dialog_qth)) main_screen_open_dialog(dialog_qth);
+            break;
 
         /* Not keys: the callsign is in Settings, Snake has its own hidden press */
         case ACTION_APP_CALLSIGN:
@@ -1801,10 +1819,7 @@ static void front_key_cb(lv_event_t *e) {
             } else if (hold) {
                 msg_update_text_fmt("Power off");
                 cluster_client_stop();      /* the cluster link closed, not left to time out at the node */
-                if (radio_get_state() == RADIO_RX) {
-                    band_keep_end();        /* an app open that puts the radio back: the dials first, never on the air */
-                    winlink_mode_back();    /* Winlink under way: not in its USB-D at the next start */
-                }
+                apps_leave();
                 radio_poweroff();
             }
             break;
@@ -1919,7 +1934,16 @@ static void mic_key_cb(lv_event_t *e) {
             } else if (tap) {
                 voice_say_text_fmt("Band locked by the app");
             } else if (hold && digit > 0 && digit < 10) {
-                mem_load(digit);
+                /* As a channel's recall (dialog_channels.c): not under FT8 and the like, which would send there */
+                const char *why = main_screen_freq_app_locked() ? "the app holds the frequency"
+                                  : main_screen_mode_locked()   ? "the app holds the mode"
+                                                                : NULL;
+
+                if (why) {
+                    msg_update_text_fmt("Memory not loaded: %s", why);
+                } else {
+                    mem_load(digit);
+                }
             }
             break;
         }
@@ -1971,6 +1995,9 @@ static void mic_key_cb(lv_event_t *e) {
 
         /* Hand mic V/M: the CHANNELS window, not over an app that has the screen */
         case HKEY_VM: {
+            /* Nor over any other window: never closed under it, it kept its locks (an SWR scan went on transmitting) */
+            if (dialog_is_run()) break;
+
             bool app_open = dialog_wefax->run || dialog_navtex->run || dialog_freedv->run || dialog_sstv->run || dialog_js8->run ||
                             dialog_psk->run || dialog_olivia->run || dialog_jtty->run || dialog_hell->run || dialog_ale->run;
 
@@ -3279,10 +3306,7 @@ static void power_off_cb(lv_timer_t *t) {
     msg_update_text_fmt("Power off");
     radio_set_charger(true);
     cluster_client_stop();
-    if (radio_get_state() == RADIO_RX) {
-        band_keep_end();
-        winlink_mode_back();
-    }
+    apps_leave();
     radio_poweroff();
 }
 

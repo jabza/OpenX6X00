@@ -174,7 +174,8 @@ bool cw_field_log_front_key(keypad_key_t key) {
 #define cluster_client_stop()      ((void)0)
 #define radio_get_state()          0
 #define RADIO_RX                   0
-#define band_keep_end()            ((void)0)
+#define band_keep_end()            false
+#define apps_leave()               ((void)0)
 #define radio_poweroff()           other()
 #define say_lock(v)                ((void)(v), other())
 #define toggle_freq_lock()         0

@@ -189,10 +189,20 @@ int32_t cfg_band_of(int32_t freq);
 /* The dial of the band freq is in, the band in use too (its pending writes first); false when there is none there or a
    row could not be read (the band is then left alone). LVGL thread */
 bool cfg_band_dial_get(int32_t freq, cfg_band_dial_t *d);
-/* The same by the band's id */
+/* The same by the band's id; -1, what all the frequencies between the bands share, too */
 bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d);
 /* cb is told each band the radio goes to, before it is loaded or changed (SettingsManager::on_band_enter) */
 void cfg_on_band_enter(void (*cb)(int32_t band_id));
+
+/* The VFO in use and what the other one holds. Taken as an app opens; put back once the radio is on the band and VFO of
+ * then (nothing is done on the other VFO). LVGL thread */
+typedef struct {
+    int32_t vfo;
+    int32_t other_band;     /* the other VFO's own band, for independent VFOs */
+    int32_t freq, mode, att, pre, agc;
+} cfg_vfos_t;
+void cfg_vfos_get(cfg_vfos_t *v);
+void cfg_vfos_put(const cfg_vfos_t *v);
 /* d back into the settings file, unless its band is the one in use (false then, nothing written). LVGL thread */
 bool cfg_band_dial_put(const cfg_band_dial_t *d);
 
