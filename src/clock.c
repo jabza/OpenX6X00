@@ -39,6 +39,7 @@ static lv_obj_t         *sec_label;
 static lv_obj_t         *power_labels[4];  /* battery symbol, volts, ext symbol, volts or % */
 
 #define POWER_TURN_S    5       /* Power display Alternate: each for 5 s */
+#define TIME_UNDER      8       /* px from the time's digits to the box's edge, its border in it: the locator's, one box down */
 
 /* Montserrat has the battery and the bolt but no plug, for external power without charging:
  * fonts/power_sym_*.c add it and fall back to Montserrat for the rest */
@@ -338,9 +339,13 @@ lv_obj_t * clock_init(lv_obj_t * parent) {
     lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    /* Under the power row; 2 px down, the empty line under the digits over the border, keeps the rows apart in every font.
-     * VISION: alone in its box */
-    lv_obj_align(row, theme_shape.vision ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0, theme_shape.vision ? 0 : 2);
+    /* Under the power row, the digits as far over the box's edge as the locator's letters in the strip below, whatever
+     * the font has under them: 3 to 6 px before. VISION: alone in its box */
+    lv_font_glyph_dsc_t zero = {0};
+    lv_font_get_glyph_dsc(&sony_38, &zero, '0', 0);
+    lv_obj_align(row, theme_shape.vision ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0,
+                 theme_shape.vision ? 0 : sony_38.base_line + zero.ofs_y - TIME_UNDER +
+                                          lv_obj_get_style_border_width(obj, 0));   /* 0: Matrix, its frame an image */
 
     time_label = lv_label_create(row);
     lv_obj_set_style_text_font(time_label, theme_shape.vision ? &sony_40 : &sony_38, 0);
