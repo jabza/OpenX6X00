@@ -209,8 +209,7 @@ static lv_obj_t *ind_create(lv_obj_t *parent, const char *text) {
 static const char *dial_part_name(int32_t f) {
     return f >= 87500000 && f <= 108000000  ? "FM"  :
            f >= 118000000 && f <= 137000000 ? "AIR" :
-           f >= 525000 && f <= 1705000      ? "MW"  :
-           f >= 148500 && f <= 283500       ? "LW"  : "";
+           f >= 525000 && f <= 1705000      ? "MW"  : "";
 }
 
 static const char *strip_band_name(int32_t f) {
@@ -623,8 +622,8 @@ static void update_cb(Subject *subj, void *user_data) {
 
     /* The open app in front of the band, so it's clear where the keys go */
     lv_label_set_recolor(band_label, !channel || app[0]);
-    if (theme_shape.deck && !channel && !app_band) {    /* no amateur band here: the app, QO-100, a station's tag, FM, AIR,
-                                                         * MW or LW */
+    if (theme_shape.deck && !channel && !app_band) {    /* no amateur band here: the app, QO-100, a station's tag, FM, AIR
+                                                         * or MW */
         lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(app[0] || sat_shown ? TC_accent : TC_text_dim),
                               app[0] ? app : sat_shown ? QO100_NAME : dial_part_name(f));
     } else if (app[0] && theme_shape.vision) {   /* big type: on two lines, or it ran into the frequency */
