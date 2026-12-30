@@ -254,7 +254,7 @@ static const struct {
 cluster_mode_t cluster_guess_mode(const cluster_spot_t *spot) {
     const char *c    = spot->comment;
     int32_t     hz   = spot->freq_hz;
-    bool        high = hz >= 10000000;
+    bool        high = hz >= 10000000 || (hz >= 5250000 && hz <= 5450000);      /* 60 m: USB, below 10 MHz as it is */
 
     if (has_word(c, "CW")) return CLUSTER_MODE_CW;
     if (has_word(c, "FT8") || has_word(c, "FT4") || has_word(c, "RTTY") || has_word(c, "PSK") ||
