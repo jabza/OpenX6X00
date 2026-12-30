@@ -827,6 +827,11 @@ static void test_special_lines(void) {
     SAME(guide(FEB(7, 17, 0)), "[On now];until 18:00 W 6170;");
     SAME(guide(FEB(7, 18, 0)), "[Next ];7 Mar 00:00 W 6170;");
 
+    /* Two frequencies from one start, the first gone after 6 minutes */
+    CHECK(both("9864;1300-1306;;TJK;T;E;;;1;;\n9900;1300-1400;;TJK;T;E;;;1;;\n", "other;T;T;AM;;;\n"), "two ends");
+    SAME(guide(FEB(1, 13, 5)), "[On now];until 13:06 T 9864+1;[Next ];tomorrow 13:00 T 9864+1;");
+    SAME(guide(FEB(1, 13, 6)), "[On now];until 14:00 T 9900;[Next ];tomorrow 13:00 T 9864+1;");
+
     /* The words of which lines count */
     CHECK(both("8000;1000-1010;Mo,Fr;POL;E1 Spy;E;;;1;;\n8100;1100-1110;Mo,Fr;POL;E1 Spy;E;;;1;;\n"
                "8200.4;1200-1210;Fr;POL;E1 Spy;E;;;1;;\n6000;0000-2400;;RUS;Mark D;-CW;;;1;;\n"

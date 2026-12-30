@@ -159,7 +159,7 @@ static bool parse_line(char *line, const place_t *p, tx_t *t) {
     m = col[4][0] ? strtof(col[4], NULL) : FM_HEIGHT_M;
     aerial = strchr(col[5], ';');
     if (aerial) *aerial++ = 0;
-    if (t->khz <= 0 || t->khz > 1000000 || !(kw > 0.0f) || !col[5][0]) return false;
+    if (t->khz <= 0 || t->khz > 1000000 || !(kw > 0.0f) || !isfinite(lon) || !col[5][0]) return false;
 
     t->x = remainderf(lon - (float)p->lon, 360.0f) * KM_PER_DEG * cosf((lat + (float)p->lat) * (float)M_PI / 360.0f);
     t->y = (lat - (float)p->lat) * KM_PER_DEG;
