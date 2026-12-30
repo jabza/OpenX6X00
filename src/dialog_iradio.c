@@ -529,7 +529,13 @@ static void play_done_cb(void *arg) {
     play_done_t *d = arg;
 
     if (d->gen != play_gen) {
-        return;     /* a later station is on its way */
+        /* A later station is on its way; or the window was closed and opened again, and the one chosen in it waits for
+         * this one's end */
+        if (dialog.run && pending_on && !atomic_load(&play_alive)) {
+            pending_on = false;
+            start_play(&pending);
+        }
+        return;
     }
     if (dialog.run) {
         ptitle[0] = 0;
