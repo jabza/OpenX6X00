@@ -40,7 +40,6 @@ import ctypes
 import fcntl
 import hashlib
 import http.client
-import io
 import itertools
 import json
 import os
@@ -185,7 +184,7 @@ def sha256(path):
 
 
 def member(path, name):
-    """(offset, size) of a file in an ar archive, which a Debian package is"""
+    """Where a file begins in an ar archive, which a Debian package is"""
     with open(path, "rb") as f:
         if f.read(8) != b"!<arch>\n":
             raise Fail("The download is not Cloudflare's package")
@@ -195,32 +194,18 @@ def member(path, name):
                 raise Fail(f"The download has no {name}")
             size = int(head[48:58])
             if head[:16].decode("ascii", "replace").strip().rstrip("/") == name:
-                return f.tell(), size
+                return f.tell()
             f.seek(size + size % 2, os.SEEK_CUR)
 
 
-class Part(io.RawIOBase):
-    """So many bytes of a file from an offset on"""
-
-    def __init__(self, f, size):
-        super().__init__()
-        self.f, self.left = f, size
-
-    def readable(self):
-        return True
-
-    def readinto(self, b):
-        data = self.f.read(min(len(b), self.left))
-        b[:len(data)] = data
-        self.left -= len(data)
-        return len(data)
-
-
 def unpack(deb, dest):
-    offset, size = member(deb, "data.tar.gz")
-    with open(deb, "rb") as f:
-        f.seek(offset)
-        with tarfile.open(fileobj=io.BufferedReader(Part(f, size)), mode="r|gz") as tar:
+    """By the system's gzip: the Python of card images built before python3-zlib was selected has none"""
+    with open(deb, "rb", buffering=0) as f:
+        f.seek(member(deb, "data.tar.gz"))
+        gz = subprocess.Popen(["gzip", "-dc"], stdin=f, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    with gz, contextlib.ExitStack() as undo:
+        undo.callback(gz.kill)          # what comes after the program is not read
+        with tarfile.open(fileobj=gz.stdout, mode="r|") as tar:
             for entry in tar:
                 if entry.isfile() and entry.name.lstrip("./") == "usr/bin/cloudflared":
                     with open(dest, "wb") as out:

@@ -21,6 +21,7 @@ import json
 import os
 import shutil
 import socketserver
+import subprocess
 import sys
 import tempfile
 import threading
@@ -489,6 +490,19 @@ class Internet(Base):
         self.assertEqual((len(got["stations"]) + got["left_out"]["stations"], len(got["heard"]) + got["left_out"]["heard"]),
                          (300, 200))
         self.assertEqual(m.fitted({"stations": [row]}), ({"stations": [row]}, json.dumps({"stations": [row]})))
+
+    def test_old_card(self):
+        """Card images built before python3-zlib was selected: the server starts, and its pictures are whole"""
+        code = ("import sys; sys.modules['zlib'] = None; sys.path[:0] = sys.argv[1:]; from x6100_webserver import mcp_server; "
+                "sys.stdout.buffer.write(mcp_server.mcp_picture.png(bytes(range(50)) * 60, 100, 30))")
+        r = subprocess.run([sys.executable, "-I", "-B", "-c", code, os.path.dirname(m.bottle.__file__),
+                            os.path.join(TOP, "webserver", "src")], capture_output=True)
+        self.assertTrue(r.stdout.startswith(b"\x89PNG\r\n") and r.stdout.endswith(b"IEND\xaeB`\x82"), r.stderr)
+        at = r.stdout.index(b"IDAT")
+        size = int.from_bytes(r.stdout[at - 4:at], "big")
+        rows = subprocess.run(["gzip", "-dc"], capture_output=True,     # deflate in gzip's envelope: no zlib here either
+                              input=b"\x1f\x8b\x08" + bytes(7) + r.stdout[at + 6:at + size]).stdout
+        self.assertEqual(rows, b"".join(b"\0" + bytes(range(50)) * 2 for _ in range(30)))
 
     def test_chunked(self):
         key = self.pair()

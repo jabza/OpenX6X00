@@ -42,5 +42,7 @@ def send(until, sign, kind, name):
             int(until) < time.monotonic():
         raise bottle.HTTPError(404, "This link is over, or was never one: ask for a new one")
     root, path = apps.gallery_path(kind, name)
-    return bottle.static_file(path[len(root) + 1:], root, mimetype=TYPES.get(name[name.rfind("."):].lower(), True),
-                              headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+    r = bottle.static_file(path[len(root) + 1:], root, mimetype=TYPES.get(name[name.rfind("."):].lower(), "auto"))
+    r.set_header("Cache-Control", "private, no-store")      # here: the bottle of older card images takes no headers
+    r.set_header("X-Content-Type-Options", "nosniff")
+    return r
