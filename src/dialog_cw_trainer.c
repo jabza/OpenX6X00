@@ -33,6 +33,7 @@
 #include "dialog_cw_trainer.h"
 #include "voice.h"
 #include "board.h"
+#include "band_keep.h"
 
 #include "buttons.h"
 #include "cJSON.h"
@@ -760,8 +761,10 @@ static void tick_cb(lv_timer_t *t) {
         cw_encoder_stop();
         force_train();
     }
-    /* Mode changed away (band memory, CAT): the trainer ends */
+    /* Mode changed away (band key, CAT, the browser): the trainer ends, and the radio stays there. Put back where the
+     * trainer opened, a program that had just set its frequency and mode transmitted on the old one */
     if (!is_cw()) {
+        band_keep_stay();
         dialog_destruct();
         return;
     }
@@ -1821,6 +1824,7 @@ static void destruct_cb(void) {
     stats_save();
 
     if (saved) {
+        band_keep_end();    /* out of CW first: a key still down went on the air as Train went off */
         param_i_set(cfg_key_train, prev_train);
         saved = false;
     }

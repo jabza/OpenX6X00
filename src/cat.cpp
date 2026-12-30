@@ -249,17 +249,6 @@ typedef struct {
     uint8_t args[1500];
 } frame_t;
 
-/* VFO A or B in use, as the VFO key does it: the band follows. Set alone, the band stayed the other VFO's until the next
- * tuning step, and the mode changed then. The mode the program gave that VFO stays, not the one its band had last */
-static void select_vfo(radio_vfo_t vfo) {
-    if (cfg_sm.p_band_current_vfo.get() == vfo) return;
-
-    int32_t mode = (vfo == RADIO_VFO_A ? cfg_sm.p_band_vfoa_mode : cfg_sm.p_band_vfob_mode).get();
-
-    cfg_sm.vfo_toggle();
-    if (!cfg_sm.p_indep_vfo.get() && cfg_sm.cp_cur_mode.get() != mode) cfg_sm.cp_cur_mode.set(mode);
-}
-
 /* The CI-V modes the radio has: RTTY and RTTY-R are answered NG, not OK with some other mode set */
 static bool ci_mode_known(uint8_t mode) {
     return mode == M_LSB || mode == M_USB || mode == M_AM || mode == M_CW || mode == M_NFM || mode == M_WFM ||
@@ -539,17 +528,17 @@ static Frame *process_req(const Frame *req) {
             if (data_size == 1) {
                 switch (req->data[0]) {
                     case S_VFOA:
-                        select_vfo(RADIO_VFO_A);
+                        cfg_sm.vfo_select(RADIO_VFO_A);
                         resp->set_code(CODE_OK);
                         break;
 
                     case S_VFOB:
-                        select_vfo(RADIO_VFO_B);
+                        cfg_sm.vfo_select(RADIO_VFO_B);
                         resp->set_code(CODE_OK);
                         break;
 
                     case S_XCHNG:
-                        select_vfo(cur_vfo == RADIO_VFO_A ? RADIO_VFO_B : RADIO_VFO_A);
+                        cfg_sm.vfo_select(cur_vfo == RADIO_VFO_A ? RADIO_VFO_B : RADIO_VFO_A);
                         resp->set_code(CODE_OK);
                         break;
 

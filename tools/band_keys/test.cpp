@@ -1127,6 +1127,7 @@ static void dial_plans() {
 // An app that puts the radio back (FT8 and the like, band_keep.c): every band it went to as it was before
 extern "C" void band_keep_begin(void);
 extern "C" bool band_keep_end(void);
+extern "C" void band_keep_stay(void);
 
 static void app_open(int hz) {
     assert(cfg_memory_save(100));
@@ -1247,6 +1248,147 @@ static void kept() {
     s.p_indep_vfo.set(0);
 }
 
+// The other VFO came to this band with the one in use: what the band has saved for it stays, and so does what the radio
+// holds. Then an app ended by a program, a band key or A/B, the radio staying where that took it (band_keep_stay)
+static void kept_stay() {
+    auto &s = cfg_sm;
+    s.p_indep_vfo.set(0);
+    start(7, 14200000, radio_mode_usb);
+    s.p_band_vfob_freq.set(14230000);
+    s.p_band_vfob_mode.set(radio_mode_am);
+    start(8, 18130000, radio_mode_usb);
+    start(4, 7090000, radio_mode_lsb);
+    s.p_band_vfob_freq.set(7150000);
+    s.p_band_vfob_mode.set(radio_mode_lsb);
+    s.cp_fg_freq.set(14250000);
+    s.cp_cur_mode.set(radio_mode_usb);
+    assert(s.current_band_id() == 7 && s.p_band_vfob_freq.get() == 7150000);
+    const std::string b7 = rows(7);
+    app_open(10136000);
+    s.p_band_id.set(8);
+    assert(band_keep_end());
+    expect(7, 14250000, radio_mode_usb);
+    assert(s.p_band_vfob_freq.get() == 7150000 && s.p_band_vfob_mode.get() == radio_mode_lsb && rows(7) == b7);
+    s.p_band_id.set(8);
+    s.p_band_id.set(7);
+    assert(s.p_band_vfob_freq.get() == 14230000 && s.p_band_vfob_mode.get() == radio_mode_am);
+
+    auto trainer = [&] {
+        assert(cfg_memory_save(100));
+        band_keep_begin();
+        s.cp_cur_mode.set(radio_mode_cw);
+    };
+    auto closes = [&] {         // the window: nothing left to put back, then the backup memory
+        assert(!band_keep_end());
+        assert(cfg_memory_load(100));
+    };
+    int turns = 0;
+    auto sub = s.cp_fg_freq.subscribe([](Subject *, void *n) { ++*static_cast<int *>(n); }, &turns);
+    trainer();                  // a program sets its frequency, then its mode
+    s.cp_fg_freq.set(14074000);
+    s.cp_cur_mode.set(radio_mode_usb_dig);
+    turns = 0;
+    band_keep_stay();
+    closes();
+    expect(7, 14074000, radio_mode_usb_dig);
+    assert(!turns);             // it may be transmitting already
+    trainer();                  // a band key
+    s.p_band_id.set(8);
+    band_keep_stay();
+    closes();
+    expect(8, 18130000, radio_mode_usb);
+    s.p_band_id.set(7);
+    expect(7, 14074000, radio_mode_usb_dig);
+    trainer();                  // a program goes on to another band
+    s.cp_fg_freq.set(7074000);
+    s.cp_cur_mode.set(radio_mode_usb_dig);
+    band_keep_stay();
+    closes();
+    expect(4, 7074000, radio_mode_usb_dig);
+    s.p_band_id.set(7);
+    expect(7, 14074000, radio_mode_usb_dig);
+    for (int indep : {0, 1}) {  // A/B: B stays in use, A as it was
+        s.p_indep_vfo.set(indep);
+        trainer();
+        s.vfo_toggle();
+        const int32_t b = s.cp_fg_freq.get(), b_mode = s.cp_cur_mode.get();
+        assert(b == 14230000 && b_mode == radio_mode_am);
+        band_keep_stay();
+        closes();
+        assert(s.p_band_current_vfo.get() == RADIO_VFO_B && s.cp_fg_freq.get() == b && s.cp_cur_mode.get() == b_mode);
+        s.vfo_toggle();
+        expect(7, 14074000, radio_mode_usb_dig);
+        assert(s.p_band_current_vfo.get() == RADIO_VFO_A && s.p_band_vfob_freq.get() == b);
+    }
+    s.p_indep_vfo.set(0);
+}
+
+// A CAT program selects a VFO (CI-V 07): both VFOs and the split stay as it set them, on a band left in split too
+static void cat_vfo() {
+    auto &s = cfg_sm;
+    auto ab = [&](int band, int a, int b, int split) {
+        if (s.current_band_id() == band && s.p_band_vfoa_freq.get() == a && s.p_band_vfob_freq.get() == b &&
+            s.p_band_split.get() == split) return;
+        std::cerr << "band " << s.current_band_id() << " A " << s.p_band_vfoa_freq.get() << " B " << s.p_band_vfob_freq.get()
+                  << " split " << s.p_band_split.get() << ", wanted band " << band << " A " << a << " B " << b << '\n';
+        assert(false);
+    };
+    start(7, 14074000, radio_mode_usb_dig);
+    s.p_band_vfob_freq.set(14074500);
+    s.p_band_vfob_mode.set(radio_mode_usb_dig);
+    s.p_band_split.set(1);
+    s.flush_all();
+    // Split worked with 07: A, then B, on the next band and the one after
+    for (auto [band, a] : {std::pair{4, 7074000}, {5, 10136000}, {4, 7076000}, {7, 14076000}}) {
+        s.cp_fg_freq.set(a);
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        s.vfo_select(RADIO_VFO_B);
+        s.cp_fg_freq.set(a - 500);
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        s.vfo_select(RADIO_VFO_A);
+        s.p_band_split.set(1);
+        ab(band, a, a - 500, 1);
+        expect(band, a, radio_mode_usb_dig);
+    }
+    // Swapped twice (Hamlib looks for the VFO in use this way): as it was, 40 m left in split or not
+    s.p_band_split.set(0);
+    s.p_band_vfob_freq.set(7050000);
+    s.p_band_vfob_mode.set(radio_mode_cw);
+    s.vfo_select(RADIO_VFO_B);
+    expect(4, 7050000, radio_mode_cw);
+    ab(4, 14076000, 7050000, 0);
+    s.vfo_select(RADIO_VFO_A);
+    expect(7, 14076000, radio_mode_usb_dig);
+    ab(7, 14076000, 7050000, 0);
+    s.p_band_id.set(4);         // the bands keep their own split, which the program did not touch there
+    assert(s.p_band_split.get() == 1);
+    // Independent VFOs, B on 40 m: what the program gave it since (25 01, 26 01) is where it goes
+    s.p_band_split.set(0);
+    s.p_indep_vfo.set(1);
+    start(7, 14200000, radio_mode_usb);
+    s.vfo_toggle();
+    s.p_band_id.set(4);
+    s.p_band_split.set(0);
+    s.cp_fg_freq.set(7100000);
+    s.cp_cur_mode.set(radio_mode_lsb);
+    s.vfo_toggle();
+    expect(7, 14200000, radio_mode_usb);
+    for (auto [band, b] : {std::pair{7, 14250000}, {4, 7150000}, {8, 18100000}}) {
+        s.cp_bg_freq.set(b);
+        s.p_band_vfob_mode.set(radio_mode_usb_dig);
+        s.vfo_select(RADIO_VFO_B);
+        expect(band, b, radio_mode_usb_dig);
+        assert(s.p_band_vfoa_freq.get() == 14200000);
+        s.vfo_select(RADIO_VFO_A);
+        expect(7, 14200000, radio_mode_usb);
+        s.vfo_toggle();         // the VFO key goes to the same place from now on
+        expect(band, b, radio_mode_usb_dig);
+        s.vfo_toggle();
+        expect(7, 14200000, radio_mode_usb);
+    }
+    s.p_indep_vfo.set(0);
+}
+
 // SSB's low edge above CW's width: the same after a visit to CW
 static void edges() {
     auto &s = cfg_sm;
@@ -1300,6 +1442,8 @@ int main(int argc, char **argv) {
     else if (which == "rows") dial_rows();
     else if (which == "dial_plans") dial_plans();
     else if (which == "kept") kept();
+    else if (which == "kept_stay") kept_stay();
+    else if (which == "cat_vfo") cat_vfo();
     else if (which == "edges") edges();
     else if (which == "save") {
         assert(s.cp_dial_lock.get() && !s.p_dial_lock.get()); // migrate the old global lock once

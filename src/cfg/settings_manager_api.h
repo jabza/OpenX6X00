@@ -170,6 +170,8 @@ void cfg_transverter_name(int32_t freq, char *buf, size_t size);
 
 /* The other VFO; with independent VFOs (p_indep_vfo) its own band comes with it */
 void cfg_vfo_toggle(void);
+/* VFO A or B, both as they are, whatever its band has saved (SettingsManager::vfo_select) */
+void cfg_vfo_select(int32_t vfo);
 
 /* A band's dial as the settings file has it: each VFO's frequency, mode, ATT, PRE and AGC, and the VFO in use. For an
  * app that tunes across the bands (band_keep.h): taken before it first tunes into a band, put back once the radio is
@@ -202,9 +204,13 @@ typedef struct {
     int32_t freq, mode, att, pre, agc;
 } cfg_vfos_t;
 void cfg_vfos_get(cfg_vfos_t *v);
+/* The VFO in use as that other one: to put back with the VFOs changed over since */
+void cfg_vfos_used_get(cfg_vfos_t *v);
 void cfg_vfos_put(const cfg_vfos_t *v);
 /* d back into the settings file, unless its band is the one in use (false then, nothing written). LVGL thread */
 bool cfg_band_dial_put(const cfg_band_dial_t *d);
+/* The rows of one VFO in d only, its band the one in use too: what the radio holds stays. LVGL thread */
+void cfg_band_dial_put_vfo(const cfg_band_dial_t *d, int32_t vfo);
 
 /* The mode a frequency opens in: its sideband (LSB under 10 MHz, USB above and on 60 m), WFM and AM on the X6200's FM
  * broadcast and airband, NFM where only the WR12 receives */

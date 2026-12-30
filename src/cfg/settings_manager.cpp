@@ -530,6 +530,16 @@ void SettingsManager::vfos_get(cfg_vfos_t *v) {
     v->agc        = (on_a ? p_band_vfob_agc : p_band_vfoa_agc).get();
 }
 
+void SettingsManager::vfos_used_get(cfg_vfos_t *v) {
+    v->vfo        = p_band_current_vfo.get() == RADIO_VFO_A ? RADIO_VFO_B : RADIO_VFO_A;
+    v->other_band = band_id_;
+    v->freq       = cp_fg_freq.get();
+    v->mode       = cp_cur_mode.get();
+    v->att        = cp_cur_att.get();
+    v->pre        = cp_cur_pre.get();
+    v->agc        = cp_cur_agc.get();
+}
+
 void SettingsManager::vfos_put(const cfg_vfos_t *v) {
     const bool on_a = v->vfo == RADIO_VFO_A;
 
@@ -538,15 +548,10 @@ void SettingsManager::vfos_put(const cfg_vfos_t *v) {
     }
     NotifySuppressGuard guard;
 
-    // Independent VFOs: the other one is on a band of its own, whose rows are put back apart. Else its rows are here
-    const bool here = !p_indep_vfo.get() || v->other_band == band_id_ || v->other_band == BAND_UNDEFINED;
-    auto       put  = [here](Parameter<int32_t> &p, int32_t val) {
-        if (p.get() == val) {
-            return;
-        }
-        if (here) {
-            p.set(val);
-        } else {
+    // Not stored: the band's rows are put back apart (band_keep.c). The other VFO may have come here with the one in
+    // use, from another band, and is then not what this band has saved for it
+    auto put = [](Parameter<int32_t> &p, int32_t val) {
+        if (p.get() != val) {
             p.set_quiet(val);
         }
     };
@@ -572,6 +577,28 @@ void SettingsManager::vfo_toggle() {
     } else {
         band_follow(fg_freq_get());   /* the VFO now active was tuned into another band while inactive */
     }
+}
+
+void SettingsManager::vfo_select(int32_t vfo) {
+    if (p_band_current_vfo.get() == vfo) {
+        return;
+    }
+    const bool    to_a = vfo == RADIO_VFO_A;
+    const int32_t mode = (to_a ? p_band_vfoa_mode : p_band_vfob_mode).get();
+
+    (to_a ? p_vfob_band : p_vfoa_band).set(band_id_);
+    vfos_held_ = true;
+    p_band_current_vfo.set(vfo);
+    // A TX shift: the band is A's (vfo_toggle)
+    band_follow(p_band_tx_shift.get() && p_band_split.get() ? p_band_vfoa_freq.get() : fg_freq_get());
+    vfos_held_ = false;
+    (to_a ? p_vfoa_band : p_vfob_band).set(band_id_);
+    if (cur_mode_get() != mode) {
+        cp_cur_mode.set(mode);
+    }
+    // In this band's rows too, where an explicit switch looks: set while on another band, they are in that one's
+    (to_a ? p_band_vfoa_freq : p_band_vfob_freq).store();
+    (to_a ? p_band_vfoa_mode : p_band_vfob_mode).store();
 }
 
 // A band the radio can use, for the other VFO's own band (vfo_toggle, load_band_all): a 2 m left there by v0.3.5 on
@@ -1332,6 +1359,9 @@ void SettingsManager::load_band_switch(int new_band_id, bool implicit) {
         if (p == &p_band_current_vfo) {
             continue;
         }
+        if (vfos_held_ && (p == &p_band_split || p == &p_band_tx_shift)) {
+            continue;
+        }
         p->load(new_band_id);
     }
     load_band_vfo(new_band_id, implicit, implicit || p_indep_vfo.get());
@@ -1357,7 +1387,8 @@ void SettingsManager::load_band_vfo(int band_id, bool implicit, bool keep) {
     // band (p_vfoa_band, p_vfob_band) until the VFO key brings that band back; loaded from the band key's band, B
     // showed what it had there, not its own. Into split the same rule as above: kept, a band key to 15m left in
     // split sent on B's 7.030 (40m), not on the B that 15m transmits on.
-    const bool keep_other = keep && !p_band_split.get();
+    // Kept also into split by a CAT program's VFO select (vfo_select): the split is then the program's, not the band's.
+    const bool keep_other = keep && (vfos_held_ || !p_band_split.get());
     const bool keep_a = keep_other && active_vfo == RADIO_VFO_B, keep_b = keep_other && active_vfo == RADIO_VFO_A;
 
     // A VFO's frequency on this band from what it has saved here: none, the band start (or the default), on what the

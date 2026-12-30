@@ -23,7 +23,11 @@ struct Settings {
     Parameter<float> p_pwr;
     Parameter<int32_t> p_indep_vfo;
     void cfg_band_vfo_copy() {}
-    void vfo_toggle() { p_band_current_vfo.set(!p_band_current_vfo.get()); }
+    void vfo_select(int32_t vfo) {
+        if (p_band_current_vfo.get() == vfo) return;
+        p_band_current_vfo.set(vfo);
+        cp_cur_mode.set((vfo ? p_band_vfob_mode : p_band_vfoa_mode).get());
+    }
 };
 
 inline Settings cfg_sm;
