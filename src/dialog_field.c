@@ -3455,6 +3455,7 @@ bool dialog_field_day_log(const qso_log_record_t *r) {
     /* The FT8 window sends its FT8, FT4 and FT2 QSOs over UDP itself, all but a satellite's (#394) */
     bool        udp = r->sat[0] || (r->mode != MODE_FT8 && r->mode != MODE_FT4 && r->mode != MODE_FT2);
 
+    ensure_state();     /* the radio restarted in the middle of an activation, Field Ops not opened since */
     /* An activation going on: the QSO counts for it and goes in its log, as the voice QSOs
      * logged here do; otherwise in the day's log. Not both: the web page lists every log */
     if (st.active)

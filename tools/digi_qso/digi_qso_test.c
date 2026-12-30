@@ -315,6 +315,7 @@ static bool psk_logging(void) {
 static bool panel(void) {
     /* The radio restarted and the Field Ops screen has not been opened yet. */
     memset(&st, 0, sizeof(st));
+    st_loaded = false;
     FILE *f = fopen(STATE_PATH, "w");
     CHECK(f);
     fputs("prog=P\nactive=1\nstart=123\nlog=build/activation.adi\nref=P\tBE-1234\tPark\t51\t4\t0\t0\n", f);

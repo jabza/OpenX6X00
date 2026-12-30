@@ -8,7 +8,7 @@ FILES := build/rtty_freq.inc build/rtty_send.inc build/digi_qso.inc build/psk.in
          $(SRC)/rtty_macro.c $(SRC)/rtty_tx.c $(SRC)/cw_parse.c $(SRC)/qth/qth.c $(SRC)/adif.c $(SRC)/field/flog.c $(SRC)/field/refs.c
 
 test: build/digi_qso_test
-	rm -f build/qso_log.db build/day.adi build/activation.adi
+	rm -f build/qso_log.db build/day.adi build/activation.adi build/state
 	./build/digi_qso_test
 
 # RTTY's logged frequency and the sideband it takes, PSK save callback and Field Ops log selection.
