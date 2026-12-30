@@ -28,7 +28,7 @@
  *     and its number shows the gap, as the lines do (ft8_slot_diag_flush), and the closing line the 19 made.
  *  3. Nothing of a run before (run 3): the first record of a decoder started again, its counts its own.
  *  4. The record off (run 4): no record, no line, and the decoder thread reads no clock more than before (one
- *     CLOCK_REALTIME a turn and one a sleep, nothing else); the app's calls do nothing; its slot 1 decodes what run
+ *     CLOCK_REALTIME a turn and one CLOCK_MONOTONIC a sleep, nothing else); the app's calls do nothing; its slot 1 decodes what run
  *     1's did, the same audio.
  *  5. The line of a record (ft8_slot_diag_format) and the switch (ft8_slot_diag_wanted_in).
  *
@@ -621,9 +621,9 @@ static void record_off(void) {
           heard_on[4]);
     check(!taken, "off: no record");
     check(diag_on_in_cb == 0, "off: audio_worker_diag_on() false in the callbacks");
-    check(mono == 0 && cpu == 0, "off: the decoder thread reads no other clock (%d monotonic, %d CPU)", mono, cpu);
-    check(real == nticks + nsleeps, "off: one CLOCK_REALTIME a turn and one a sleep (%d, %d turns, %d sleeps)", real,
-          nticks, nsleeps);
+    check(cpu == 0, "off: the decoder thread reads no CPU clock (%d)", cpu);
+    check(real == nticks && mono == nsleeps, "off: one CLOCK_REALTIME a turn (%d, %d turns) and one CLOCK_MONOTONIC a "
+          "sleep (%d, %d sleeps)", real, nticks, mono, nsleeps);
     nlines = 0;
     check(ft8_slot_diag_flush(worker, 1, line_cb, NULL) == 0, "off: no line");
     ft8_slot_diag_close(worker, 1, line_cb, NULL);

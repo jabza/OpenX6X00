@@ -106,7 +106,7 @@ static bool get_time_slot(ftx_protocol_t proto, struct timespec now, float *sec_
 
 static void msleep_interruptible(audio_worker_t *w, long ms) {
     struct timespec abstime;
-    clock_gettime(CLOCK_REALTIME, &abstime);
+    clock_gettime(CLOCK_MONOTONIC, &abstime);   /* sleep_cv's clock: the time set back (NTP, GPS) stopped the decoder */
     abstime.tv_sec  += ms / 1000;
     abstime.tv_nsec += (ms % 1000) * 1000000L;
     if (abstime.tv_nsec >= 1000000000L) {
@@ -423,7 +423,11 @@ audio_worker_t *audio_worker_create(int audio_sample_rate,
 
     pthread_mutex_init(&w->audio_mux, NULL);
     pthread_mutex_init(&w->sleep_mux, NULL);
-    pthread_cond_init(&w->sleep_cv, NULL);
+    pthread_condattr_t ca;
+    pthread_condattr_init(&ca);
+    pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
+    pthread_cond_init(&w->sleep_cv, &ca);
+    pthread_condattr_destroy(&ca);
 
     w->audio_buf = cbufferf_create(audio_sample_rate * 3);
     if (!w->audio_buf) goto fail;
