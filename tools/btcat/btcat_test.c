@@ -204,9 +204,9 @@ static void *gui_thread(void *arg) {
                 continue;
             }
             gui_write(rx + s, e + 1 - s);    /* the echo */
-            if (e == s + 7 && rx[s + 4] == 0x1C && rx[s + 5] == 0 && rx[s + 6] <= 1) {
-                atomic_store(&ptt, rx[s + 6]);
-                if (rx[s + 6]) atomic_fetch_add(&presses, 1);
+            if (e == s + 7 && rx[s + 4] == 0x1C && rx[s + 5] == 0 && rx[s + 6] <= 2) {
+                atomic_store(&ptt, rx[s + 6] == 1);     /* 2: btcat's own, for a client gone */
+                if (rx[s + 6] == 1) atomic_fetch_add(&presses, 1);
             }
             ans[0] = 0xFE; ans[1] = 0xFE; ans[2] = rx[s + 3]; ans[3] = 0xA4;    /* to the request's address */
             if (atomic_load(&read_replies)) {     /* a read: the command and its data */

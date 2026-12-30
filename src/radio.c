@@ -1354,9 +1354,14 @@ static void tx_prepare(void) {
 }
 
 static atomic_bool ptt_on;      /* the GUI's PTT as last set: the keyboard's toggle follows it (kbd_ptt.h) */
+static atomic_uint ptt_count;   /* radio_ptt_count */
 static atomic_bool modem_on;    /* read on other threads (Winlink's on_air) while tx_player's thread keys */
 static bool modem_moved;        /* the VFO in use on the TX frequency for the modem: back when it lets go. key_mux */
 static pthread_mutex_t key_mux = PTHREAD_MUTEX_INITIALIZER;     /* PTT from CAT's thread and the GUI's, the modem */
+
+uint32_t radio_ptt_count(void) {
+    return atomic_load(&ptt_count);
+}
 
 /* The X6200's base keys the VFO in use whatever split says, on Xiegu's firmware too (#201: PTT over CAT measured on VFO
  * A with the screen on B). So on the TX frequency for the key, as the modem goes (radio_set_modem), with the mode of
@@ -1384,6 +1389,7 @@ bool radio_set_ptt(bool tx) {
     hw_set_i(HW_PTT, tx);
     radio_unlock();
     atomic_store(&ptt_on, tx);
+    atomic_fetch_add(&ptt_count, 1);
     if (!tx && atomic_exchange(&ptt_moved, false)) {
         /* The audio goes on, its end takes the VFO back; the SWR scan's sweep goes on, its window does. Its carrier is
          * keyed without modem_on (radio_start_swrscan) */
