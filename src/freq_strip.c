@@ -205,11 +205,13 @@ static lv_obj_t *ind_create(lv_obj_t *parent, const char *text) {
     return l;
 }
 
-/* The broadcast bands and the airband by name, "" elsewhere. Here and not in cluster_band_name(), whose bands are the
- * cluster's filters, the logs' and Field Ops' */
+/* The broadcast bands, the airband and CB by name, "" elsewhere. Here and not in cluster_band_name(), whose bands are
+ * the cluster's filters, the logs' and Field Ops'. CB: the band list's CB A to D and the channels up to 10 m (the
+ * UK's go to 27.99 MHz); the band keys' stop there had no name */
 static const char *dial_part_name(int32_t f) {
     return f >= 87500000 && f <= 108000000  ? "FM"  :
            f >= 118000000 && f <= 137000000 ? "AIR" :
+           f >= 26055000 && f < 28000000    ? "CB"  :
            f >= 525000 && f <= 1705000      ? "MW"  : "";
 }
 
@@ -621,7 +623,7 @@ static void update_cb(Subject *subj, void *user_data) {
     const char *band = app_band ? app_band : channel ? channel : note[0] && f == note_freq ? note :
                        bc[0] && !app[0] ? bc : band_name();
 
-    if (app[0] && app_alone) band = "";
+    if (app[0] && (app_alone || !strcmp(app, band))) band = "";    /* nor "CB CB" in the CB app */
 
     /* The open app in front of the band, so it's clear where the keys go */
     lv_label_set_recolor(band_label, !channel || app[0]);
@@ -629,7 +631,7 @@ static void update_cb(Subject *subj, void *user_data) {
                                                          * or MW */
         lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(app[0] || sat_shown ? TC_accent : TC_text_dim),
                               app[0] ? app : sat_shown ? QO100_NAME : dial_part_name(f));
-    } else if (app[0] && app_alone) {
+    } else if (app[0] && !band[0]) {    /* the app alone: Broadcasts, the CB app, or no band's name here */
         if (theme_shape.vision) lv_obj_set_style_text_font(band_label, &sony_24, 0);
         lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(TC_accent), app);
     } else if (app[0] && theme_shape.vision) {   /* big type: on two lines, or it ran into the frequency */
