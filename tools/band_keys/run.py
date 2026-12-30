@@ -103,8 +103,10 @@ lv_res_t lv_async_call_cancel(lv_async_cb_t, void *);
     assert keep.count(include) == 1 and "#define MEM_BACKUP_ID" in (ROOT / "src/screen_main.h").read_text()
     (d / "band_keep_live.c").write_text(keep.replace(include, """
 bool cfg_memory_load(int32_t id);
+bool cfg_memory_save(int32_t id);
 #define MEM_BACKUP_ID 100
 #define mem_load(id) ((void)cfg_memory_load(id))
+#define mem_save(id) ((void)cfg_memory_save(id))
 """))
     plan = (ROOT / "src/band_plan.c").read_text()
     # Run the live reload path too, including the strip inferred from edited band names.
@@ -222,7 +224,7 @@ def main():
             check_legacy(d)
             for case in ("walk", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
                          "outside", "occupied", "dial", "dial_regions", "controls", "rows", "dial_plans",
-                         "kept", "edges", "save", "reload", "restore"):
+                         "kept", "kept_stay", "cat_vfo", "edges", "save", "reload", "restore"):
                 run(d / "keys", case, d / "test.db")
                 stamp("PASS " + board + " " + case)
 

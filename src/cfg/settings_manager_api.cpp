@@ -514,6 +514,10 @@ void cfg_vfo_toggle(void) {
     cfg_sm.vfo_toggle();
 }
 
+void cfg_vfo_select(int32_t vfo) {
+    cfg_sm.vfo_select(vfo);
+}
+
 int32_t cfg_default_mode(int32_t freq) {
     return cfg_sm.default_mode(freq);
 }
@@ -609,6 +613,10 @@ void cfg_vfos_get(cfg_vfos_t *v) {
     cfg_sm.vfos_get(v);
 }
 
+void cfg_vfos_used_get(cfg_vfos_t *v) {
+    cfg_sm.vfos_used_get(v);
+}
+
 void cfg_vfos_put(const cfg_vfos_t *v) {
     cfg_sm.vfos_put(v);
 }
@@ -634,13 +642,14 @@ bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d) {
     return true;
 }
 
-bool cfg_band_dial_put(const cfg_band_dial_t *d) {
-    if (d->band_id == cfg_sm.current_band_id()) {
-        return false;
-    }
+// The rows of d whose name begins with `which`: all of them for ""
+static void band_dial_rows_put(const cfg_band_dial_t *d, std::string_view which) {
     cfg_sm.flush_storage(StorageType::BAND, d->band_id);    // what the app left there, written now and not after this
     cfg_db_tx_lock();       // as the pending writes do: outside the legacy writer's transaction (audit B12)
     for (int i = 0; i < CFG_BAND_DIAL_N; i++) {
+        if (std::string_view(band_dial_names[i]).substr(0, which.size()) != which) {
+            continue;
+        }
         if (d->stored[i]) {
             BandParamsTable::Save<int32_t>(d->band_id, band_dial_names[i], d->val[i]);
         } else {
@@ -648,5 +657,16 @@ bool cfg_band_dial_put(const cfg_band_dial_t *d) {
         }
     }
     cfg_db_tx_unlock();
+}
+
+bool cfg_band_dial_put(const cfg_band_dial_t *d) {
+    if (d->band_id == cfg_sm.current_band_id()) {
+        return false;
+    }
+    band_dial_rows_put(d, "");
     return true;
+}
+
+void cfg_band_dial_put_vfo(const cfg_band_dial_t *d, int32_t vfo) {
+    band_dial_rows_put(d, vfo == RADIO_VFO_A ? "vfoa_" : "vfob_");
 }

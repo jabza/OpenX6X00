@@ -25,3 +25,6 @@ void band_keep_begin(void);
 void band_keep_tune(int32_t freq);
 /* False: it was not on, and the radio was left where it is */
 bool band_keep_end(void);
+/* The app ends because a program, a band key or the browser took the radio elsewhere: the other bands as they were, the
+ * radio where it is now. For a window that puts the radio back: called just before dialog_destruct() */
+void band_keep_stay(void);

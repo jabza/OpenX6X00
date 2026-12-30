@@ -1141,6 +1141,7 @@ class SettingsManager {
 
     // The VFOs as an app found them, and back there once the radio is on that band and VFO again (band_keep.c)
     void vfos_get(cfg_vfos_t *v);
+    void vfos_used_get(cfg_vfos_t *v);
     void vfos_put(const cfg_vfos_t *v);
 
     // Background deferred-save thread: wakes every 3 seconds (or on notify)
@@ -1195,6 +1196,11 @@ class SettingsManager {
     // The other VFO. With independent VFOs on, the band this VFO is on is kept for it and the
     // other VFO's band is loaded (its frequency and mode come with the band's record).
     void vfo_toggle();
+    // VFO A or B, by a CAT program. It knows both VFOs and the split it has set, so the band the VFO brings changes
+    // none of them: with that band left in split, vfo_toggle() took the other VFO and the split from there, and a
+    // program that sets A and B one after the other came back to the old band. Nor does the VFO go to what its band
+    // had last, with independent VFOs: the program may have set it since (CI-V 25 01, 26 01)
+    void vfo_select(int32_t vfo);
     void band_follow(int32_t freq);    // the band the active VFO's frequency lies in, implicitly
 
     // The TX shift of the current band, Hz (Settings, the web Bands page): split comes on with a shift, off with 0
@@ -1501,6 +1507,9 @@ class SettingsManager {
     // fires from inside switch_band's p_band_id.set) from running a nested
     // switch_band with a different `implicit` flag.
     bool band_switch_active_ = false;
+
+    // vfo_select() is at work: the other VFO, the split and the TX shift stay as they are, whatever the band has saved
+    bool vfos_held_ = false;
     void (*band_enter_cb_)(int32_t band_id) = nullptr;   // on_band_enter
 
     // Holds the cp_cur_mode observer that triggers switch_mode() on mode change.
