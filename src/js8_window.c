@@ -2805,6 +2805,7 @@ static void retuned(void)
     lv_waterfall_clear_data(waterfall);   /* likewise the picture */
     wf_queue_clear();                     /* and rows not drawn yet */
     clear_selection();                    /* the station is not here */
+    pending_auto_valid = false;           /* an answer waiting to go was for it */
     conv_close();                         /* nor the conversations */
     if (rx_discard() || view_stations) rebuild_rows();
     add_info_row("%s", where_label());    /* where we are now */
@@ -2812,9 +2813,13 @@ static void retuned(void)
     update_status();                      /* the name at the top */
 }
 
-/* Band keys: next or previous preset, which also ends a custom frequency. */
+static bool p3_tx_idle(void);
+
+/* Band keys: next or previous preset, which also ends a custom frequency. Not while sending, nor with a message in the
+ * queue: the rest of it went out on the new band */
 static void band_cb(lv_event_t *ev)
 {
+    if (!p3_tx_idle()) return;
     int8_t dir = lv_event_get_code(ev) == EVENT_BAND_UP ? 1 : -1;
     if (load_band(dir)) {
         if (params.js8_custom_on.x) params_bool_set(&params.js8_custom_on, false);
