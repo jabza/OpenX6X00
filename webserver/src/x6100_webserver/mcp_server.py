@@ -28,7 +28,9 @@ import time
 import bottle
 
 from . import apps
+from . import mcp_info      # what is stored on the radio, and its own state: its tools join TOOLS below
 from . import settings
+from .mcp_common import Refused, ask, choice, khz, number, switch, words
 
 NEWEST = "2026-07-28"
 WITH_INITIALIZE = ("2025-11-25", "2025-06-18", "2025-03-26")     # Streamable HTTP came with the oldest of these
@@ -54,10 +56,6 @@ entrance = bottle.Bottle()
 busy = threading.BoundedSemaphore(BUSY_MAX)
 lock = threading.Lock()         # MCP_CONF, and the times below
 last_seen = {}                  # a client's id: when it last asked, since the web server's start
-
-
-class Refused(Exception):
-    """Why a tool did not do it, for the model to read"""
 
 
 # ---- the clients ----
@@ -96,19 +94,6 @@ def client_of(header):
 
 
 # ---- the radio ----
-
-def ask(cmd, **fields):
-    reply = apps.display_call(dict(fields, cmd=cmd))
-    if not isinstance(reply, dict):
-        raise Refused("The radio's screen program doesn't answer")
-    if reply.get("t") == "err":
-        raise Refused(str(reply.get("err", "Refused")))
-    return reply
-
-
-def khz(hz):
-    return round(hz / 1000, 3)
-
 
 def s_units(dbm):
     """S9 is -73 dBm, 6 dB an S unit, as the radio's own meter"""
@@ -282,14 +267,6 @@ def list_spots(args):
     return out
 
 
-def list_ft8(args):
-    r = ask("rx_ft8", max=args.get("max", 60))
-    out = {"decodes": r["rows"], "open_app": r["app"] or None}
-    if not str(r["app"]).startswith("FT"):
-        out["note"] = "The FT8 app is not open on the radio: only its open app decodes, and it starts empty"
-    return out
-
-
 def channels_now():
     state = apps.channels_state()
     if state.get("error"):
@@ -328,38 +305,7 @@ def save_channel(args):
             "channels": len(result["channels"])}
 
 
-def list_contacts(args):
-    search, since, rows = args.get("search", "").lower(), args.get("since", "").replace("-", ""), []
-    for log in apps.field_logs():
-        for rec in apps.log_records(log["name"]):
-            q = apps.log_row(log["name"], 0, rec)
-            row = {"date": q.get("qso_date", ""), "utc": q.get("time_on", ""), "call": q.get("call", ""),
-                   "band": q.get("band", ""), "mode": q.get("mode", ""), "sent": q.get("rst_sent", ""),
-                   "received": q.get("rst_rcvd", ""), "locator": q.get("gridsquare", ""),
-                   "country": q.get("country", ""), "name": q.get("name", "")}
-            if row["date"] >= since and (not search or any(search in v.lower() for v in row.values())):
-                rows.append({k: v for k, v in row.items() if v})
-    rows.sort(key=lambda r: (r.get("date", ""), r.get("utc", "")), reverse=True)
-    return {"contacts": rows[:args.get("max", 50)], "found": len(rows)}
-
-
 # ---- the tools ----
-
-def number(text, low, high, whole=False):
-    return {"type": "integer" if whole else "number", "minimum": low, "maximum": high, "description": text}
-
-
-def choice(text, *names):
-    return {"type": "string", "enum": list(names), "description": text}
-
-
-def switch(text):
-    return {"type": "boolean", "description": text}
-
-
-def words(text, most=60):
-    return {"type": "string", "maxLength": most, "description": text}
-
 
 MODE = choice("LSB below 10 MHz and USB above for voice; AM for broadcasts; WFM for FM radio and SAM on the X6200 "
               "only", *apps.MODES)
@@ -405,19 +351,12 @@ TOOLS = (
      "newest first.", list_spots,
      {"search": words("Part of a callsign or a comment, or a band: 20m"),
       "max": number("At most this many, 40 unless given", 1, 100, True)}, (), False),
-    ("list_ft8_decodes", "FT8 decodes", "The stations the FT8 app has decoded since it was opened, the newest first: "
-     "callsign, locator, distance, country, strength. Empty while the app is closed; only the user opens it.", list_ft8,
-     {"max": number("At most this many, 60 unless given", 1, 200, True)}, (), False),
     ("list_channels", "Saved channels", "The channels saved in the radio's active list.", list_channels, {}, (), False),
     ("save_channel", "Save a channel", "Add a channel to the radio's active list: what the radio is on now, or the "
      "frequency and mode given. Nothing is overwritten.", save_channel,
      {"name": words("Up to 31 plain letters, digits and signs", 31),
       "frequency_khz": number("In kHz, instead of the radio's own", 100, 1000000), "mode": MODE}, ("name",), True),
-    ("list_contacts", "Contacts in the log", "The contacts in the radio's logs, the newest first.", list_contacts,
-     {"search": words("Part of a callsign, a country, a band, a mode, a locator or a name"),
-      "since": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$", "description": "From this UTC date on"},
-      "max": number("At most this many, 50 unless given", 1, 500, True)}, (), False),
-)
+) + mcp_info.TOOLS
 BY_NAME = {t[0]: t for t in TOOLS}
 
 
@@ -539,7 +478,9 @@ def answer(msg):
             result = call_tool(name, args)
         except Refused as e:
             return dict(done, content=[{"type": "text", "text": str(e)}], isError=True)
-        return dict(done, content=[{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
+        jpeg = result.pop("jpeg", None)     # a picture, base64: content of its own, for the model to look at
+        picture = [{"type": "image", "data": jpeg, "mimeType": "image/jpeg"}] if jpeg else []
+        return dict(done, content=[{"type": "text", "text": json.dumps(result, ensure_ascii=False)}] + picture,
                     structuredContent=result, isError=False)
     raise RpcError(-32601, "Method not found", status=404 if today else 200)
 

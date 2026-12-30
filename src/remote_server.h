@@ -92,6 +92,8 @@ typedef struct {
 /* LVGL thread: kept for a page that opens later, and to the pages now ("js8r {...}"). A message still coming in
  * keeps its place and its id as it grows */
 void remote_server_js8_msg(const remote_js8_msg_t *m);
+/* The stations' messages among those kept, newest first, at most max. Any thread */
+int remote_server_js8_decodes(remote_js8_msg_t *out, int max);
 
 typedef struct {
     bool     open;                          /* the app is on the screen */

@@ -7,6 +7,7 @@
 #include "mcp_socket.h"
 
 #include "mcp_ear.h"
+#include "mcp_info.h"
 #include "mcp_radio.h"
 #include "remote_server.h"
 #include "scheduler.h"
@@ -68,6 +69,8 @@ char *mcp_socket_answer(const char *cmd, const cJSON *req, const char **err) {
         j.reply = pair(req, &j.error);
     else if (!strcmp(cmd, "rx_spectrum"))       /* it copies the bins on this thread */
         j.reply = mcp_radio_spectrum(&j.error);
+    else if (!strncmp(cmd, "rx_info_", 8))
+        j.reply = mcp_info_answer(cmd, req, &j.error);
     else if (!scheduler_call(answer, &j))
         j.error = "Busy, try again";
     if (j.reply) text = cJSON_PrintUnformatted(j.reply);

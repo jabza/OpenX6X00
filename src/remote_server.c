@@ -1596,6 +1596,16 @@ void remote_server_js8_msg(const remote_js8_msg_t *m) {
     panel_broadcast(line);
 }
 
+int remote_server_js8_decodes(remote_js8_msg_t *out, int max) {
+    int n = 0;
+
+    pthread_mutex_lock(&app_mux);
+    for (uint32_t k = 0, id = js8_ids; k < JS8_RING && id && n < max; k++, id--)
+        if (js8_ring[id % JS8_RING].id == id && !js8_ring[id % JS8_RING].m.tx) out[n++] = js8_ring[id % JS8_RING].m;
+    pthread_mutex_unlock(&app_mux);
+    return n;
+}
+
 /* The JS8 app's commands by their word: "js8 WORD" */
 static const struct {
     const char     *name;

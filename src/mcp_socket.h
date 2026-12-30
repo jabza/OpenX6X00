@@ -5,6 +5,7 @@
  *
  *  {"cmd":"rx_get"}, {"cmd":"rx_set",...}, {"cmd":"rx_spectrum"}, {"cmd":"rx_broadcasts",...}, {"cmd":"rx_spots",...},
  *  {"cmd":"rx_ft8",...}     mcp_radio.h has the fields. rx_set answers as rx_get, with what is now
+ *  {"cmd":"rx_info_...",...}   what the radio knows: mcp_info.h
  *  {"cmd":"rx_ear",...}     the receiver lent to a decoder without a window: mcp_ear.h
  *  {"cmd":"mcp_pair"}       -> {"t":"mcp_pair","wait":s}: a pair code on the radio's screen (0), or none for s seconds yet
  *  {"cmd":"mcp_pair","code":"123456","who":ip}   -> {"t":"ok"} or {"t":"err",...}: the code typed on the page

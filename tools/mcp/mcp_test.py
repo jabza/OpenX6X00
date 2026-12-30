@@ -312,7 +312,7 @@ class Protocol(Base):
             for prop in schema["properties"].values():
                 self.assertTrue(prop["description"])
         self.assertEqual({t["name"] for t in tools if not t["annotations"]["readOnlyHint"]},
-                         {"tune", "set_receiver", "save_channel"})
+                         {"tune", "set_receiver", "save_channel", "set_display"})
 
 
 class Tools(Base):
@@ -363,9 +363,6 @@ class Tools(Base):
         self.assertEqual(got["stations"], [{"frequency_khz": 6195, "name": "BBC World Service", "mode": "AM",
                                             "on_air_now": True, "expected_strength": "good", "metre_band": "49m"}])
         self.assertEqual(self.tool(self.key, "list_spots")["spots"][0]["frequency_khz"], 14074)
-        self.assertIn("not open", self.tool(self.key, "list_ft8_decodes")["note"])
-        self.assertIn("contacts", self.tool(self.key, "list_contacts", {"since": "2026-12-01"}))
-        self.assertIsInstance(self.tool(self.key, "list_contacts", {"since": "yesterday"}), str)
 
     def test_channels(self):
         self.assertEqual(self.tool(self.key, "save_channel", {"name": "BBC"})["channels"], 1)
