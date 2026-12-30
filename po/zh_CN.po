@@ -12258,6 +12258,15 @@ msgstr "当前无电台排期"
 #: src/screen_main.c
 #, c-format
 msgid ""
+"%.3f %s\n"
+"Local station, by the QTH locator"
+msgstr ""
+"%.3f %s\n"
+"本地电台, 按 QTH 网格"
+
+#: src/screen_main.c
+#, c-format
+msgid ""
 "%.3f kHz     %02d:%02d-%02d:%02d UTC\n"
 "Language: %s     Target: %s\n"
 "ITU: %s     Days: %s"

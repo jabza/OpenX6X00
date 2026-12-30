@@ -89,6 +89,7 @@
 #include "dialog_channels.h"
 #include "channels.h"
 #include "broadcast_db.h"         /* SWL panel */
+#include "local_stations.h"       /* SWL panel */
 #include "navtex_window.h"
 #include "dialog_freedv.h"
 #include "wefax_window.h"
@@ -331,7 +332,7 @@ void channel_overlay_show(const char *text) {
     }
 }
 
-/* SWL panel of the hand mic GENE key: the broadcasts on air within 2 kHz of the VFO. GENE again
+/* SWL panel of the hand mic GENE key: the broadcasts on air within 2 kHz of the VFO, and the locator's. GENE again
  * while it shows steps through them, NW saves the one shown as a channel */
 #define SWL_TOLERANCE_HZ    2000
 
@@ -345,6 +346,7 @@ static struct {
     size_t              n;
     size_t              cur;
     int32_t             freq;       /* where the lookup was made */
+    int                 local;      /* which of found is the locator's own (local_stations.h), -1 none */
 } swl;
 
 static void swl_timeout_cb(lv_timer_t *t) {
@@ -389,6 +391,22 @@ static void swl_text(const char *count, const char *name, const char *info) {
     lv_label_set_text(swl.info_lbl, info);
 }
 
+/* The stations on a frequency, BROADCAST_MAX_MATCHES at most: those on air by the schedule and the one the locator has
+ * there (its place in *local, -1 none), before them where it is strong, as on the frequency strip */
+static size_t swl_find(int32_t freq, broadcast_match_t *out, int *local) {
+    local_station_t l;
+    bool            here = local_stations_find(freq, &l), first = here && l.strong;
+    size_t          n = first + broadcast_db_find_matches(freq, SWL_TOLERANCE_HZ, out + first,
+                                                          BROADCAST_MAX_MATCHES - here);
+
+    *local = !here ? -1 : first ? 0 : (int)n++;
+    if (here) {
+        out[*local] = (broadcast_match_t){.freq_khz = l.khz};
+        snprintf(out[*local].station, sizeof(out->station), "%s", l.name);
+    }
+    return n;
+}
+
 static void swl_show_current(void) {
     char count[16] = "";
     char info[256];
@@ -402,11 +420,18 @@ static void swl_show_current(void) {
         if (swl.n > 1) {
             snprintf(count, sizeof(count), "%u/%u", (unsigned)swl.cur + 1, (unsigned)swl.n);
         }
-        snprintf(info, sizeof(info), "%.3f kHz     %02d:%02d-%02d:%02d UTC\n"
-                 "Language: %s     Target: %s\nITU: %s     Days: %s",
-                 b->freq_khz, b->start_minute / 60, b->start_minute % 60, b->stop_minute / 60, b->stop_minute % 60,
-                 b->language[0] ? b->language : "-", b->target[0] ? b->target : "-",
-                 b->itu[0] ? b->itu : "-", b->days[0] ? b->days : "Daily");
+        if ((int)swl.cur == swl.local) {    /* no schedule */
+            bool fm = b->freq_khz > 30000;
+
+            snprintf(info, sizeof(info), "%.3f %s\nLocal station, by the QTH locator",
+                     fm ? b->freq_khz / 1000.0 : b->freq_khz, fm ? "MHz" : "kHz");
+        } else {
+            snprintf(info, sizeof(info), "%.3f kHz     %02d:%02d-%02d:%02d UTC\n"
+                     "Language: %s     Target: %s\nITU: %s     Days: %s",
+                     b->freq_khz, b->start_minute / 60, b->start_minute % 60, b->stop_minute / 60,
+                     b->stop_minute % 60, b->language[0] ? b->language : "-", b->target[0] ? b->target : "-",
+                     b->itu[0] ? b->itu : "-", b->days[0] ? b->days : "Daily");
+        }
         swl_text(count, b->station, info);
     }
     lv_obj_move_foreground(swl.panel);
@@ -424,7 +449,7 @@ static void swl_close_in(uint32_t ms) {
 static void swl_gene(void) {
     if (!swl.panel) {
         swl.freq = cparam_i_get(cfg_fg_freq);
-        swl.n = broadcast_db_find_matches(swl.freq, SWL_TOLERANCE_HZ, swl.found, BROADCAST_MAX_MATCHES);
+        swl.n = swl_find(swl.freq, swl.found, &swl.local);
         swl.cur = 0;
         swl_show_current();
     } else if (swl.n > 1) {
@@ -448,11 +473,11 @@ static void swl_save_channel(void) {
     const char          *name = NULL;
     broadcast_match_t   first[BROADCAST_MAX_MATCHES];
     char                station[sizeof(first[0].station)];
+    int                 local;
 
     if (swl.panel) {
         if (swl.n > 0) name = swl.found[swl.cur].station;
-    } else if (broadcast_db_find_matches(cparam_i_get(cfg_fg_freq), SWL_TOLERANCE_HZ, first,
-                                         BROADCAST_MAX_MATCHES) > 0) {
+    } else if (swl_find(cparam_i_get(cfg_fg_freq), first, &local) > 0) {
         name = first[0].station;
     }
     if (name) {

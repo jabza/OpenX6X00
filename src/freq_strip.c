@@ -49,6 +49,7 @@ int freq_strip_step_char(const char *text, int32_t step, bool *big) {
 #include "cw_strip_fit.h"
 #include "cw_tune_view.h"
 #include "info.h"
+#include "local_stations.h"
 #include "main_call.h"
 #include "main_screen.h"
 #include "panel.h"
@@ -185,20 +186,39 @@ static lv_obj_t *ind_create(lv_obj_t *parent, const char *text) {
     return l;
 }
 
-/* The station nearest the VFO among those on air (EiBi), looked up only when the frequency or
- * the minute changed: "Name (language)" */
+/* The broadcast bands and the airband by name, "" elsewhere. Here and not in cluster_band_name(), whose bands are the
+ * cluster's filters, the logs' and Field Ops' */
+static const char *dial_part_name(int32_t f) {
+    return f >= 87500000 && f <= 108000000  ? "FM"  :
+           f >= 118000000 && f <= 137000000 ? "AIR" :
+           f >= 525000 && f <= 1705000      ? "MW"  :
+           f >= 148500 && f <= 283500       ? "LW"  : "";
+}
+
+static const char *strip_band_name(int32_t f) {
+    const char *name = cluster_band_name(cluster_band_of(f));
+
+    return name[0] ? name : dial_part_name(f);
+}
+
+/* The station on the VFO, looked up only when the frequency, the minute or the stations around changed: the local one
+ * of the locator on FM, and below 30 MHz where it is strong; else the nearest among those on air (EiBi), "Name
+ * (language)"; with none there the local one, weak as it is */
 static void bc_lookup(int32_t f) {
     broadcast_match_t m[BROADCAST_MAX_MATCHES];
+    local_station_t   local;
     time_t            minute = time(NULL) / 60;
     size_t            n = 0, best = 0;
+    bool              on = param_i_get(cfg_broadcast_name), here;
 
     if (f == bc_freq && minute == bc_minute) return;
     bc_freq = f;
     bc_minute = minute;
-    if (param_i_get(cfg_broadcast_name)) n = broadcast_db_find_matches(f, BC_TOLERANCE_HZ, m, BROADCAST_MAX_MATCHES);
+    here = on && local_stations_find(f, &local);
+    if (on && !(here && local.strong)) n = broadcast_db_find_matches(f, BC_TOLERANCE_HZ, m, BROADCAST_MAX_MATCHES);
     for (size_t i = 1; i < n; i++)
         if (fabs(m[i].freq_khz * 1000.0 - f) < fabs(m[best].freq_khz * 1000.0 - f)) best = i;
-    if (!n) bc[0] = 0;
+    if (!n) snprintf(bc, sizeof(bc), "%s", here ? local.name : "");
     else if (m[best].language[0]) snprintf(bc, sizeof(bc), "%s (%s)", m[best].station, m[best].language);
     else snprintf(bc, sizeof(bc), "%s", m[best].station);
 }
@@ -243,9 +263,9 @@ static cw_strip_in_t cw_sizes(void) {
 /* What the band label keeps beside the CW group: the band's name ("160m") whole; a broadcast station's or a memory's
  * name is cut to what is left, a station down to its tag with "..." */
 static lv_coord_t band_min_w(void) {
-    const lv_font_t *font = lv_obj_get_style_text_font(band_label, 0);
+    const lv_font_t *font = theme_shape.vision ? &sony_36 : lv_obj_get_style_text_font(band_label, 0);
     lv_coord_t       ls = lv_obj_get_style_text_letter_space(band_label, 0);
-    const char      *name = cluster_band_name(cluster_band_of(cparam_i_get(cfg_fg_freq)));
+    const char      *name = strip_band_name(cparam_i_get(cfg_fg_freq));
     lv_coord_t       w = lv_txt_get_width(name, strlen(name), font, ls, LV_TEXT_FLAG_NONE);
 
     if (bc_tagged) w = LV_MAX(w, lv_txt_get_width("BC  ...", 7, font, ls, LV_TEXT_FLAG_NONE) + 2 * 6 + 2);
@@ -339,18 +359,36 @@ static void bc_tag(bool on) {
 /* The tag's text, the name cut with dots to fit w px (the label's own dots broke on the colour
  * tag: an empty box in VISION) */
 static void bc_fit(lv_coord_t w) {
-    const lv_font_t *font = lv_obj_get_style_text_font(band_label, 0);
+    const lv_font_t *font = theme_shape.vision ? &sony_36 : lv_obj_get_style_text_font(band_label, 0);
     lv_coord_t       ls = lv_obj_get_style_text_letter_space(band_label, 0);
     size_t           len = strlen(bc), n = len;
     char             s[sizeof(bc) + 8];
+    const char      *t = s;   /* the line that has to fit */
 
     w -= 2 * 6 + 2;   /* the tag's padding and border */
+    snprintf(s, sizeof(s), "BC  %s", bc);
+    if (theme_shape.vision) {
+        /* The big type left "BC  W..." beside the big digits: smaller then, with the name under BC (an open app's name
+         * is over the band's in that type) */
+        if (lv_txt_get_width(s, strlen(s), font, ls, LV_TEXT_FLAG_NONE) > w) {
+            font = &sony_24;
+            t = s + 4;
+        }
+        lv_obj_set_style_text_font(band_label, font, 0);
+    }
     for (;;) {
         snprintf(s, sizeof(s), "BC  %.*s%s", (int)n, bc, n < len ? "..." : "");
-        if (!n || lv_txt_get_width(s, strlen(s), font, ls, LV_TEXT_FLAG_NONE) <= w) break;
+        if (!n || lv_txt_get_width(t, strlen(t), font, ls, LV_TEXT_FLAG_NONE) <= w) break;
         do n--; while (n && (bc[n] & 0xc0) == 0x80);   /* whole UTF-8 letters */
     }
-    lv_label_set_text_fmt(band_label, "#%06x BC#  %s", theme_hex(TC_info), s + 4);
+    if (theme_shape.vision) {
+        bc_tag(n > 0);
+        if (!n) {       /* two frequencies of a split leave no room at all: no box under their digits */
+            lv_label_set_text(band_label, "");
+            return;
+        }
+    }
+    lv_label_set_text_fmt(band_label, t == s ? "#%06x BC#  %s" : "#%06x BC#\n%s", theme_hex(TC_info), s + 4);
 }
 
 /* Single-line layouts: the band or a channel, an open app's name in front, cut with
@@ -508,12 +546,13 @@ static void update_cb(Subject *subj, void *user_data) {
     /* A saved channel takes the band's place only while all five settings match. */
     const char *channel = channels_current_name();
     const char *band = channel ? channel : note[0] && f == note_freq ? note :
-                       bc[0] && !app[0] ? bc : cluster_band_name(cluster_band_of(f));
+                       bc[0] && !app[0] ? bc : strip_band_name(f);
 
     /* The open app in front of the band, so it's clear where the keys go */
     lv_label_set_recolor(band_label, !channel || app[0]);
-    if (theme_shape.deck && !channel) {
-        lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(TC_accent), app);
+    if (theme_shape.deck && !channel) {     /* no amateur band here: the app, a station's tag, FM, AIR, MW or LW */
+        lv_label_set_text_fmt(band_label, "#%06x %s#", theme_hex(app[0] ? TC_accent : TC_text_dim),
+                              app[0] ? app : dial_part_name(f));
     } else if (app[0] && theme_shape.vision) {   /* big type: on two lines, or it ran into the frequency */
         lv_obj_set_style_text_font(band_label, &sony_24, 0);
         lv_label_set_text_fmt(band_label, "#%06x %s#\n%s", theme_hex(TC_accent), app, band);
@@ -606,10 +645,17 @@ static void bc_setting_cb(Subject *subj, void *user_data) {
     update_cb(subj, user_data);
 }
 
+/* The stations around a new locator are there */
+static void local_stations_cb(void) {
+    if (strip) bc_setting_cb(NULL, NULL);
+}
+
 /* The GPS locator (green dot) while there is a fix, else the saved QTH */
 static void qth_update_cb(lv_timer_t *t) {
     (void)t;
     const char *qth = station_qth();
+
+    local_stations_set_place(qth, local_stations_cb);
 
     if (strcmp(lv_label_get_text(qth_label), qth)) {
         lv_label_set_text(qth_label, qth);

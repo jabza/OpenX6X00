@@ -494,7 +494,8 @@ tools/                   screenshots/ (drive.py, grab.py, pull.py), update/ (the
                          tests), itu_region/ (the band plan's Auto region, a host test),
                          data_partition/ (S00adata on fake cards, a host test), channels/ (the
                          web Memories page, a host test), battery/ (the low-battery power-off and
-                         the battery %, a host test), icons/, logo/ and fonts/
+                         the battery %, a host test), local_stations/ (makes the list of FM and
+                         AM stations, and its host tests), icons/, logo/ and fonts/
 assets/                  the logo's fonts and marks
 docs/                    MANUAL.md, THEMES.md, MENUS.md, UPSTREAM_README.md, audit/,
                          screenshots/ (taken by script on an X6200)
@@ -511,7 +512,8 @@ docs/                    MANUAL.md, THEMES.md, MENUS.md, UPSTREAM_README.md, aud
   [ITU region's](tools/itu_region/itu_region_test.c), the [DX cluster bands'](tools/cluster/cluster_bands_test.c),
   the [DATA partition's](tools/data_partition/Makefile), the [channel list's and the web Memories page's](tools/channels/Makefile), the
   [web Backup page's WiFi restore](tools/wifi_restore/Makefile) and [memory slots](tools/backup_restore/Makefile), the
-  [battery readings'](tools/battery/bat_watch_test.c) and the [PC build](host/README.md).
+  [battery readings'](tools/battery/bat_watch_test.c), the [local FM and AM stations'](tools/local_stations/Makefile)
+  and the [PC build](host/README.md).
 
 ## Licences
 
@@ -677,7 +679,9 @@ the screensaver's characters, OFL-1.1, src/fonts/LICENSE-NotoSansCJK-OFL-1.1.txt
 subset: the Chinese language, OFL-1.1, rootfs/usr/share/x6100/fonts/OFL.txt), Share Tech Mono (the Codec
 theme's, OFL-1.1, src/fonts/LICENSE-ShareTechMono-OFL-1.1.txt). The skimmer spots
 come from the Reverse Beacon Network, the broadcast schedule from the EiBi
-list by Eike Bierwirth, and the Propagation app's solar data and band forecast from
+list by Eike Bierwirth, the local FM and AM stations from the FCC's FM Query and AM Query (US public data) and
+Ofcom's technical parameters of broadcast radio transmitters (contains public sector information licensed under the
+Open Government Licence v3.0), and the Propagation app's solar data and band forecast from
 N0NBH (hamqsl.com). The Field Ops reference lists come from POTA, SOTA,
 WWBOTA, cqhota.app, WWFF, TOTA (OK2IH, wwtota.com), the WCA castle list as
 ON4VT keeps it, GMA (gma.rocks) for its mountains, the mills and the lighthouses, and LLOTA

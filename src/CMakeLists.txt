@@ -65,7 +65,7 @@ target_sources(${PROJECT_NAME} PUBLIC
     wefax/quality.c wefax/thumb.c wefax/tilt.c wefax/night.c clock_sync.c clock_rule.c time_station.c
     navtex_window.c navtex/sitorb.c navtex/dsc.c
     dialog_freedv.c freedv_rx.c freedv_text.c freedv_tx.c
-    channel_list.c broadcast_db.c cJSON.c
+    channel_list.c broadcast_db.c local_stations.c cJSON.c
     text_popup.c cw_encoder.c image_level.c start_trace.c card_space.c card_space_notice.c
     cw_beacon.c
     button_bar.cpp button_page.c vol_control.cpp recorder.c

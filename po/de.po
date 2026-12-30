@@ -11895,6 +11895,15 @@ msgstr "KEIN SENDER GEPLANT"
 #: src/screen_main.c
 #, c-format
 msgid ""
+"%.3f %s\n"
+"Local station, by the QTH locator"
+msgstr ""
+"%.3f %s\n"
+"Lokaler Sender, nach dem QTH-Locator"
+
+#: src/screen_main.c
+#, c-format
+msgid ""
 "%.3f kHz     %02d:%02d-%02d:%02d UTC\n"
 "Language: %s     Target: %s\n"
 "ITU: %s     Days: %s"
