@@ -62,6 +62,7 @@ static const key_action_t front_actions[] = {
     {"APP Flights", ACTION_APP_FLIGHTS, "Flights"},
     {"APP HF Air Band", ACTION_APP_AERO, "HF Air\nBand"},
     {"APP CB", ACTION_APP_CB, "CB"},
+    {"APP Broadcasts", ACTION_APP_BROADCASTS, "Broad-\ncasts"},
     {"APP Weather", ACTION_APP_METEO, "Weather"},
     {"APP RX recorder", ACTION_APP_RECORDER, "RX\nrecorder"},
     {"APP SWR Scan", ACTION_APP_SWRSCAN, "SWR Scan"},

@@ -530,6 +530,7 @@ static button_data_t btn_flights = app_btn("Flights", ACTION_APP_FLIGHTS);
 static button_data_t btn_aero = app_btn("HF Air\nBand", ACTION_APP_AERO);
 static button_data_t btn_cb = app_btn("CB", ACTION_APP_CB);
 static button_data_t btn_swl = app_btn("SWL list", ACTION_APP_SWL);
+static button_data_t btn_broadcasts = app_btn("Broad-\ncasts", ACTION_APP_BROADCASTS);
 static button_data_t btn_meteo = app_btn("Weather", ACTION_APP_METEO);
 static button_data_t btn_mail = app_btn("Mail", ACTION_APP_MAIL);
 static button_data_t btn_gps = {.type = BTN_TEXT, .label = "GPS /\nClock", .press = app_press,
@@ -621,7 +622,7 @@ static buttons_page_t page_app_4 = {{&btn_app_p4, &btn_cwkbd, &btn_prop, &btn_sc
 static buttons_page_t page_app_5 = {{&btn_app_p5, &btn_zello, &btn_svx, &btn_allstar, &btn_echolink}};
 static buttons_page_t page_app_6 = {{&btn_app_p6, &btn_cb, &btn_meteo, &btn_dv, &btn_dmr}};
 static buttons_page_t page_app_7 = {{&btn_app_p7, &btn_hfdl, &btn_xota, &btn_cwconsole, &btn_swl}};
-static buttons_page_t page_app_8 = {{&btn_app_p8, &btn_flights, &btn_aero, &btn_mail}};
+static buttons_page_t page_app_8 = {{&btn_app_p8, &btn_flights, &btn_aero, &btn_mail, &btn_broadcasts}};
 
 static buttons_page_t page_key_1 = {{&btn_key_p1, &btn_key_speed, &btn_key_vol, &btn_key_train, &btn_key_tone}};
 static buttons_page_t page_key_2 = {{&btn_key_p2, &btn_key_mode, &btn_iambic, &btn_qsk, &btn_ratio}};
@@ -661,7 +662,7 @@ static const struct {
     {&btn_zello, APPID_ZELLO},      {&btn_svx, APPID_SVX},           {&btn_allstar, APPID_ALLSTAR},      {&btn_echolink, APPID_ECHOLINK},
     {&btn_cb, APPID_CB},            {&btn_meteo, APPID_METEO},       {&btn_dv, APPID_DV},                {&btn_dmr, APPID_DMR},
     {&btn_hfdl, APPID_HFDL},        {&btn_xota, APPID_XOTA},         {&btn_cwconsole, APPID_CW_CONSOLE}, {&btn_swl, APPID_SWL},
-    {&btn_flights, APPID_FLIGHTS},  {&btn_aero, APPID_AERO},         {&btn_mail, APPID_MAIL},
+    {&btn_flights, APPID_FLIGHTS},  {&btn_aero, APPID_AERO},         {&btn_mail, APPID_MAIL},         {&btn_broadcasts, APPID_BROADCASTS},
 };
 
 #define APP_BTNS  ARRAY_SIZE(app_btns)
@@ -869,7 +870,7 @@ static char app_page_names[APP_PAGES][16];
 
 static size_t app_pages_fill() {
     uint8_t  order[APP_BTNS], left[APP_BTNS];
-    uint32_t out = apps_menu_hidden();      /* the apps taken out */
+    uint64_t out = apps_menu_hidden();      /* the apps taken out */
 
     for (size_t i = 0; i < APP_BTNS; i++) order[i] = (uint8_t)app_btns[i].id;
 

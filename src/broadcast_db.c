@@ -327,6 +327,18 @@ const broadcast_match_t *broadcast_db_on_air_at(size_t index, const struct tm *u
     return on_air(st, utc) ? &st->m : NULL;
 }
 
+const broadcast_match_t *broadcast_db_entry(size_t i) {
+    return &list[i].m;
+}
+
+uint8_t broadcast_db_weekdays(size_t i) {
+    return list[i].wdays;
+}
+
+bool broadcast_db_on_air(size_t i, const struct tm *utc) {
+    return on_air(&list[i], utc);
+}
+
 size_t broadcast_db_find_matches(int32_t freq_hz, int tolerance_hz, broadcast_match_t *out, size_t max) {
     time_t      now = time(NULL);
     struct tm   utc;

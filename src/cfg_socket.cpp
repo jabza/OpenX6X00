@@ -369,13 +369,13 @@ static int tx_own_fields(char *buf, size_t size) {
 
 /* LVGL thread, the socket's thread waiting: the hidden apps' set (a text setting is not read from another thread) */
 static void apps_hidden_cb(void *arg) {
-    *(uint32_t *)arg = apps_hidden_parse(cfg_sm.p_apps_hidden.get().c_str());
+    *(uint64_t *)arg = apps_hidden_parse(cfg_sm.p_apps_hidden.get().c_str());
 }
 
 /* ',"apps":[["modes","Modes",0],...]': the apps that can be hidden, in the APP grid's order, 1 for a hidden one.
  * Nothing when it would not fit whole or the GUI thread does not answer: the page then shows no Apps card */
 static int apps_fields(char *buf, size_t size) {
-    uint32_t hidden = 0;
+    uint64_t hidden = 0;
     size_t   need = 16;
     int      l;
 

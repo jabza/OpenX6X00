@@ -44,12 +44,13 @@ static const struct {
     [APPID_AERO]        = {"aero", "HF Air Band"},
     [APPID_HFDL]     = {"hfdl", "HFDL"},
     [APPID_CB]          = {"cb", "CB"},
+    [APPID_BROADCASTS]  = {"broadcasts", "Broadcasts"},
     [APPID_METEO]       = {"weather", "Weather"},
     [APPID_SWL]         = {"swl", "SWL list"},
     [APPID_SETTINGS]    = {"settings", "Settings"},
 };
 
-_Static_assert(APPID_COUNT <= 32, "the hidden set is 32 bits");
+_Static_assert(APPID_COUNT <= 64, "the hidden set is 64 bits");
 
 static bool known(int id) {
     return id >= 0 && id < APPID_COUNT;
@@ -74,17 +75,17 @@ int apps_list_find(const char *key) {
     return -1;
 }
 
-bool apps_hidden_has(uint32_t hidden, int id) {
-    return apps_list_can_hide(id) && (hidden >> id & 1u);
+bool apps_hidden_has(uint64_t hidden, int id) {
+    return apps_list_can_hide(id) && (hidden >> id & 1);
 }
 
-uint32_t apps_hidden_set(uint32_t hidden, int id, bool hide) {
+uint64_t apps_hidden_set(uint64_t hidden, int id, bool hide) {
     if (!apps_list_can_hide(id)) return hidden;
-    return hide ? hidden | 1u << id : hidden & ~(1u << id);
+    return hide ? hidden | UINT64_C(1) << id : hidden & ~(UINT64_C(1) << id);
 }
 
-uint32_t apps_hidden_parse(const char *text) {
-    uint32_t hidden = 0;
+uint64_t apps_hidden_parse(const char *text) {
+    uint64_t hidden = 0;
 
     while (text && *text) {
         size_t len = strcspn(text, ", \t\r\n");
@@ -101,7 +102,7 @@ uint32_t apps_hidden_parse(const char *text) {
     return hidden;
 }
 
-void apps_hidden_format(uint32_t hidden, char *out, size_t size) {
+void apps_hidden_format(uint64_t hidden, char *out, size_t size) {
     size_t l = 0;
 
     if (!size) return;
@@ -113,7 +114,7 @@ void apps_hidden_format(uint32_t hidden, char *out, size_t size) {
     }
 }
 
-int apps_shown(const uint8_t *order, int n, uint32_t hidden, uint8_t *out) {
+int apps_shown(const uint8_t *order, int n, uint64_t hidden, uint8_t *out) {
     int shown = 0;
 
     for (int i = 0; i < n; i++) {
@@ -127,7 +128,7 @@ int apps_pages(int shown, int per) {
     return (shown + per - 1) / per;
 }
 
-int apps_page_app(const uint8_t *order, int n, uint32_t hidden, int per, int page, int slot) {
+int apps_page_app(const uint8_t *order, int n, uint64_t hidden, int per, int page, int slot) {
     int shown = 0, pages, want;
 
     if (page < 0 || slot < 0 || slot >= per) return -1;

@@ -22,8 +22,8 @@ struct broadcast_match {
     char    language[50];               /* Lng column */
     char    target[63];                 /* Target column, the area served */
     char    days[60];                   /* EiBi's Days column, empty: every day */
-    char    itu[50];                    /* ITU column, country of the transmitter */
-    char    remarks[136];               /* Remarks column */
+    char    itu[50];                    /* ITU column, the broadcaster's own country */
+    char    remarks[136];               /* Remarks column, "/OMA-a": the transmitter is in another one, Oman here */
 };
 typedef struct broadcast_match broadcast_match_t;
 
@@ -39,5 +39,13 @@ const broadcast_match_t *broadcast_db_on_air_at(size_t index, const struct tm *u
 
 /* The stations on air now (UTC day, time and season) within tolerance_hz of freq_hz, at most max */
 size_t broadcast_db_find_matches(int32_t freq_hz, int tolerance_hz, broadcast_match_t *out, size_t max);
+
+/* The whole list, for one that browses it (broadcasts.c), of broadcast_db_count() entries: the i-th as the file has
+ * them, its weekdays (bit 0 Sunday .. bit 6 Saturday), and whether it is on air at utc. An entry is good until the
+ * next broadcast_db_init(), the update of the list in Settings: broadcast_db_revision() tells */
+const broadcast_match_t *broadcast_db_entry(size_t i);
+uint8_t broadcast_db_weekdays(size_t i);
+struct tm;
+bool broadcast_db_on_air(size_t i, const struct tm *utc);
 
 #endif /* X6100_BROADCAST_DB_H */

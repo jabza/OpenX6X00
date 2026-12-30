@@ -9,12 +9,12 @@
  *  app of a later version, a typing error); "settings" is never taken; the text written back is in the apps' order
  *  and reads back as the same set, whole names only when the room is short. An app added later: a setting written
  *  before it existed does not name it, so it is shown. Hiding and showing one app leaves the others as they were.
- *  The pages: the APP bar's 31 buttons on eight pages as the manual has them; with apps hidden the others close
+ *  The pages: the APP bar's 32 buttons on eight pages as the manual has them; with apps hidden the others close
  *  up in the same order on fewer pages, no gap before the last page's end; all but Settings hidden leaves one page
  *  with Frequency and Settings; a page past the last has the last one's apps.
  *
  *  The sources are read too: the APP grid's table (src/apps_menu.c) names every app once, and the bar's (src/
- *  button_bar.cpp) the 31 of this test's order once and no other. The web Display page has no list of its own: it
+ *  button_bar.cpp) the 32 of this test's order once and no other. The web Display page has no list of its own: it
  *  shows the radio's (tools/apps_web).
  *
  *    apps_hide_test <src dir>
@@ -37,8 +37,8 @@ static void check(bool ok, const char *what) {
     }
 }
 
-static uint32_t bit(int id) {
-    return 1u << id;
+static uint64_t bit(int id) {
+    return UINT64_C(1) << id;
 }
 
 /* The APP button pages' order, as button_bar.cpp's app_btns[] and the manual's table. APPID_COUNT is the
@@ -51,12 +51,12 @@ static const uint8_t bar[] = {
     APPID_ZELLO,    APPID_SVX,         APPID_ALLSTAR,   APPID_ECHOLINK,
     APPID_CB,       APPID_METEO,       APPID_DV,        APPID_DMR,
     APPID_HFDL,     APPID_XOTA,        APPID_CW_CONSOLE, APPID_SWL,
-    APPID_FLIGHTS,  APPID_AERO,        APPID_MAIL,
+    APPID_FLIGHTS,  APPID_AERO,        APPID_MAIL,       APPID_BROADCASTS,
 };
 
 #define BAR_N ((int)(sizeof(bar) / sizeof(bar[0])))
 
-static int at(uint32_t hidden, int page, int slot) {
+static int at(uint64_t hidden, int page, int slot) {
     return apps_page_app(bar, BAR_N, hidden, APPS_PER_PAGE, page, slot);
 }
 
@@ -96,7 +96,8 @@ static void sources(const char *src) {
         "APPID_CW_CONSOLE", "APPID_CW_KBD",  "APPID_MAIL",      "APPID_GPS",        "APPID_SCREEN_REC", "APPID_WALKIE",
         "APPID_BIRDIE",  "APPID_IRADIO",    "APPID_ZELLO",      "APPID_SVX",
         "APPID_ALLSTAR", "APPID_ECHOLINK",  "APPID_DMR",        "APPID_DV",
-        "APPID_FLIGHTS", "APPID_AERO",      "APPID_HFDL", "APPID_CB",         "APPID_METEO",  "APPID_SWL", "APPID_SETTINGS",
+        "APPID_FLIGHTS", "APPID_AERO",      "APPID_HFDL", "APPID_CB",         "APPID_BROADCASTS", "APPID_METEO",
+        "APPID_SWL", "APPID_SETTINGS",
         "APPID_COUNT",
     };
     char *grid = slurp(src, "apps_menu.c"), *bar_src = slurp(src, "button_bar.cpp");
@@ -143,7 +144,7 @@ static void sources(const char *src) {
 int main(int argc, char **argv) {
     char     text[APPS_HIDDEN_LEN], small[16];
     uint8_t  out[APPID_COUNT];
-    uint32_t hidden, all = 0;
+    uint64_t hidden, all = 0;
 
     /* The apps */
     for (int id = 0; id < APPID_COUNT; id++) {
@@ -217,8 +218,8 @@ int main(int argc, char **argv) {
     check(apps_hidden_set(hidden, APPID_COUNT, true) == hidden && apps_hidden_set(hidden, -1, true) == hidden, "an id that is none hidden");
 
     /* The pages: nothing hidden */
-    check(BAR_N == 31 && apps_shown(bar, BAR_N, 0, out) == BAR_N && !memcmp(out, bar, sizeof(bar)), "nothing hidden: all 31 in order");
-    check(apps_pages(BAR_N, APPS_PER_PAGE) == 8, "31 buttons on eight pages");
+    check(BAR_N == 32 && apps_shown(bar, BAR_N, 0, out) == BAR_N && !memcmp(out, bar, sizeof(bar)), "nothing hidden: all 32 in order");
+    check(apps_pages(BAR_N, APPS_PER_PAGE) == 8, "32 buttons on eight pages");
     check(at(0, 0, 0) == APPID_MODES && at(0, 0, 2) == APPID_COUNT && at(0, 0, 3) == APPID_RECORDER, "APP 1:8");
     check(at(0, 1, 0) == APPID_SWRSCAN && at(0, 1, 1) == APPID_SETTINGS && at(0, 1, 3) == APPID_FIELD, "APP 2:8");
     check(at(0, 2, 3) == APPID_SCREEN_REC && at(0, 3, 0) == APPID_CW_KBD && at(0, 4, 0) == APPID_ZELLO, "APP 3:8 to 5:8");
@@ -227,27 +228,27 @@ int main(int argc, char **argv) {
     check(at(0, 6, 0) == APPID_HFDL && at(0, 6, 1) == APPID_XOTA && at(0, 6, 2) == APPID_CW_CONSOLE &&
           at(0, 6, 3) == APPID_SWL, "APP 7:8");
     check(at(0, 7, 0) == APPID_FLIGHTS && at(0, 7, 1) == APPID_AERO && at(0, 7, 2) == APPID_MAIL &&
-          at(0, 7, 3) == -1, "APP 8:8");
-    check(at(apps_hidden_parse("flights,aero,mail"), 7, 3) == APPID_SWL, "hiding page eight leaves seven pages");
+          at(0, 7, 3) == APPID_BROADCASTS, "APP 8:8");
+    check(at(apps_hidden_parse("flights,aero,mail,broadcasts"), 7, 3) == APPID_SWL, "hiding page eight leaves seven pages");
     check(at(apps_hidden_parse("xota"), 6, 1) == APPID_CW_CONSOLE, "hiding Hunter: the Console second on APP 7:8");
 
     /* Hidden: the others close up, in order */
     hidden = apps_hidden_parse("cluster");
-    check(apps_shown(bar, BAR_N, hidden, out) == 30 && out[0] == APPID_MODES && out[1] == APPID_COUNT, "Cluster hidden: Frequency second");
+    check(apps_shown(bar, BAR_N, hidden, out) == 31 && out[0] == APPID_MODES && out[1] == APPID_COUNT, "Cluster hidden: Frequency second");
     check(at(hidden, 0, 1) == APPID_COUNT && at(hidden, 0, 3) == APPID_SWRSCAN && at(hidden, 1, 0) == APPID_SETTINGS,
           "Cluster hidden: SWR Scan fourth");
-    check(apps_pages(30, APPS_PER_PAGE) == 8 && at(hidden, 5, 2) == APPID_DMR && at(hidden, 5, 3) == APPID_HFDL &&
+    check(apps_pages(31, APPS_PER_PAGE) == 8 && at(hidden, 5, 2) == APPID_DMR && at(hidden, 5, 3) == APPID_HFDL &&
           at(hidden, 6, 0) == APPID_XOTA && at(hidden, 6, 1) == APPID_CW_CONSOLE && at(hidden, 6, 2) == APPID_SWL &&
-          at(hidden, 6, 3) == APPID_FLIGHTS && at(hidden, 7, 1) == APPID_MAIL && at(hidden, 7, 2) == -1,
-          "30 buttons: seven full pages and two buttons");
-    hidden = apps_hidden_parse("swrscan,cwtrainer,screenrec,walkie,birdie,iradio,zello,svx,allstar,echolink,dmr,dv,flights,aero,hfdl,cb,xota,swl");
-    check(apps_shown(bar, BAR_N, hidden, out) == 15 && apps_pages(15, APPS_PER_PAGE) == 4, "18 hidden, 16 of them on the bar: 15 on four pages");
+          at(hidden, 6, 3) == APPID_FLIGHTS && at(hidden, 7, 1) == APPID_MAIL && at(hidden, 7, 2) == APPID_BROADCASTS && at(hidden, 7, 3) == -1,
+          "31 buttons: seven full pages and three buttons");
+    hidden = apps_hidden_parse("swrscan,cwtrainer,screenrec,walkie,birdie,iradio,zello,svx,allstar,echolink,dmr,dv,flights,aero,hfdl,cb,xota,swl,broadcasts");
+    check(apps_shown(bar, BAR_N, hidden, out) == 15 && apps_pages(15, APPS_PER_PAGE) == 4, "19 hidden, 17 of them on the bar: 15 on four pages");
     check(at(hidden, 0, 0) == APPID_MODES && at(hidden, 0, 1) == APPID_CLUSTER && at(hidden, 0, 2) == APPID_COUNT &&
           at(hidden, 0, 3) == APPID_RECORDER, "15 left: page 1");
     check(at(hidden, 3, 0) == APPID_METEO && at(hidden, 3, 1) == APPID_CW_CONSOLE && at(hidden, 3, 2) == APPID_MAIL && at(hidden, 3, 3) == -1, "15 left: page 4");
     /* no gap: on every page in use every place before the first empty one has an app, and only the last has empty ones */
-    for (uint32_t h = 0; h < 4096; h++) {
-        uint32_t set = (h * 2654435761u) & all;     /* 4096 sets spread over the apps */
+    for (uint64_t h = 0; h < 4096; h++) {
+        uint64_t set = (h * UINT64_C(11400714819323198485)) & all;     /* 4096 sets spread over the apps */
         int      n = apps_shown(bar, BAR_N, set, out), pages = apps_pages(n, APPS_PER_PAGE), k = 0;
         bool     ok = pages >= 1 && pages <= 8 && n >= 1;
 
@@ -268,7 +269,7 @@ int main(int argc, char **argv) {
     check(apps_shown(bar, BAR_N, all, out) == 2 && out[0] == APPID_COUNT && out[1] == APPID_SETTINGS, "everything hidden");
     check(apps_pages(2, APPS_PER_PAGE) == 1 && at(all, 0, 0) == APPID_COUNT && at(all, 0, 1) == APPID_SETTINGS &&
           at(all, 0, 2) == -1, "one page with Frequency and Settings");
-    check(at(all, 3, 0) == APPID_COUNT && at(all, 5, 1) == APPID_SETTINGS, "a page that is gone does not have the last one's buttons");
+    check(at(all, 3, 0) == APPID_COUNT && at(all, 6, 1) == APPID_SETTINGS, "a page that is gone does not have the last one's buttons");
     check(apps_pages(0, APPS_PER_PAGE) == 1 && apps_pages(4, APPS_PER_PAGE) == 1 && apps_pages(5, APPS_PER_PAGE) == 2, "the pages of 0, 4, 5 apps");
     check(at(0, -1, 0) == -1 && at(0, 0, -1) == -1 && at(0, 0, APPS_PER_PAGE) == -1, "a place that is none has an app");
 

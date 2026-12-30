@@ -21,7 +21,7 @@ Settings. Button and option names are written as the radio shows them.
 - [Transmitting](#transmitting): [amateur bands only](#amateur-bands-only), [no TX without data from the base](#no-tx-without-data-from-the-base), [TX shift](#tx-shift), [QO-100](#qo-100), [transverter TX power limit](#transverter-tx-power-limit), [SWR scan and the tuner](#swr-scan-and-the-tuner), [TUNE for an external tuner](#tune-for-an-external-tuner), [digital-mode TX level](#digital-mode-tx-level), [recording voice messages](#recording-voice-messages), [ALC in CW](#alc-in-cw), [PA bias](#pa-bias-x6200), [register 32](#register-32-x6200)
 - [Digital modes](#digital-modes): [opening a mode](#opening-a-mode), [FT8 and FT4](#ft8-and-ft4), [JS8](#js8) ([GhostNet](#ghostnet)), [WSPR](#wspr) ([band hopping](#band-hopping)), [SSTV, WeFax and NavTex](#sstv-wefax-and-navtex), [RADE (FreeDV)](#rade-freedv), [PSK31, PSK63 and Olivia](#psk31-psk63-and-olivia), [Feld Hell](#feld-hell), [JTTY](#jtty), [ALE](#ale), [frequencies of PSK, Olivia and JTTY](#frequencies-of-psk-olivia-and-jtty), [text log of the keyboard modes](#text-log-of-the-keyboard-modes), [RTTY](#rtty), [WeFax TX](#wefax-tx)
 - [CW](#cw): [CW decoder](#cw-decoder), [CW from the keyboard](#cw-from-the-keyboard), [CW Keyboard](#cw-keyboard), [CW Console](#cw-console), [USB paddle](#usb-paddle), [SmartCW](#smartcw), [CW messages](#cw-messages) ([beacon](#cw-beacon), [QRSS](#qrss), [Opera](#opera)), [CW Trainer](#cw-trainer)
-- [Apps](#apps): [DX Cluster](#dx-cluster), [xOTA Hunter](#xota-hunter), [Field Ops (SOTA / POTA)](#field-ops-sota--pota), [Bands](#bands), [Propagation](#propagation), [GPS / Clock](#gps--clock), [Channels](#channels), [SWL list](#swl-list), [Scanner](#scanner), [HF Air Band](#hf-air-band), [HFDL](#hfdl), [CB](#cb), [Flights](#flights), [Internet radio](#internet-radio), [Zello](#zello), [SVXConnect](#svxconnect), [AllStarLink](#allstarlink), [EchoLink](#echolink), [D-Star/Fusion](#d-starfusion), [DMR](#dmr), [Weather](#weather)
+- [Apps](#apps): [DX Cluster](#dx-cluster), [xOTA Hunter](#xota-hunter), [Field Ops (SOTA / POTA)](#field-ops-sota--pota), [Bands](#bands), [Propagation](#propagation), [GPS / Clock](#gps--clock), [Channels](#channels), [SWL list](#swl-list), [Scanner](#scanner), [HF Air Band](#hf-air-band), [HFDL](#hfdl), [CB](#cb), [Broadcasts](#broadcasts), [Flights](#flights), [Internet radio](#internet-radio), [Zello](#zello), [SVXConnect](#svxconnect), [AllStarLink](#allstarlink), [EchoLink](#echolink), [D-Star/Fusion](#d-starfusion), [DMR](#dmr), [Weather](#weather)
 - [Bluetooth](#bluetooth): [headphones](#bluetooth-headphones), [CAT](#bluetooth-cat), [TCI over Bluetooth](#tci-over-bluetooth), [a PC on Bluetooth](#a-pc-on-bluetooth)
 - [Speech](#speech)
 - [Themes](#themes)
@@ -320,7 +320,7 @@ With all apps visible, the APP button opens eight pages of apps and tools.
 | APP 5:8 | Zello, SVXConnect, AllStarLink, EchoLink |
 | APP 6:8 | CB, Weather, D-Star/Fusion, DMR |
 | APP 7:8 | HFDL, xOTA Hunter, CW Console, SWL list |
-| APP 8:8 | Flights, HF Air Band, Mail |
+| APP 8:8 | Flights, HF Air Band, Mail, Broadcasts |
 
 **Frequency** (F4 on APP 1:8) opens the same MHz entry box as F-INP on the
 hand mic or `f` on a keyboard when the frequency is unlocked. It stays on
@@ -3433,12 +3433,12 @@ the APP button pages has a switch, in the grid's order: Modes, Cluster, xOTA Hun
 Field Ops, Bands, Propagation, Channels, Scanner, SWR Scan, Recorder, CW Trainer,
 CW Console, CW Keyboard, Mail, GPS / Clock, Screen Rec, Walkie, Birdie Cal, Web radio
 (the Internet radio), Zello, SVXConnect, AllStarLink, EchoLink, DMR, D-Star/Fusion, Flights, HF Air Band, HFDL, CB,
-Weather and SWL list. All are on by default.
+Broadcasts, Weather and SWL list. All are on by default.
 
 - A switch off takes its app out of the APP grid and off the APP button
   pages, at once. The others close up, in the order they had: no empty tile
   and no empty button in between, and a page fewer when a page's worth is
-  hidden (31 buttons on eight pages, 28 on seven, 24 on six, 20 on five, `APP 1:5` to `APP 5:5`).
+  hidden (32 buttons on eight pages, 28 on seven, 24 on six, 20 on five, `APP 1:5` to `APP 5:5`).
 - Only the menus change. A key you gave to the app in Settings > Keys
   still opens it, and so does anything else that opens it directly. An app that is running goes on, and
   so does what it has under way: a recording, a screen recording, Winlink
@@ -8297,6 +8297,74 @@ as the plans number them.
   under your licence.
 - FT8 and FT4 with a CB callsign (26AT101), as WSJT-CB works them: see CB
   callsigns under [FT8 and FT4](#ft8-and-ft4).
+
+### Broadcasts
+
+APP > Broadcasts (APP 8:8, the Broadcasts tile of the APP grid, or a
+long-press action): the broadcast stations as a list, to find one by its name
+and tune it with a press. List (F1) goes between its two halves: **Local**,
+the FM and medium wave stations around you, and **Global**, the stations of
+the world on medium and short wave. The app opens on the one you used last,
+the first time on Local.
+
+- The MFK moves along the list; a press or a tap tunes the station chosen, a
+  finger scrolls. In a list of 50 rows or more a quick turn of the MFK goes 3
+  and then 10 rows a step. The line under the list has the details of the row
+  and, on the right, its place ("17 of 304 stations"). The station the radio
+  is on is marked.
+- The mode comes with the station: WFM on FM, AM on medium and short wave
+  (SAM stays when the radio is in it), USB, LSB or CW for those the list has
+  in that mode.
+- Save channel (F5): the station the radio is on into the
+  [Channels](#channels) app, under its name.
+- Inside a country or a station F1 is **Back**. Back and ESC go one step up,
+  to the row you came from; ESC in the first list closes the app. The radio
+  stays on the station.
+
+**Local.** The stations around your locator (Settings > General > STATION >
+QTH locator, or a GPS fix), the strongest first, with bars for how well each
+arrives: strong, good, fair or weak. A programme with several transmitters is
+there with the best one and those not much weaker. It is the
+estimate of the [local stations](#local-stations) on the frequency strip, with
+the same limits, and has the same two countries: the United Kingdom and the
+United States. Elsewhere, and without a locator, the list says so and Global
+is the one to use. Filter (F2): All, FM or MW (medium wave, 525 to 1705 kHz).
+The X6100 has no FM broadcast reception: it shows medium wave only.
+
+**Global.** The stations of the broadcast list (EiBi, Settings > Info >
+Broadcast list), from A to Z: name, frequency, and the flag and name of its
+country, with a dot when it is on the air now. The country is the
+broadcaster's own, wherever the transmitter is.
+
+- One row is one station. "+3" behind the frequency means three more: a press
+  opens them all, each with its hours (UTC), its days when it is not daily,
+  language, target area, the flag of the country it is sent from and its metre
+  band. A press there tunes. A station with one frequency is tuned at once.
+- The frequency in the station's row is one on the air now, if there is one:
+  of several, the one meant for the area nearest to your locator, or the
+  lowest without one. It is a hint, not a forecast of what you will hear.
+- "from Oman" in the line under the list: that frequency is sent from a
+  transmitter in Oman, not in the station's own country.
+- Filter (F2): All, MW (medium wave) or SW (short wave, up to 30 MHz).
+- Show (F3): On air, only what is on the air now, or All. The list follows the
+  clock (see [GPS / Clock](#gps--clock)); its time is on the right above the
+  list. A station not on the air is grey, and can be tuned all the same.
+- Group (F4): Off, the one list of all stations, or Country: the countries from
+  A to Z with their flags and how many stations each has. A press opens the
+  country's stations, those on the air first. Changing it keeps the place: the
+  station's country, and back to the station. Filter and Show count in both.
+- The list has utility stations too, not only broadcasters: weather for
+  aircraft (VOLMET), coastal radio, time signals. Flags stand for countries;
+  "Clandestine", "Not identified" and "International waters" have none.
+
+List, Filter, Show and Group are kept, also through switching off. Show and
+Group are greyed on Local.
+
+Some broadcasters send inside an amateur band (7.2 to 7.3 and 3.9 to 4 MHz).
+After listening to one, the band goes back to the frequency and mode it had
+once you leave it, unless you tuned on from there. The app never transmits and
+does not tune while the radio does. PTT works as anywhere: outside the amateur
+bands it is refused (see [Amateur bands only](#amateur-bands-only)).
 
 ### Flights
 
