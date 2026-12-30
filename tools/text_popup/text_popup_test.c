@@ -99,6 +99,8 @@ uint16_t radio_change_vol(int16_t df) {
     return 0;
 }
 
+theme_shape_t theme_shape;                 /* not Matrix: its keyboard has colours of its own */
+
 uint32_t theme_hex(theme_color_t c) {
     return c == TC_text ? TEXT : 0x000000;
 }

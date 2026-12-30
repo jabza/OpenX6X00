@@ -26,4 +26,5 @@ static struct {
         p_nb, p_nr, p_rfgain, p_rit, p_squelch, p_volume, p_xit;
     Parameter<float> p_pwr;
     void             cfg_band_vfo_copy() {}
+    void             vfo_select(int32_t vfo) { p_band_current_vfo.set(vfo); }
 } cfg_sm;

@@ -75,6 +75,11 @@ radio_qso_t radio_qso(int32_t tx_hz) {  /* not on QO-100 (#394) */
     return (radio_qso_t){.tx_hz = tx_hz, .sat = ""};
 }
 
+theme_shape_t theme_shape;                 /* not Matrix: its keyboard has colours of its own */
+
+int sdr_selected(void) { return 0; }       /* no web SDR: sdr.c, sdr_ui.c */
+bool sdr_ui_open(void) { return false; }
+
 uint32_t theme_hex(theme_color_t c) {
     (void)c;
     return 0xffffff;
