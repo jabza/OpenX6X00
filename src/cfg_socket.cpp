@@ -40,6 +40,12 @@
  *                                                        saved identity and the locator of station_position()
  *    {"cmd":"station_pos","lat":..,"lon":..,"acc":m}  -> as station_get. Update only the Field Ops phone fix, as the
  *                                                        Panel's "pos" does. Accuracy optional. Refused during TX
+ *    {"cmd":"rx_get"}, {"cmd":"rx_set",...}, {"cmd":"rx_spectrum"}, {"cmd":"rx_broadcasts",...}, {"cmd":"rx_spots",...},
+ *    {"cmd":"rx_ft8",...}                             the web server's MCP server for Claude, receive only: mcp_radio.h
+ *                                                        has the fields. rx_set answers as rx_get, with what is now
+ *    {"cmd":"mcp_pair"}                               -> {"t":"mcp_pair","wait":s}: a pair code on the radio's screen
+ *                                                        (0), or none for s seconds yet
+ *    {"cmd":"mcp_pair","code":"123456","who":ip}      -> {"t":"ok"} or {"t":"err",...}: the code typed on the page
  *  The values are checked here and applied on the LVGL thread through the scheduler, as the
  *  Settings pages apply them.
  *
@@ -70,11 +76,13 @@ extern "C" {
     #include "countries.h"
     #include "digi_freqs.h"
     #include "gps.h"
+    #include "mcp_radio.h"
     #include "i18n.h"
     #include "meteo.h"
     #include "params/params.h"
     #include "qth/qth.h"
     #include "radio.h"
+    #include "remote_server.h"
     #include "scheduler.h"
     #include "screen_idle.h"
     #include "screen_light.h"
@@ -876,6 +884,60 @@ static void keys_request(void *arg) {
     j.reply += '\n';
 }
 
+/* The MCP server's questions (mcp_radio.h), on the LVGL thread but the spectrum, whose bins this thread copies */
+struct mcp_job {
+    const char *cmd;
+    cJSON      *req;
+    cJSON      *reply;
+    const char *error;
+};
+
+static void mcp_request_cb(void *arg) {
+    mcp_job &j = *(mcp_job *)arg;
+
+    if (!strcmp(j.cmd, "rx_set") && (j.error = mcp_radio_set(j.req)))
+        return;
+    if (!strcmp(j.cmd, "rx_get") || !strcmp(j.cmd, "rx_set"))
+        j.reply = mcp_radio_state();
+    else if (!strcmp(j.cmd, "rx_broadcasts"))
+        j.reply = mcp_radio_broadcasts(j.req, &j.error);
+    else if (!strcmp(j.cmd, "rx_spots"))
+        j.reply = mcp_radio_spots(j.req);
+    else if (!strcmp(j.cmd, "rx_ft8"))
+        j.reply = mcp_radio_ft8(j.req);
+}
+
+static const char *mcp_request(const char *cmd, cJSON *req, std::string &reply) {
+    mcp_job j{cmd, req, nullptr, nullptr};
+
+    if (!strcmp(cmd, "rx_spectrum"))
+        j.reply = mcp_radio_spectrum(&j.error);
+    else if (!scheduler_call(mcp_request_cb, &j))
+        return "Busy, try again";
+    char *text = j.reply ? cJSON_PrintUnformatted(j.reply) : nullptr;
+    cJSON_Delete(j.reply);
+    if (!text)
+        return j.error ? j.error : "Unknown command";
+    reply = text;
+    free(text);
+    reply += '\n';
+    return nullptr;
+}
+
+/* The pair code of the browser remote for the Claude page: shown, or the one typed there looked at */
+static const char *mcp_pair(cJSON *req, char *buf, size_t size, int *l) {
+    cJSON *code = cJSON_GetObjectItemCaseSensitive(req, "code"), *who = cJSON_GetObjectItemCaseSensitive(req, "who");
+
+    if (code) {
+        if (!cJSON_IsString(code) || strlen(code->valuestring) != 6)
+            return "The code has six digits";
+        return remote_server_pair_check(code->valuestring, cJSON_IsString(who) ? who->valuestring : "Claude page")
+                   ? nullptr : "Wrong or expired code";
+    }
+    *l = snprintf(buf, size, "{\"t\":\"mcp_pair\",\"wait\":%d}\n", remote_server_pair_show());
+    return nullptr;
+}
+
 /* The answer to one request line */
 static std::string handle_line(const char *line) {
     char out[OUT_SIZE];
@@ -929,6 +991,10 @@ static std::string handle_line(const char *line) {
         l = wavelog_cat_state(out, size);
     } else if (!strcmp(name->valuestring, "tune")) {
         err = tune(req);
+    } else if (!strncmp(name->valuestring, "rx_", 3)) {
+        err = mcp_request(name->valuestring, req, reply);
+    } else if (!strcmp(name->valuestring, "mcp_pair")) {
+        err = mcp_pair(req, out, size, &l);
     } else if (!strcmp(name->valuestring, "pos_get")) {
         err = pos_get(out, size, &l);
     } else if (!strcmp(name->valuestring, "readiness_get")) {

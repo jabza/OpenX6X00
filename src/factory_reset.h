@@ -25,9 +25,10 @@
  *  (remote_sessions.conf), what was measured or downloaded (birdies.txt, battery_model.json, ale_lqa.txt,
  *  broadcast.csv, conditions.txt), the own TX list (tx_ranges.conf: the choice of list is a setting,
  *  reset), and the network and the accounts: the radio's name (hostname.conf), the Network page's
- *  own names (own_names.conf), Tailscale (tailscale.conf, tailscale/), Winlink (winlink.conf,
- *  winlink/), the upload accounts (field/), the SvxLink repeater's reflector and certificate
- *  (repeater/), https/ and device_id. The WiFi networks and the SSH keys
+ *  own names (own_names.conf), Tailscale (tailscale.conf, tailscale/), Cloudflare Tunnel
+ *  (tunnel.conf, cloudflared/), Winlink (winlink.conf, winlink/), the upload accounts (field/),
+ *  the SvxLink repeater's reflector and certificate (repeater/), https/ and device_id. The WiFi
+ *  networks and the SSH keys
  *  are not on /mnt but on the system partition (S04restore_backup_config keeps their copy in
  *  backups/, for a rewritten card): a reset leaves them, unless its WiFi choice deletes the WiFi
  *  networks too (factory_reset_wifi below).
@@ -46,6 +47,7 @@ static const char *const factory_reset_files[] = {
     "tci.conf",             /* TCI server */
     "wfview.conf", "wfview.conf.tmp", /* wfview switch and credentials */
     "tci_allowed.conf",     /* the TCI clients allowed to transmit: each asks again (#257) */
+    "mcp.json", "mcp.json.tmp",       /* Claude's access and its keys (mcp_radio.h) */
     "remote.conf",          /* the browser remote: on, at its port 50002 (#257) */
     "tz.conf",              /* time zone */
     "ft8lib_min_score.txt", /* FT8 decoder threshold */

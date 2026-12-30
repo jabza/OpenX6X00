@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "broadcast_db.h"
 #include "local_stations.h"
 
 #include <stdbool.h>
@@ -124,6 +125,12 @@ int bc_time_flag(const bc_time_t *t);
 const char *bc_time_station(const bc_time_t *t);
 /* What a listener takes for it: AM, CW and USB where the list says so or the station is a utility one */
 bc_mode_t bc_time_mode(const bc_time_t *t);
+
+/* The same of one line of the list (broadcast_db_entry), whether the lists above are open or not: its languages and
+ * target, its mode, and the country it is sent from */
+void bc_line_texts(const broadcast_match_t *m, char *languages, size_t lsize, char *target, size_t tsize);
+bc_mode_t bc_line_mode(const broadcast_match_t *m);
+const char *bc_line_country(const broadcast_match_t *m);
 
 /* The metre band of a short wave broadcast, 49 for 5900-6200 kHz; 0 none */
 int bc_metres(int32_t hz);

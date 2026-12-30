@@ -19,7 +19,7 @@ screen (Display, Ethernet) need the GUI's configurator socket
 
 Options: `--host`, `--port`, `--https-port` (0 = off), `--cert-dir`, `--db`,
 `--cluster-conf`, `--tci-conf`, `--channels-file`, `--filebrowser-path`,
-`--funnel-dir`, `--debug`.
+`--funnel-dir`, `--mcp-port` (0 = off), `--debug`.
 
 At its start the server writes the Panel and the Screen page for Tailscale
 Funnel into `--funnel-dir` (`/run/x6100-funnel`; empty: not written): the
@@ -27,3 +27,9 @@ pages without the menu, their sockets on the page's own address, and the six
 files they load. tailscaled serves that folder to the internet
 (`rootfs/usr/sbin/x6100-tailscale`); this server answers no request from
 there (one with `Tailscale-Funnel-Request` gets a 403).
+
+`mcp_server.py` is the radio's MCP server (Remote > Claude), receive only: at
+`/mcp` of the pages, and alone on 127.0.0.1:`--mcp-port` (50080), where a
+Cloudflare tunnel leads (`rootfs/usr/sbin/x6100-tunnel`). The pages refuse what
+such a tunnel on the radio brings them (`Cf-Ray` from 127.0.0.1). Its tools ask
+the GUI (`rx_...` on the socket above, `src/mcp_radio.c`). Tests: `tools/mcp`.

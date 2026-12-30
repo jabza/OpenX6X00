@@ -1,0 +1,166 @@
+% rebase('base.html', title='Claude')
+<style>
+  [hidden]{display:none!important}   /* the row and card rules set a display of their own */
+  .copy{display:flex;gap:8px;align-items:stretch;margin:6px 0 14px}
+  .copy code{flex:1;min-width:0;background:#0b1422;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+  .copy button{flex:none;align-self:flex-start}
+  .steps{margin:0 0 4px;padding-left:20px;line-height:1.55}
+  .steps li{margin:4px 0}
+  .steps code,.dp-lbl code{font:12.5px ui-monospace,monospace;background:#0b1422;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  #code{width:7.5em;font:600 20px ui-monospace,monospace;letter-spacing:.18em;text-align:center}
+  #keyform{display:flex;gap:8px;flex-wrap:wrap}
+  #tkey{flex:1;min-width:14em}
+  #keyform{margin-bottom:12px}
+  .way{border-top:1px solid #1a283c;margin:14px -20px 0;padding:14px 20px 0}
+  .way:first-child{border-top:0;margin-top:0;padding-top:0}
+  .way h4{margin:0 0 4px;font-size:15px}
+</style>
+<h2><svg class="i"><use href="#i-globe"/></svg>Claude</h2>
+<p class="sub">Lets Claude use the radio's receiver: tune, look at the band, and read your station lists, spots, channels and log. It can't transmit, and it can't open these pages, your files or your settings.</p>
+
+<section class="dp-card">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-key"/></svg></span><div><h3>Connect Claude</h3><p id="lead">Reading the radio…</p></div>
+    <div class="dp-x"><button type="button" class="primary" id="connect" disabled>Connect Claude</button></div></div>
+  <div class="dp-row" id="pinrow" hidden>
+    <div class="dp-lbl"><b><label for="code">Code on the radio's screen</label></b><span>Six digits, good for two minutes</span></div>
+    <div class="dp-ctl"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button type="button" class="primary" id="pair">Connect</button></div>
+  </div>
+  <div class="dp-body" id="result" hidden>
+    <div class="way" id="away">
+      <h4>In all your Claude sessions</h4>
+      <ol class="steps">
+        <li>On <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">claude.ai, Customize &gt; Connectors</a>, add a custom connector with this address:</li>
+      </ol>
+      <div class="copy"><code id="address"></code><button type="button" class="sm">Copy</button></div>
+      <ol class="steps" start="2">
+        <li>For the sign-in method choose <b>API key</b>, sent as <b>Authorization: Bearer</b>, and paste this key:</li>
+      </ol>
+      <div class="copy"><code id="key"></code><button type="button" class="sm">Copy</button></div>
+      <p class="sub">If the form has no API key choice, choose <b>No sign-in</b> and add a request header named <code>authorization</code> with <code>Bearer</code>, a space and the key.</p>
+    </div>
+    <div class="way" id="home">
+      <h4>Only in Claude Code, on a computer at home</h4>
+      <p class="sub">Paste this into its terminal:</p>
+      <div class="copy"><code id="command"></code><button type="button" class="sm">Copy</button></div>
+    </div>
+    <p class="sub" style="margin:8px 0 0">The key is shown this once. Whoever has it can use the receiver until you remove the connection below.</p>
+  </div>
+  <div class="dp-body" id="msgbox" hidden><span class="status" id="status" role="status"></span></div>
+</section>
+
+<section class="dp-card">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-list"/></svg></span><div><h3>Connections</h3><p id="count">None yet</p></div></div>
+  <div class="dp-row">
+    <div class="dp-lbl"><b>Claude's access</b><span>Off keeps the connections, and none of them gets an answer</span></div>
+    <div class="dp-ctl"><label class="sw" title="Claude's access"><input id="enabled" type="checkbox" role="switch" aria-label="Claude's access" disabled><i></i></label></div>
+  </div>
+  <div id="clients"></div>
+</section>
+
+<section class="dp-card">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-globe"/></svg></span><div><h3>Away from home</h3><p>A name of your own domain for the radio, with a Cloudflare Tunnel. The phone app, claude.ai and cloud sessions need it; Claude Code at home doesn't.</p></div></div>
+  <div class="dp-row" id="tunrow" hidden>
+    <div class="dp-lbl"><b>Tunnel</b><span id="tuntext"></span></div>
+    <div class="dp-ctl"><label class="sw" title="Tunnel"><input id="tunon" type="checkbox" role="switch" aria-label="Tunnel"><i></i></label></div>
+  </div>
+  <div class="dp-row" id="addrrow" hidden><div class="dp-lbl"><b>Address</b><span>For the connector</span></div><div class="dp-ctl" id="tunaddr"></div></div>
+  <div class="dp-body">
+    <ol class="steps" id="tunsteps">
+      <li>In <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare's dashboard</a>, open <b>Networking &gt; Tunnels</b> and create a tunnel. Name it as you like.</li>
+      <li>It shows a command to install it. Don't run it: copy it, and paste it here.
+        <form id="keyform" class="actions" autocomplete="off"><input id="tkey" type="password" spellcheck="false" aria-label="The command or key from Cloudflare" placeholder="cloudflared … eyJ…"><button type="submit" class="primary" id="tsave">Save and turn on</button></form></li>
+      <li>Back in Cloudflare, open the tunnel's <b>Routes</b> and add a <b>Published application</b>: a name such as <code>radio</code> on your domain, and the service <code id="service"></code></li>
+    </ol>
+    <p class="sub" style="margin:8px 0 0">Only Claude's entrance goes on the internet, and it answers only to a key from this page. A tunnel that leads anywhere else on the radio is turned off. Turning it on downloads Cloudflare's program once (18 MB). Cloudflare can read what passes through. If Claude can't connect, look for Bot Fight Mode in your domain's security settings: it can block Claude.</p>
+    <div class="actions"><button type="button" class="sm" id="tforget" hidden>Forget the tunnel's key</button><span class="status" id="tstatus" role="status"></span></div>
+  </div>
+</section>
+
+<section class="dp-card">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-sliders"/></svg></span><div><h3>What Claude can do</h3><p id="tools"></p></div></div>
+  <div class="dp-body"><p class="sub" style="margin:0">Claude can change what you hear while you use the radio: a message on its screen says when it tunes. It can't while you transmit, while a digital mode app is open or while a browser has control.</p></div>
+</section>
+
+<script>
+let busy = false;
+const show = function(el, text, error) {
+  $(el).toggleClass("error", !!error).empty();
+  if (text) $(el).append('<span class="dot"></span>', document.createTextNode(text));
+  if (el === "#status") $("#msgbox").prop("hidden", !text);
+};
+const ago = function(t) {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " minutes ago" : s < 129600 ? Math.round(s / 3600) + " hours ago" : new Date(t * 1000).toLocaleDateString();
+};
+/* http pages have no navigator.clipboard: the old way, by a selection */
+const copy = function(text, button) {
+  const done = function(ok) { $(button).text(ok ? "Copied" : "Select it"); setTimeout(function() { $(button).text("Copy"); }, 2000); };
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(function() { done(true); }, function() { done(false); }); return; }
+  const t = $("<textarea>").val(text).css({position: "fixed", opacity: 0}).appendTo("body").trigger("select");
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  t.remove();
+  done(ok);
+};
+$(".copy button").on("click", function() { copy($(this).prev("code").text(), this); });
+
+const render = function(s) {
+  const t = s.tunnel;
+  $("#lead").text(t.address ? "The radio shows a code on its screen; type it here." : "The radio shows a code on its screen; type it here. For all your Claude sessions, set up Away from home below first.");
+  $("#connect").prop("disabled", busy || s.clients.length >= s.max);
+  $("#count").text(s.clients.length ? s.clients.length + " of " + s.max : "None yet");
+  $("#enabled").prop("disabled", busy || !s.clients.length).prop("checked", s.enabled);
+  $("#clients").empty().append(s.clients.map(function(c) {
+    return $('<div class="dp-row">').append(
+      $('<div class="dp-lbl">').append($("<b>").text(c.name), $("<span>").text("Connected " + new Date(c.created * 1000).toLocaleDateString() + (c.seen ? ", last used " + ago(c.seen) : ", not used since the radio started"))),
+      $('<div class="dp-ctl">').append($('<button type="button" class="sm remove">Remove</button>').on("click", function() {
+        if (confirm("Remove " + c.name + "? It loses its access to the radio at once.")) call("DELETE", "/api/mcp/" + c.id, null, "#status", "Removed");
+      })));
+  }));
+  $("#service").text("http://localhost:" + s.port);
+  $("#tunrow").prop("hidden", !t.key);
+  $("#tforget").prop("hidden", !t.key);
+  $("#tunsteps").prop("hidden", !!t.address);
+  if (!busy) $("#tunon").prop("checked", t.on);
+  $("#tuntext").text(t.text + (t.state === "download" && t.pct !== null ? ": " + t.pct + " %" : "")).css("color", /^(refused|error)$/.test(t.state) ? "var(--err)" : "");
+  $("#addrrow").prop("hidden", !t.address);
+  $("#tunaddr").text(t.address || "");
+  $("#tools").text(s.tools.map(function(x) { return x.title; }).join(" · "));
+};
+const refresh = function() { if (!busy) $.ajax({url: "/api/mcp", cache: false, timeout: X6100_WAIT_MS}).done(function(s) { if (!busy) render(s); }).fail(function(xhr, why) { $("#lead").text(x6100FailText(xhr, why)); }); };
+const call = function(type, url, data, where, said, then) {
+  busy = true;
+  show(where, "Working…");
+  $.ajax({url: url, type: type, data: data && JSON.stringify(data), contentType: "application/json", dataType: "json", timeout: 30000})
+    .done(function(s) { busy = false; show(where, said); if (s.tunnel) render(s); if (then) then(s); })
+    .fail(function(xhr, why) { busy = false; show(where, x6100FailText(xhr, why, 30000), true); refresh(); });
+};
+
+$("#connect").on("click", function() {
+  $("#result").prop("hidden", true);
+  call("POST", "/api/mcp/code", {}, "#status", "", function() { $("#pinrow").prop("hidden", false); $("#code").val("").trigger("focus"); });
+});
+const pair = function() {
+  call("POST", "/api/mcp/pair", {code: $("#code").val().trim()}, "#status", "Connected", function(s) {
+    const at = location.hostname + (location.protocol === "http:" && location.port ? ":" + location.port : "");
+    $("#pinrow").prop("hidden", true);
+    $("#away").prop("hidden", !s.tunnel.address);
+    $("#address").text(s.tunnel.address || "");
+    $("#key").text(s.key);
+    $("#command").text('claude mcp add --transport http --scope user radio http://' + at + '/mcp --header "Authorization: Bearer ' + s.key + '"');
+    $("#result").prop("hidden", false);
+  });
+};
+$("#pair").on("click", pair);
+$("#code").on("keydown", function(e) { if (e.key === "Enter") pair(); });
+$("#enabled").on("change", function() { call("POST", "/api/mcp", {enabled: this.checked}, "#status", ""); });
+$("#keyform").on("submit", function(e) {
+  e.preventDefault();
+  if (!$("#tkey").val().trim()) { $("#tkey").trigger("focus"); return; }
+  call("POST", "/api/mcp/tunnel", {key: $("#tkey").val()}, "#tstatus", "Saved", function() { $("#tkey").val(""); });
+});
+$("#tunon").on("change", function() { call("POST", "/api/mcp/tunnel", {action: this.checked ? "on" : "off"}, "#tstatus", ""); });
+$("#tforget").on("click", function() { if (confirm("Turn the tunnel off and forget its key? Claude's connector stops working until you paste a key again.")) call("POST", "/api/mcp/tunnel", {action: "forget"}, "#tstatus", "Forgotten"); });
+refresh();
+setInterval(refresh, 3000);
+</script>

@@ -41,6 +41,7 @@ Settings. Button and option names are written as the radio shows them.
 - [SSH](#ssh): [a key on Windows](#a-key-on-windows), [on a Mac or on Linux](#a-key-on-a-mac-or-on-linux), [in PuTTY](#a-key-in-putty), [on a security key](#a-key-on-a-security-key), [adding the key on the radio](#adding-the-key-on-the-radio), [the first login](#the-first-login), [after a new card image](#after-a-new-card-image), [when SSH does not let you in](#when-ssh-does-not-let-you-in)
 - [Tailscale](#tailscale): [Tailscale Funnel](#tailscale-funnel)
 - [WireGuard](#wireguard)
+- [Claude](#claude): [Claude Code at home](#claude-code-at-home), [away from home](#claude-away-from-home), [what it can do](#what-claude-can-do), [who can reach the radio](#who-can-reach-the-radio)
 - [Ethernet](#ethernet): [USB tethering](#usb-tethering)
 - [Troubleshooting and FAQ](#troubleshooting-and-faq)
 - [Reference](#reference): [Bluetooth CAT connection](#bluetooth-cat-connection), [CI-V commands](#supported-ci-v-commands), [btcat-ctl](#btcat-ctl), [btaudio-ctl](#btaudio-ctl), [files on /mnt](#files-on-mnt), [processor speed](#processor-speed), [processor temperature](#processor-temperature-x6200)
@@ -3319,14 +3320,15 @@ profiles (Ethernet, USB tethering) and the SSH keys stay.
   included) and their [last good copy](#settings-file-damaged-restored-from-2026-11-13-1402),
   app frequencies, DX cluster, FT8 UDP, PSK squelch, TCI server and the
   clients allowed to transmit through it (each asks again), the browser
-  remote (on again, at its port 50002), time zone, headphone volume,
-  Bluetooth CAT.
+  remote (on again, at its port 50002), [Claude](#claude)'s access and its
+  connections, time zone, headphone volume, Bluetooth CAT.
 - Kept: logs (ADIF, QSO, field), memory channels, PSK/Olivia/JTTY macros,
   JS8 texts, voice messages, pictures, recordings, themes, CW trainer
   progress, Bluetooth pairings and autoconnect list, the paired browsers,
   your own TX ranges list (the choice of list goes back to Ham bands), the
   WiFi networks (unless the WiFi line says "deleted too") and SSH keys, the
-  radio's network name, Tailscale, and the accounts (Winlink, Wavelog, QRZ,
+  radio's network name, Tailscale, the Cloudflare Tunnel, and the accounts
+  (Winlink, Wavelog, QRZ,
   HOTA, WWFF). Settings > Wireless > WIFI deletes one saved network: select it
   while it is in range, then Delete.
 
@@ -9683,6 +9685,7 @@ The menu has General and six groups:
 | | Screen | the radio's screen live, its keys and knobs, the audio both ways (see [Browser remote](#browser-remote)) |
 | | Tailscale | Enabled, status, Log in to Tailscale, the radio on your tailnet, Log out, and Funnel (see [Tailscale](#tailscale) and [Tailscale Funnel](#tailscale-funnel)) |
 | | WireGuard | Save or remove a configuration, switch the tunnel on or off and check the last handshake (see [WireGuard](#wireguard)) |
+| | Claude | Connect Claude to the radio's receiver with a code from its screen, the connections made so far, and the Cloudflare Tunnel that Claude needs away from home (see [Claude](#claude)) |
 | Apps | FT8 | the radio's FT8 app: its own waterfall with the calls of each slot, the stations on a map, the band's decodes, the QSO under way, the app's buttons and its next message (see [FT8 in the browser](#ft8-in-the-browser)). Select **Open** to start FT8 (see [Browser apps](#browser-apps)) |
 | | JS8 | the radio's JS8 app: its own waterfall with the calls heard, the stations on a map, the band's messages or the stations heard, the conversation with a box to write, the app's buttons (see [JS8 in the browser](#js8-in-the-browser)) |
 | | WeFax | the radio's WeFax app: the chart live as it comes in, open and close, RX Auto or Cont, Auto Plan, Save now, Clear, the stations, the last charts (see [WeFax in the browser](#wefax-in-the-browser)) |
@@ -12865,6 +12868,98 @@ it for root only on the system partition, outside Files and Backup. Keep your
 own copy to use after writing a new card image. The page never shows saved
 keys. Leave keys and configuration files out of test reports.
 
+## Claude
+
+Claude, Anthropic's AI assistant, can use the radio's receiver: tune it, look
+at the band, find stations in the radio's lists and read your spots, channels
+and log. Ask it for "the strongest signals on 40 m now" or "tune to an English
+broadcast and tell me whether it can be heard". It cannot transmit. The radio
+is an MCP server (Model Context Protocol) for this, and other programs that
+speak MCP over HTTP can use it the same way.
+
+It is off until you connect something, on the web configurator under
+**Remote > Claude**.
+
+### Claude Code at home
+
+For Claude Code on a computer on the radio's own network:
+
+1. Open **Remote > Claude** on that computer and press **Connect Claude**. The
+   radio shows a six-digit code on its screen, good for two minutes.
+2. Type the code on the page and press **Connect**.
+3. Copy the command the page shows and paste it into a terminal. In Claude
+   Code, `/mcp` then lists the radio.
+
+The command holds a key that is shown this once. The page lists the
+connections and says when each was last used; **Remove** takes its key away at
+once. **Claude's access** turns all of them off and keeps them. A factory
+reset removes them.
+
+### Claude away from home
+
+claude.ai, the Claude apps and Claude Code's cloud sessions reach the radio
+from the internet, as a connector on your Claude account. For that the radio
+needs a name there. It gets one from a Cloudflare Tunnel: a domain of your own
+at Cloudflare and a free account are enough. The radio calls Cloudflare, so
+nothing is opened on your router.
+
+1. In Cloudflare's dashboard, open **Networking > Tunnels** and create a
+   tunnel. It shows a command to install it on a computer. Do not run it: copy
+   it.
+2. On the radio's **Remote > Claude** page, under **Away from home**, paste the
+   command and press **Save and turn on**. The radio finds the tunnel's key in
+   it, downloads Cloudflare's program once (18 MB) and connects.
+3. In Cloudflare, open the tunnel's **Routes** and add a **Published
+   application**: a name on your domain, such as `radio`, no path, and the
+   service `http://localhost:50080`. The page then shows the radio's address,
+   `https://radio.<your domain>/mcp`.
+4. Press **Connect Claude** and type the code from the radio's screen, as
+   above. The page shows the address and a key.
+5. On claude.ai, under **Customize > Connectors**, add a custom connector with
+   that address. For the sign-in method choose **API key**, sent as
+   **Authorization: Bearer**, and paste the key.
+
+If Claude cannot connect while the page says **Connected**, look at your
+domain's security settings in Cloudflare: Bot Fight Mode and a block on AI
+agents stop Claude before it reaches the radio.
+
+The tunnel starts with the radio. Its key is on the system partition, outside
+Files and Backup: a new card image asks for it again. The connections stay.
+
+### What Claude can do
+
+| Claude can | How far |
+|---|---|
+| read the receiver | frequency, mode, signal, filter, gains, volume, battery, the open app |
+| tune, and change the receiver | mode, filter, AGC, preamp, attenuator, NB, NR, squelch, RF gain, step, span, and the volume, at most 10 louder at a time |
+| listen to a level | the S-meter over some seconds, and how far a signal is over the noise. It hears no sound |
+| look at the spectrum | the signals in the span the radio receives |
+| read your lists | the Broadcasts app's three lists, the DX cluster's spots, the channels, the contacts in the logs |
+| read FT8 decodes | those of the FT8 app while it is open. It cannot open the app |
+| save a channel | in the active list. It overwrites and deletes nothing |
+
+The radio's screen says what Claude changed. It cannot tune while the radio
+transmits, while a digital mode app, a CW beacon or a repeater holds the
+frequency, or while a browser or a TCI client has control.
+
+### Who can reach the radio
+
+- The key opens the receiver alone. The Panel and the Screen page, which can
+  transmit, do not take it, and theirs does not open this.
+- On the internet the radio answers at one address, `/mcp`, and only to a key
+  from this page. Opened in a browser it shows an error. The web configurator,
+  the Panel, TCI and SSH are not behind it.
+- A tunnel led anywhere else on the radio, to its web pages for example, is
+  turned off, and the page says which name led where. The web pages, the
+  browser remote and TCI also refuse what comes through a Cloudflare tunnel on
+  the radio.
+- Cloudflare can read what passes between Claude and the radio. At home the
+  key goes over plain http, as the web pages do.
+- The radio keeps a hash of each key, not the key. Someone who has one can
+  retune your receiver and read your log until you remove the connection.
+- Station names, spot comments and FT8 texts are written by others. Claude is
+  told to take them as data and not as instructions.
+
 ## Ethernet
 
 A USB Ethernet adapter in the radio's USB port gives it a wired connection
@@ -13591,6 +13686,8 @@ The DATA partition, readable on a PC.
 | `hostname.conf` | the radio's [network name](#network-name) |
 | `own_names.conf` | the [other names](#the-radios-own-names) the radio answers to, one per line, written by the web configurator's Network page |
 | `tailscale.conf` | Tailscale on or off: `enabled=0|1` |
+| `mcp.json` | [Claude](#claude)'s access on or off, and its connections: name, day, a hash of the key |
+| `tunnel.conf`, `cloudflared/` | the Cloudflare Tunnel on or off: `enabled=0|1`; Cloudflare's program |
 | `tailscale/` | the tailscaled program, downloaded when Tailscale is turned on and checked before every start |
 | `winlink.conf` | Winlink: `enabled=0|1`, `mycall=`, `locator=` (empty: the radio's), `bandwidth=200|500|1000|2000` (the widest ARDOP may use), `modem=ardop|mercury|xara`, `mercury_bandwidth=500|2300|2750`, `xara_bandwidth=500|2300|2750`, `vara_licence=0|1` (1: you say you hold a VARA HF licence, XARA's full speed; nothing checks it), and for measuring on the bench, not on the page, `xara_path_ms=CAPTURE,KEYING,OUT` (XARA's audio path in ms, default 25,50,80) |
 | `winlink/` | Pat's mailbox (`winlink/pat/mailbox/<call>/`), forms and gateway list |

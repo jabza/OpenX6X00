@@ -801,9 +801,9 @@ static int pair_show(char *out, size_t n, bool at_radio) {
     return 0;
 }
 
-/* The code typed: a session and its token, or -1 (wrong, or no code; three wrong tries burn the code, and pairing
- * pauses twice as long as the last time, pair_show) */
-static int pair_try(const char *code, const char *name, const char *ip, char token[TOKEN_LEN + 1]) {
+/* The code typed is the one shown: three wrong tries burn the code, and pairing pauses twice as long as the last time
+ * (pair_show) */
+static bool pair_right(const char *code, const char *ip) {
     uint64_t now = now_ms();
     bool     good, ok, burned = false;
     int      paused_min = 0;
@@ -828,7 +828,12 @@ static int pair_try(const char *code, const char *name, const char *ip, char tok
         LV_LOG_USER("remote: pairing paused %d min after three wrong codes (last from %s)", paused_min, ip);
         scheduler_put(pair_paused_apply, &paused_min, sizeof(paused_min));
     }
-    return ok ? sess_new(name, ip, token) : -1;
+    return ok;
+}
+
+/* A session and its token for the code typed, or -1 */
+static int pair_try(const char *code, const char *name, const char *ip, char token[TOKEN_LEN + 1]) {
+    return pair_right(code, ip) ? sess_new(name, ip, token) : -1;
 }
 
 static void wake(void) {
@@ -1406,6 +1411,22 @@ void remote_server_ft8_clear(void) {
     pthread_mutex_lock(&app_mux);
     memset(ft8_ring, 0, sizeof(ft8_ring));
     pthread_mutex_unlock(&app_mux);
+}
+
+int remote_server_ft8_decodes(void *cells, int max) {
+    cell_data_t *out = cells;
+    int          n   = 0;
+
+    pthread_mutex_lock(&app_mux);
+    for (uint32_t k = 0; k < FT8_RING && n < max; k++) {
+        uint32_t           id = ft8_ids - k;
+        const cell_data_t *cd = &ft8_ring[id % FT8_RING].cell;
+
+        if (!id || ft8_ring[id % FT8_RING].id != id) continue;      /* cleared, or never that many */
+        if (cd->cell_type == CELL_RX_MSG || cd->cell_type == CELL_RX_CQ || cd->cell_type == CELL_RX_TO_ME) out[n++] = *cd;
+    }
+    pthread_mutex_unlock(&app_mux);
+    return n;
 }
 
 /* LVGL thread (decode_list.c): kept, and to the panel clients at once */
@@ -3451,6 +3472,14 @@ const char *remote_server_viewer(void) {
 /* Asked on the radio itself: a code at once, the waits a browser has after wrong codes start over */
 void remote_server_pair_code(char *buf, size_t n) {
     pair_show(buf, n, true);
+}
+
+int remote_server_pair_show(void) {
+    return pair_show(NULL, 0, false);
+}
+
+bool remote_server_pair_check(const char *code, const char *who) {
+    return pair_right(code, who);
 }
 
 int remote_server_sessions(char *buf, size_t n) {

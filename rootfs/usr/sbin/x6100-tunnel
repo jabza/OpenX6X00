@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+# OpenX6X00 - Cloudflare Tunnel: the radio's MCP server (Remote > Claude) at a name of its owner's own domain, so
+# Claude reaches it from anywhere, with no port opened on the router. Cloudflare's own build for 32-bit ARM, the
+# version pinned below with its SHA-256, is downloaded once (18 MB) when the tunnel is turned on.
+#
+#   x6100-tunnel               at boot (S97tunnel): start it when it is on
+#   x6100-tunnel on|off        turn it on (download once, connect) or off; the key is kept
+#   x6100-tunnel key           take the tunnel's key from stdin: the key alone, or the command Cloudflare shows with it
+#   x6100-tunnel forget        off, and forget the key
+#   x6100-tunnel status        the state as key=value lines: state (off, download, starting, route, running, refused,
+#                              error), text, host (the radio's name on the internet), pct, enabled, key (0 or 1: it
+#                              has one)
+#   x6100-tunnel run           the supervisor itself, started by the commands above
+#
+# One thing goes on the internet: the port ENTRANCE, on 127.0.0.1 alone, where the web server answers MCP to a paired
+# client and nothing else (x6100_webserver/mcp_server.py). Where a tunnel leads is set in Cloudflare's dashboard, not
+# here, so the supervisor reads it back from the program (its /config): a tunnel that leads to any other port, the web
+# pages without a login or TCI, is turned off and says why. The web server and the GUI's sockets refuse what comes by
+# a tunnel besides (Cf-Ray), for the seconds before that.
+#
+# The program runs as nobody. Its key is on the root filesystem, where the web pages cannot read it, as Tailscale's
+# login is: a new card image asks for it again. The program is on the DATA partition, which the web pages can write
+# (Backup restore), so its SHA-256 is checked before every start.
+#
+# On and off only change the setting: the supervisor follows it within a poll. SIGTERM (S97tunnel stop) stops it and
+# keeps the setting.
+#
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import base64
+import fcntl
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+VERSION = "2026.12.2"
+URL = f"https://pkg.cloudflare.com/cloudflared/pool/main/c/cloudflared/cloudflared_{VERSION}_armhf.deb"
+DEB_SHA256 = "aa3ac3eb36ac4499a5e8a9d75e2d7dab3ed743e1026766e3fca46bd56a54736a"
+DEB_SIZE = 18514452
+BIN_SHA256 = "b27d4805874a1731e11ef0830a586e3bc522fd17530c3feecc897897fcb6d7ab"     # usr/bin/cloudflared in it
+
+ENTRANCE = 50080                                # x6100_webserver/settings.py, MCP_PORT
+METRICS = 50081                                 # the program's own /ready and /config, on 127.0.0.1
+CONF = "/mnt/tunnel.conf"                       # enabled=0|1
+DIR = "/mnt/cloudflared"
+BIN = os.path.join(DIR, f"cloudflared-{VERSION}")
+KEY = "/etc/x6100-tunnel/key"
+RUN = "/run/x6100-tunnel"
+STATUS, LOCK, LOG = (os.path.join(RUN, n) for n in ("status", "lock", "log"))
+LOG_MAX = 512 * 1024
+NOBODY = 65534
+POLL = 2                                        # s between looks at the program
+RETRY = 60                                      # s before a failed download or start is tried again, at most
+KEY_RE = re.compile(r"eyJ[A-Za-z0-9+/=_-]{60,1000}")
+
+
+class Fail(Exception):
+    pass
+
+
+class Stopped(Exception):
+    """Turned off, or SIGTERM: whatever runs gives up"""
+
+
+_stop = []
+
+
+def enabled():
+    try:
+        with open(CONF) as f:
+            return "enabled=1" in f.read().split()
+    except OSError:
+        return False
+
+
+def set_enabled(on):
+    tmp = f"{CONF}.{os.getpid()}"
+    with open(tmp, "w") as f:
+        f.write(f"enabled={1 if on else 0}\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, CONF)
+
+
+def stopping():
+    return bool(_stop) or not enabled()
+
+
+def say(state, text, **more):
+    os.makedirs(RUN, mode=0o755, exist_ok=True)
+    tmp = f"{STATUS}.{os.getpid()}"
+    with open(tmp, "w") as f:
+        for k, v in dict(state=state, text=text, version=VERSION, **more).items():
+            f.write(f"{k}={' '.join(str(v).split())}\n")
+    os.replace(tmp, STATUS)
+
+
+def nap(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if stopping():
+            raise Stopped
+        time.sleep(0.2)
+
+
+# ---- the key ----
+
+def key_in(text):
+    """The key in what was pasted: base64 of {"a": account, "t": tunnel, "s": secret}"""
+    for word in KEY_RE.findall(text):
+        try:
+            got = json.loads(base64.urlsafe_b64decode(word.replace("+", "-").replace("/", "_") + "=="))
+        except ValueError:
+            continue
+        if isinstance(got, dict) and all(isinstance(got.get(k), str) and got[k] for k in "ats"):
+            return word
+    return None
+
+
+def key_read():
+    try:
+        with open(KEY) as f:
+            return key_in(f.read(8192))
+    except OSError:
+        return None
+
+
+# ---- the program ----
+
+def sha256(path):
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            for part in iter(lambda: f.read(1 << 20), b""):
+                h.update(part)
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def member(path, name):
+    """(offset, size) of a file in an ar archive, which a Debian package is"""
+    with open(path, "rb") as f:
+        if f.read(8) != b"!<arch>\n":
+            raise Fail("The download is not Cloudflare's package")
+        while True:
+            head = f.read(60)
+            if len(head) < 60:
+                raise Fail(f"The download has no {name}")
+            size = int(head[48:58])
+            if head[:16].decode("ascii", "replace").strip().rstrip("/") == name:
+                return f.tell(), size
+            f.seek(size + size % 2, os.SEEK_CUR)
+
+
+class Part(io.RawIOBase):
+    """So many bytes of a file from an offset on"""
+
+    def __init__(self, f, size):
+        super().__init__()
+        self.f, self.left = f, size
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        data = self.f.read(min(len(b), self.left))
+        b[:len(data)] = data
+        self.left -= len(data)
+        return len(data)
+
+
+def unpack(deb, dest):
+    offset, size = member(deb, "data.tar.gz")
+    with open(deb, "rb") as f:
+        f.seek(offset)
+        with tarfile.open(fileobj=io.BufferedReader(Part(f, size)), mode="r|gz") as tar:
+            for entry in tar:
+                if entry.isfile() and entry.name.lstrip("./") == "usr/bin/cloudflared":
+                    with open(dest, "wb") as out:
+                        shutil.copyfileobj(tar.extractfile(entry), out, 1 << 20)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    os.chmod(dest, 0o755)
+                    return
+    raise Fail("The download has no program in it")
+
+
+def download():
+    """The pinned program into BIN; a download that broke off goes on where it stopped"""
+    os.makedirs(DIR, mode=0o755, exist_ok=True)
+    part, new = os.path.join(DIR, f"download-{VERSION}.part"), BIN + ".new"
+    if shutil.disk_usage(DIR).free < DEB_SIZE + 60_000_000:
+        raise Fail("Not enough room on the card: 80 MB")
+    have = os.path.getsize(part) if os.path.exists(part) else 0
+    if have > DEB_SIZE:
+        os.remove(part)
+        have = 0
+    shown = None
+    if have < DEB_SIZE:
+        req = urllib.request.Request(URL, headers={"User-Agent": "OpenX6X00", **({"Range": f"bytes={have}-"} if have else {})})
+        with urllib.request.urlopen(req, timeout=30) as r, open(part, "ab" if have and r.status == 206 else "wb") as f:
+            have = f.tell()
+            while True:
+                data = r.read(1 << 16)
+                if not data:
+                    break
+                f.write(data)
+                have += len(data)
+                pct = min(99, have * 100 // DEB_SIZE)
+                if pct != shown:
+                    say("download", "Downloading Cloudflare's program", pct=pct)
+                    shown = pct
+                if stopping():
+                    raise Stopped
+                if have > DEB_SIZE:
+                    break
+    if have < DEB_SIZE:
+        raise Fail("The download broke off")
+    if sha256(part) != DEB_SHA256:
+        os.remove(part)
+        raise Fail("The download is not the expected one")
+    say("download", "Unpacking", pct=99)
+    unpack(part, new)
+    if sha256(new) != BIN_SHA256:
+        os.remove(new)
+        raise Fail("The program in the download is not the expected one")
+    os.replace(new, BIN)
+    for name in os.listdir(DIR):                # the download, and the versions pinned before
+        if name != os.path.basename(BIN):
+            os.remove(os.path.join(DIR, name))
+
+
+def start():
+    """The program on the key, behind the GUI and the audio (nice), as nobody. Its key goes in its environment: argv
+    is for everyone to read"""
+    if os.path.exists(LOG) and os.path.getsize(LOG) > LOG_MAX:
+        os.replace(LOG, LOG + ".old")
+    args = [BIN, "tunnel", "--no-autoupdate", "--metrics", f"127.0.0.1:{METRICS}", "run"]
+    how = dict(stdin=subprocess.DEVNULL, cwd="/", preexec_fn=lambda: os.nice(10),
+               env={"PATH": "/usr/bin:/bin", "HOME": "/", "TUNNEL_TOKEN": key_read()})
+    with open(LOG, "ab") as log:
+        how.update(stdout=log, stderr=log)
+        try:
+            return subprocess.Popen(args, user=NOBODY, group=NOBODY, extra_groups=[], **how)
+        except PermissionError:                 # a DATA partition mounted for root alone; or not root (the tests)
+            return subprocess.Popen(args, **how)
+
+
+def stop(p):
+    if p and p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(5)                           # it lets the requests under way end; the radio may be shutting down
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+
+
+def last_error():
+    """The last error in the program's log, without its time"""
+    try:
+        with open(LOG, "rb") as f:
+            f.seek(max(0, os.path.getsize(LOG) - 16384))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return ""
+    for line in reversed(lines):
+        m = re.match(r"\S+ (?:ERR|FTL) (.*)", line)
+        if m and not re.match(r"\s|Initiating|Please try", m.group(1)):
+            return m.group(1)[:200]
+    return ""
+
+
+def local(path):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{METRICS}/{path}", timeout=3) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:         # /ready answers 503 with the same JSON while nothing is connected
+        try:
+            return json.load(e)
+        except ValueError:
+            return {}
+    except (OSError, ValueError):
+        return {}
+
+
+def leads(config):
+    """Where the tunnel leads, by the program's own word: (the names that lead to the entrance, [(name, service)]
+    that lead anywhere else)"""
+    names, others = [], []
+    for rule in (config.get("config") or {}).get("ingress") or []:
+        service = str(rule.get("service", ""))
+        if re.fullmatch(r"http_status:\d+", service):
+            continue
+        try:
+            url = urllib.parse.urlsplit(service)
+            right = url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1") and url.port == ENTRANCE
+        except ValueError:
+            right = False
+        if right:
+            names.append(str(rule.get("hostname") or ""))
+        else:
+            others.append((str(rule.get("hostname") or "every name"), service[:80]))
+    return names, others
+
+
+def watch(p):
+    """The program while it runs. Returns when it ends; Stopped when it is turned off"""
+    since = time.monotonic()
+    while p.poll() is None:
+        config = local("config")
+        names, others = leads(config)
+        if others:
+            set_enabled(False)
+            say("refused", f"Turned off: in Cloudflare the tunnel leads {others[0][0]} to {others[0][1]}. Change that "
+                           f"route's service to http://localhost:{ENTRANCE}, then turn it on again")
+            raise Stopped
+        if not local("ready").get("readyConnections"):
+            slow = time.monotonic() - since > 30 and last_error()
+            say("starting", f"Not connected yet: {slow}" if slow else "Connecting to Cloudflare")
+        elif names and config.get("version", -1) >= 0:
+            say("running", "Connected", host=names[0].lower())
+        else:
+            say("route", "Connected. Now give the tunnel a route in Cloudflare: a name of your domain, service "
+                         f"http://localhost:{ENTRANCE}")
+        nap(POLL)
+
+
+def run():
+    os.makedirs(RUN, mode=0o755, exist_ok=True)
+    lock = open(LOCK, "a+")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.close()
+        return 0                                # one runs already: it follows the setting
+    lock.seek(0)
+    lock.truncate()
+    lock.write(str(os.getpid()))
+    lock.flush()
+    signal.signal(signal.SIGTERM, lambda *_: _stop.append(1))
+    p, wait = None, 5
+    try:
+        while True:
+            began = time.monotonic()
+            try:
+                if stopping():
+                    raise Stopped
+                if not key_read():
+                    set_enabled(False)
+                    raise Stopped
+                if sha256(BIN) != BIN_SHA256:
+                    say("download", "Downloading Cloudflare's program", pct=0)
+                    download()
+                say("starting", "Connecting to Cloudflare")
+                p = start()
+                watch(p)
+                why = last_error() or f"Cloudflare's program stopped ({p.returncode})"
+            except (Fail, OSError, tarfile.TarError, ValueError) as e:
+                stop(p)
+                why = f"{type(e).__name__}: {e}" if not isinstance(e, Fail) else str(e)
+            wait = 5 if time.monotonic() - began > 300 else min(RETRY, wait * 2)
+            say("error", f"{why}. Trying again")
+            nap(wait)
+    except Stopped:
+        stop(p)
+        if status().get("state") != "refused":
+            say("off", "Off")
+    finally:
+        lock.close()
+    if not _stop and enabled():                 # turned on again while this one was on its way out
+        launch()
+    return 0
+
+
+def status():
+    out = {}
+    try:
+        with open(STATUS) as f:
+            for line in f:
+                k, sep, v = line.rstrip("\n").partition("=")
+                if sep:
+                    out[k] = v
+    except OSError:
+        pass
+    return out
+
+
+def launch():
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "run"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd="/")
+
+
+# ---- the commands ----
+
+def cmd_boot():
+    if enabled():
+        launch()
+    return 0
+
+
+def cmd_on():
+    if not key_read():
+        raise Fail("Paste the tunnel's key first")
+    set_enabled(True)
+    say("starting", "Starting")
+    launch()
+    return 0
+
+
+def cmd_off():
+    set_enabled(False)
+    return 0
+
+
+def cmd_key():
+    key = key_in(sys.stdin.read(8192))
+    if not key:
+        raise Fail("No tunnel key in that text: it starts with eyJ")
+    os.makedirs(os.path.dirname(KEY), mode=0o700, exist_ok=True)
+    was = key_read()
+    tmp = f"{KEY}.{os.getpid()}"
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(key + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, KEY)
+    if was and was != key and enabled():        # the program that runs has the old one
+        set_enabled(False)
+    return 0
+
+
+def cmd_forget():
+    set_enabled(False)
+    try:
+        os.remove(KEY)
+    except FileNotFoundError:
+        pass
+    return 0
+
+
+def cmd_status():
+    st = status() or {"state": "off", "text": "Off", "version": VERSION}
+    st.update(enabled=int(enabled()), key=int(bool(key_read())))
+    sys.stdout.write("".join(f"{k}={v}\n" for k, v in st.items()))
+    return 0
+
+
+def main(argv):
+    cmds = {"on": cmd_on, "off": cmd_off, "key": cmd_key, "forget": cmd_forget, "status": cmd_status, "run": run}
+    if len(argv) > 1 or (argv and argv[0] not in cmds):
+        print("usage: x6100-tunnel [" + "|".join(cmds) + "]", file=sys.stderr)
+        return 1
+    try:
+        return cmds[argv[0]]() if argv else cmd_boot()
+    except (Fail, OSError) as e:
+        print(f"error {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

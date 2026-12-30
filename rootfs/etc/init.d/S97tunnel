@@ -1,0 +1,19 @@
+#!/bin/sh
+#
+# OpenX6X00: Cloudflare Tunnel, when it was turned on (/mnt/tunnel.conf): x6100-tunnel starts its supervisor in the
+# background, which downloads the program once, waits for the network and keeps it running.
+#
+
+case "$1" in
+  start)
+    printf "Cloudflare Tunnel: "
+    /usr/sbin/x6100-tunnel && echo "OK"
+    ;;
+  stop)
+    # The supervisor stops the program on its way out; the setting stays on
+    pid=$(cat /run/x6100-tunnel/lock 2>/dev/null)
+    [ -n "$pid" ] && kill "$pid" 2>/dev/null
+    ;;
+esac
+
+exit 0

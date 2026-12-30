@@ -5,6 +5,8 @@ import urllib.parse
 # tailscaled sets it on every request it hands on from the internet through Tailscale Funnel, and drops one a browser
 # sent (#58)
 FUNNEL_HEADER = "Tailscale-Funnel-Request"
+# Cloudflare sets these on every request it hands on; a tunnel on the radio (x6100-tunnel) brings them from 127.0.0.1
+TUNNEL_HEADERS = ("Cf-Ray", "Cf-Connecting-Ip")
 
 
 def host_name(host):

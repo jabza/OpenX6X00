@@ -20,6 +20,7 @@ except ImportError:   # python built without SSL
     ssl = None
 
 from . import apps
+from . import mcp_server
 from . import settings
 from . import smartcw
 from . import wavelog_live
@@ -328,6 +329,16 @@ def start_https(app, host, port, cert_dir):
         threading.Thread(target=renew_when_clock_set, args=(tls, cert_dir), daemon=True).start()
 
 
+def start_entrance(port):
+    """The MCP server on a port of its own, for a tunnel to the internet: nothing else is behind it"""
+    try:
+        server = make_server("127.0.0.1", port, mcp_server.entrance, ThreadingWSGIServer, RequestHandler)
+    except OSError as e:
+        logging.error("MCP: can't start on port %d (%s)", port, e)
+        return
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
 SSHD_CONFIG, SSHD_PID = "/etc/ssh/sshd_config", "/var/run/sshd.pid"
 
 
@@ -415,6 +426,8 @@ def options():
     p.add_argument("--funnel-dir", help="where the Panel for Tailscale Funnel is written (empty: not written)",
                    default=settings.FUNNEL_DIR)
     p.add_argument("--smartcw-port", type=int, default=smartcw.PORT, help="port of SmartCW's page (0 = off)")
+    p.add_argument("--mcp-port", type=int, default=settings.MCP_PORT,
+                   help="port on 127.0.0.1 of the MCP server alone, where a tunnel leads (0 = off)")
     return p.parse_args()
 
 
@@ -470,6 +483,9 @@ def serve():
     settings.HTTP_PORT = opts.port
     if not (opts.debug and "BOTTLE_CHILD" not in os.environ):   # not in the reloader's parent
         wavelog_live.start()   # Wavelog's live link, while it is on (#245)
+        if opts.mcp_port:
+            settings.MCP_PORT = opts.mcp_port
+            start_entrance(opts.mcp_port)
         if os.path.isfile(settings.WG_ENABLED):
             threading.Thread(target=wireguard.boot, daemon=True).start()
     apps.app.run(server=ThreadedServer, host=opts.host, port=opts.port, debug=opts.debug, reloader=opts.debug)

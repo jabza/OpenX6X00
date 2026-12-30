@@ -40,6 +40,11 @@ const char *remote_server_viewer(void);
  * paired browsers as "name (admin) *, ..." (* connected) and their count; every session
  * forgotten; every socket closed (the sessions stay) */
 void remote_server_pair_code(char *buf, size_t n);
+/* The same code for a program that is no browser (the web server's Claude page, cfg_socket.cpp): shown on the radio's
+ * screen, 0, or the seconds to wait for a new one; and tried, true once it is right. It pairs no browser: the caller
+ * keeps a key of its own, which the browser remote does not take. Any thread */
+int  remote_server_pair_show(void);
+bool remote_server_pair_check(const char *code, const char *who);
 int  remote_server_sessions(char *buf, size_t n);
 void remote_server_forget_all(void);
 void remote_server_disconnect_all(void);
@@ -51,6 +56,8 @@ void remote_flush(const lv_area_t *area, const lv_color_t *color_p);
  * decoder's text (any thread) */
 void remote_server_ft8_row(const void *cell);
 void remote_server_ft8_clear(void);
+/* The stations' decodes among the rows kept, newest first, at most max. Any thread */
+int remote_server_ft8_decodes(void *cells, int max);
 void remote_server_cw_text(const char *text);
 
 /* The FT8 decoder's record of a slot (src/ft8/slot_diag.h), "ft8d {...}", to the panel clients (LVGL thread), and

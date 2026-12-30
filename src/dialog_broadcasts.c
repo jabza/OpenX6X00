@@ -1326,6 +1326,20 @@ static void refresh(void) {
     lv_obj_scroll_to_y(list, y, LV_ANIM_OFF);
 }
 
+bool dialog_broadcasts_lists_open(void) {
+    return special_ready();
+}
+
+void dialog_broadcasts_lists_done(void) {
+    if (dialog.run && list) {
+        refresh();
+        return;
+    }
+    bc_world_close();
+    sp_close();
+    world_open = false;
+}
+
 /* A station starts or stops with the minute; the locator changes on the road, and its stations take a moment to read */
 static void tick_cb(lv_timer_t *t) {
     (void)t;
