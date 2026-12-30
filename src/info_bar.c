@@ -726,6 +726,8 @@ static void atu_update(Subject *subj, void *user_data) {
         pill_set(o, false);
     else if (cfg_transverter_shift_for(cparam_i_get(cfg_fg_freq)))
         pill_paint(o, TC(text_soft), TC(focus), LV_OPA_20);
+    else if (theme_shape.matrix && !cfg_atu_is_loaded())
+        pill_paint(o, TC(err), TC(err_bg), LV_OPA_COVER);       /* red on its bright green could not be read */
     else
         pill_paint(o, cfg_atu_is_loaded() ? TC(focus_text) : TC(err_strong), TC(focus), PILL_ON_OPA);
 }

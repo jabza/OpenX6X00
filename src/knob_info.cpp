@@ -181,7 +181,7 @@ class KnobLine {
     }
 
     void show_value(const char *name, const char *val) {
-        uint32_t    on = theme_hex(TC_btn_mark), off = theme_hex(TC_text_soft);
+        uint32_t    on = theme_hex(theme_shape.matrix ? TC_text_value : TC_btn_mark), off = theme_hex(TC_text_soft);
         char        buf[64];
 
         if (theme_shape.mono) {     /* 1bit: what the knob changes now in brackets, not in a colour */

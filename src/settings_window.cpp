@@ -444,6 +444,24 @@ static lv_obj_t * row_cell(uint8_t row, uint8_t col, uint8_t span, lv_coord_t w)
     return cell;
 }
 
+/* Matrix: its focus colour and its "on" are the same green, and a focused switch filled with the focus colour looked on
+ * while it was off. There the fill says on or off alone, the knob too (dim, then dark on the bright fill), and the
+ * frame and the brackets say where the focus is */
+static void switch_matrix(lv_obj_t *sw) {
+    const lv_style_selector_t knob = LV_PART_KNOB, parts[] = {LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB};
+
+    lv_obj_set_style_bg_color(sw, TC(track), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(sw, 2, 0);
+    lv_obj_set_style_border_color(sw, TC(control_border), 0);
+    lv_obj_set_style_border_color(sw, TC(text_value), LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_color(sw, TC(switch_off), knob);
+    lv_obj_set_style_bg_color(sw, TC(focus_text), knob | LV_STATE_CHECKED);
+    /* Not to be used now: LVGL's grey over it was the brightest thing on the page */
+    for (lv_style_selector_t part : parts) lv_obj_set_style_color_filter_opa(sw, LV_OPA_TRANSP, part | LV_STATE_DISABLED);
+    lv_obj_set_style_border_color(sw, TC(icon_off), LV_STATE_DISABLED);
+    lv_obj_set_style_bg_color(sw, TC(icon_off), knob | LV_STATE_DISABLED);
+}
+
 static lv_obj_t * switch_in(lv_obj_t *cell, bool on, lv_event_cb_t cb, void *user) {
     lv_obj_t *sw = lv_switch_create(cell);
 
@@ -452,6 +470,7 @@ static lv_obj_t * switch_in(lv_obj_t *cell, bool on, lv_event_cb_t cb, void *use
     /* The theme's colours, not LVGL's blue; the knob stays LVGL's white, which shows on every theme's accent */
     lv_obj_set_style_bg_color(sw, TC(track), LV_PART_MAIN);
     lv_obj_set_style_bg_color(sw, TC(accent), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (theme_shape.matrix) switch_matrix(sw);
     lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, user);
     if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
     return sw;
@@ -781,6 +800,8 @@ static uint8_t make_backlight(uint8_t row) {
     lv_obj_t *obj;
 
     wl_row_label(row, "Timeout (0 off), Brightness");
+    if (theme_shape.matrix)     /* in its wide font the label ran into the seconds */
+        lv_obj_set_style_text_font(lv_obj_get_child(grid, -1), &sony_20, 0);
     obj = row_spin(row, 1, 2, SMALL_2, params.brightness_timeout, SCREEN_DIM_OFF, SCREEN_DIM_MAX_S, 3);
     lv_obj_add_event_cb(obj, bl_timeout_cb, LV_EVENT_VALUE_CHANGED, NULL);
     voice_focus_set_name(obj, "Screen dims after, seconds, 0 never");
@@ -1815,9 +1836,18 @@ static void flat_ctl(lv_obj_t *obj) {
     }
     lv_obj_add_event_cb(obj, bracket_cb, LV_EVENT_ALL, NULL);
     lv_obj_refresh_ext_draw_size(obj);
+    if (theme_shape.matrix) lv_obj_set_style_outline_opa(obj, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);   /* LVGL's, dark blue */
     if (!text) {    /* their cell no longer frames them: a track of their own */
         lv_obj_set_style_bg_color(obj, TC(track), 0);
         lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+        if (theme_shape.matrix && lv_obj_check_type(obj, &lv_slider_class)) {
+            /* As switch_matrix(): the fill is the level only, amber while it is being changed */
+            lv_obj_set_style_bg_color(obj, TC(track), LV_STATE_FOCUSED);
+            lv_obj_set_style_bg_color(obj, TC(track), LV_STATE_EDITED);
+            lv_obj_set_style_bg_color(obj, TC(toggle_on), LV_PART_INDICATOR);
+            lv_obj_set_style_bg_color(obj, TC(edited), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_EDITED);
+            lv_obj_set_style_bg_color(obj, TC(text_value), LV_PART_KNOB);
+        }
         return;
     }
 
@@ -4704,7 +4734,10 @@ static lv_obj_t * cf_toggle(uint8_t row, int col, const char *text, bool on, lv_
     lv_obj_set_style_border_color(obj, TC(control_border), 0);
     lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(obj, TC(toggle_on), LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(obj, TC(text), LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(obj, theme_shape.matrix ? TC(focus_text) : TC(text), LV_STATE_CHECKED);
+    /* Filled when focused too: flat_ctl() leaves a focused control without a fill, and one that is on was an empty
+     * frame with its dark text on the dark page */
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_STATE_CHECKED | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_color(obj, TC(toggle_focus), LV_STATE_CHECKED | LV_STATE_FOCUSED);
     lv_obj_set_style_text_color(obj, TC(focus_text), LV_STATE_CHECKED | LV_STATE_FOCUSED);
     lv_obj_set_size(obj, SMALL_1, ROW_H - 4);

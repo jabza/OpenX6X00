@@ -244,6 +244,11 @@ static void make_table(void) {
     /* The cursor row: dimmed text, no highlight */
     lv_obj_set_style_text_color(table, TC(text_mute), LV_PART_ITEMS | LV_STATE_EDITED);
     lv_obj_set_style_bg_opa(table, LV_OPA_TRANSP, LV_PART_ITEMS | LV_STATE_EDITED);
+    if (theme_shape.matrix) {       /* green dimmed among greens is lost: the selected row's colours */
+        lv_obj_set_style_text_color(table, TC(sel_text), LV_PART_ITEMS | LV_STATE_EDITED);
+        lv_obj_set_style_bg_color(table, TC(sel_bg), LV_PART_ITEMS | LV_STATE_EDITED);
+        lv_obj_set_style_bg_opa(table, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_EDITED);
+    }
 
     fill_table();
     lv_obj_add_event_cb(table, pressed_cb, LV_EVENT_PRESSED, NULL);

@@ -663,6 +663,7 @@ static uint32_t     d3_panel;               /* the 3D's panel colour, the pictur
 static int32_t      d3_vanish = WIDTH / 2;  /* the vanishing point, x: the VFO line (update_middle_line()) */
 static uint32_t     d3_ramp[256];
 static int32_t      d3_ramp_of = -1;        /* the 3D colours d3_ramp was made for */
+static uint32_t     d3_light_to = 0xffffff; /* what a trace's line is lightened towards (d3_light()) */
 static float        d3_peak[WIDTH];         /* held levels of the newest trace, by screen x */
 static int32_t      d3_peak_center;         /* the view they were held at */
 static uint32_t     d3_peak_span;
@@ -752,6 +753,8 @@ static const uint32_t *d3_palette(uint32_t *accent) {
     uint32_t own = TC(d3_ramp).full & 0xffffff;
     int32_t  c = param_i_get(cfg_wf_3d_colors), made = c | (int32_t)(own << 2);
 
+    /* Towards white the dark end of one hue is grey, and the noise a grey mesh: towards the hue itself */
+    d3_light_to = own && c != D3_WATERFALL && c != D3_BLUE ? own : 0xffffff;
     if (c == D3_WATERFALL) {
         *accent = 0xffffff;
         return wf_palette;
@@ -789,11 +792,12 @@ static inline uint32_t d3_dim(uint32_t c, uint32_t a) {
     return rb | g | 0xff000000u;
 }
 
-/* c a third of the way to white */
+/* c a third of the way to white, or to a theme's own colour (d3_light_to), what is over that left as it is */
 static inline uint32_t d3_light(uint32_t c) {
     uint32_t r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+    uint32_t tr = LV_MAX(r, d3_light_to >> 16 & 0xff), tg = LV_MAX(g, d3_light_to >> 8 & 0xff), tb = LV_MAX(b, d3_light_to & 0xff);
 
-    return (r + (255 - r) / 3) << 16 | (g + (255 - g) / 3) << 8 | (b + (255 - b) / 3);
+    return (r + (tr - r) / 3) << 16 | (g + (tg - g) / 3) << 8 | (b + (tb - b) / 3);
 }
 
 /* src over dst, a of 255 */
@@ -2354,7 +2358,8 @@ static void on_filter_change(Subject *subj, void *user_data) {
 static void on_filter_color_change(Subject *subj, void *user_data) {
     int32_t    c = theme_filter_color(param_i_get(cfg_filter_color));
     int32_t    q = LV_CLAMP(0, param_i_get(cfg_filter_shade), 4);
-    lv_color_t col = c >= 0 ? lv_color_hex(c) : TC(vfo_line);
+    /* Matrix: its line is nearly white, and a shade of that over dark green is grey */
+    lv_color_t col = c >= 0 ? lv_color_hex(c) : theme_shape.matrix ? TC(focus) : TC(vfo_line);
     lv_opa_t   opa = (lv_opa_t)(LV_OPA_20 * q / 4);
     bool       out = q > 0 && param_i_get(cfg_filter_shade_where) == FILTER_SHADE_OUTSIDE;
     bool       shown = !lv_obj_has_flag(filter_out, LV_OBJ_FLAG_HIDDEN);
