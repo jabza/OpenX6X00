@@ -836,8 +836,8 @@ msgid "Broadcasts"
 msgstr "Radiodiffusion"
 
 #: src/apps_menu.c
-msgid "Local, worldwide"
-msgstr "Locales, monde"
+msgid "Local, global, special"
+msgstr "Locale, monde, spécial"
 
 #: src/audio.c
 msgid "X6100 GUI Play"
@@ -3854,6 +3854,100 @@ msgstr "%i à l'antenne, %i en tout"
 #, c-format
 msgid "%i times"
 msgstr "%i horaires"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"List:\n"
+"Special"
+msgstr ""
+"Liste:\n"
+"Spécial"
+
+#: src/dialog_broadcasts.c
+msgid "Special"
+msgstr "Spécial"
+
+#: src/dialog_broadcasts.c
+msgid "Filter"
+msgstr "Filtre"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"View:\n"
+"Scheduled"
+msgstr ""
+"Vue:\n"
+"Horaire"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"View:\n"
+"Grouped"
+msgstr ""
+"Vue:\n"
+"Groupes"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid "%s DRM: noise here"
+msgstr "%s DRM : ici, du bruit"
+
+#: src/dialog_broadcasts.c
+msgid "DRM: noise here - "
+msgstr "DRM : ici, du bruit - "
+
+#: src/dialog_broadcasts.c
+msgid " - press: its frequencies"
+msgstr " - appui : ses fréquences"
+
+#: src/dialog_broadcasts.c
+msgid " - press: all its times"
+msgstr " - appui : tous ses horaires"
+
+#: src/dialog_broadcasts.c
+msgid "by day only"
+msgstr "de jour seulement"
+
+#: src/dialog_broadcasts.c
+msgid "by night only"
+msgstr "de nuit seulement"
+
+#: src/dialog_broadcasts.c
+msgid "off the air now"
+msgstr "n'émet pas en ce moment"
+
+#: src/dialog_broadcasts.c
+msgid "on now"
+msgstr "en cours"
+
+#: src/dialog_broadcasts.c
+#, c-format
+msgid ""
+"Saved channel %s\n"
+"%s%s"
+msgstr ""
+"Canal %s enregistré\n"
+"%s%s"
+
+#: src/dialog_broadcasts.c
+msgid ""
+"The file of the special stations is missing or broken.\n"
+"The next update of the firmware brings it again.\n"
+"\n"
+"Global has the stations of the world."
+msgstr ""
+"Le fichier des stations spéciales manque ou est abîmé.\n"
+"La prochaine mise à jour du firmware le remet.\n"
+"\n"
+"Monde a les stations du monde."
+
+#: src/dialog_broadcasts.c src/special_stations.c
+msgid "all day"
+msgstr "toute la journée"
+
+#: src/dialog_broadcasts.c src/special_stations.c
+msgid "no fixed times"
+msgstr "sans horaire fixe"
 
 #: src/dialog_cb.c src/wefax_window.c
 msgid "Plan"
@@ -16104,6 +16198,104 @@ msgstr " APP Radiodiffusion "
 #, c-format
 msgid "Audio %d dB"
 msgstr ""
+
+#: src/special_stations.c
+msgid "On now"
+msgstr "En cours"
+
+#: src/special_stations.c
+msgid "Next "
+msgstr "Ensuite "
+
+#: src/special_stations.c
+msgid "All day"
+msgstr "Toute la journée"
+
+#: src/special_stations.c
+msgid "No fixed times"
+msgstr "Sans horaire fixe"
+
+#: src/special_stations.c
+msgid "Number stations"
+msgstr "Stations de nombres"
+
+#: src/special_stations.c
+msgid "Military"
+msgstr "Militaires"
+
+#: src/special_stations.c
+msgid "Markers and beacons"
+msgstr "Marqueurs et balises"
+
+#: src/special_stations.c
+msgid "Jammers"
+msgstr "Brouilleurs"
+
+#: src/special_stations.c
+msgid "Time signals"
+msgstr "Signaux horaires"
+
+#: src/special_stations.c
+msgid "Other"
+msgstr "Autres"
+
+#: src/special_stations.c
+#, c-format
+msgid "until %02i:%02i"
+msgstr "jusqu'à %02i:%02i"
+
+#: src/special_stations.c
+#, c-format
+msgid "%02i:%02i in %i min"
+msgstr "%02i:%02i dans %i min"
+
+#: src/special_stations.c
+msgid "Jan"
+msgstr "janv."
+
+#: src/special_stations.c
+msgid "Feb"
+msgstr "févr."
+
+#: src/special_stations.c
+msgid "Mar"
+msgstr "mars"
+
+#: src/special_stations.c
+msgid "Apr"
+msgstr "avr."
+
+#: src/special_stations.c
+msgid "May"
+msgstr "mai"
+
+#: src/special_stations.c
+msgid "Jun"
+msgstr "juin"
+
+#: src/special_stations.c
+msgid "Jul"
+msgstr "juil."
+
+#: src/special_stations.c
+msgid "Aug"
+msgstr "août"
+
+#: src/special_stations.c
+msgid "Sep"
+msgstr "sept."
+
+#: src/special_stations.c
+msgid "Oct"
+msgstr "oct."
+
+#: src/special_stations.c
+msgid "Nov"
+msgstr "nov."
+
+#: src/special_stations.c
+msgid "Dec"
+msgstr "déc."
 
 #: src/speech_engine.c
 msgid "OpenX6X00 Speech"
