@@ -482,10 +482,10 @@ void spectrum_draw_cb(lv_event_t *e) {
     /* Filter shade (#167): Edges, a quarter, a half, three quarters or all of the 50% of before */
     int32_t q = LV_CLAMP(0, param_i_get(cfg_filter_shade), 4);
     bool    out = q > 0 && param_i_get(cfg_filter_shade_where) == FILTER_SHADE_OUTSIDE;
-    bool    lit = fc < 0 && !out && theme_shape.filter_shade;   /* the theme's own, as on the waterfall */
+    bool    lit = fc < 0 && !out && theme_shape.spectrum_shade;   /* the theme's own, the waterfall's */
 
     band.bg_color = fc >= 0 ? lv_color_hex(fc) : lit ? TC(vfo_line) : theme_shape.deck ? TC(vfo_bg) : bg_color;   /* deck: shaded on the black */
-    band.bg_opa = (lv_opa_t)((lit ? theme_shape.filter_shade : LV_OPA_50) * q / 4);
+    band.bg_opa = (lv_opa_t)((lit ? theme_shape.spectrum_shade : LV_OPA_50) * q / 4);
     lv_coord_t pass_x1 = vfo_x + (int32_t)((float)(w * pass_lo) / span + 1.0f);
     lv_coord_t pass_x2 = vfo_x + (int32_t)((float)(w * pass_hi) / span + 1.0f);
 

@@ -67,12 +67,12 @@ static void theme_matrix_use(void) {
                                   .font = FONT_CODEC, .pill_border = 1, .mode_box = true, .btn_gap = 1,
                                   .btn_text_size = 24, .codec = true, .matrix = true, .backdrop = matrix_backdrop,
                                   /* Its background is black: the shade of it over the spectrum did not show */
-                                  .filter_shade = 102,
+                                  .spectrum_shade = 77,
                                   /* As RF.Guru's reads: the noise on one quiet colour (a dark blue teal, never black: on
                                    * black to green its peaks were a speckle that hid weak signals), a signal a hue
                                    * apart, green from 10 dB over the noise, lime at 20, yellow and amber for the
                                    * strong ones, white only for the very strongest. A stop each 3.2 dB (17 of 255) */
-                                  .waterfall = {0x000000, 0x00101e, 0x001e36, 0x00364e, 0x005a4c, 0x009c3a, 0x28d03c, 0x78ec40,
+                                  .waterfall = {0x000000, 0x00121e, 0x002236, 0x003a4e, 0x005c4a, 0x009c3a, 0x28d03c, 0x78ec40,
                                                 0xc0f83c, 0xf0f840, 0xffe450, 0xffc832, 0xffd880, 0xffecc0, 0xfffaf0, 0xffffff},
                                   .waterfall_n = 16};
 }
