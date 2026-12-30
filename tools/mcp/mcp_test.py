@@ -218,7 +218,11 @@ class Access(Base):
     def test_off_until_paired(self):
         self.assertEqual(self.rpc("x" * 43, "tools/list")[0], 403)
         self.assertEqual(self.web("GET", "/api/mcp")[2]["enabled"], False)
-        self.assertEqual(self.web("POST", "/api/mcp", {"enabled": True})[0], 400)
+        # On before anything is connected, as the radio's own switch allows: nobody gets in without a key
+        self.assertEqual(self.web("POST", "/api/mcp", {"enabled": True})[2]["enabled"], True)
+        self.assertEqual(self.rpc("x" * 43, "tools/list")[0], 401)
+        self.assertEqual(self.web("POST", "/api/mcp", {"enabled": False})[2]["enabled"], False)
+        self.assertEqual(self.web("POST", "/api/mcp", {"enabled": "yes"})[0], 400)
 
     def test_pair(self):
         self.assertEqual(self.web("POST", "/api/mcp/code")[0], 200)

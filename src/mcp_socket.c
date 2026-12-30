@@ -81,22 +81,36 @@ static char *conf_text(void) {
     return text;
 }
 
-bool mcp_socket_on(void) {
+static bool conf_on;
+static int  conf_kept;
+
+static void look(void) {
     static struct stat was;     /* read again only when it is another one */
-    static bool        on;
     struct stat        st = {0};
 
-    if (stat(CONF, &st)) on = false;
-    else if (st.st_ino != was.st_ino || st.st_mtim.tv_sec != was.st_mtim.tv_sec || st.st_mtim.tv_nsec != was.st_mtim.tv_nsec) {
+    if (stat(CONF, &st)) {
+        conf_on   = false;
+        conf_kept = 0;
+    } else if (st.st_ino != was.st_ino || st.st_mtim.tv_sec != was.st_mtim.tv_sec || st.st_mtim.tv_nsec != was.st_mtim.tv_nsec) {
         char  *text = conf_text();
         cJSON *conf = text ? cJSON_Parse(text) : NULL;
 
-        on = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(conf, "enabled"));
+        conf_on   = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(conf, "enabled"));
+        conf_kept = cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(conf, "clients"));
         cJSON_Delete(conf);
         free(text);
     }
     was = st;
-    return on;
+}
+
+bool mcp_socket_on(void) {
+    look();
+    return conf_on;
+}
+
+int mcp_socket_kept(void) {
+    look();
+    return conf_kept;
 }
 
 /* Another file in its place, as the web server does it: whoever reads it has the old one or the new one, whole */
@@ -108,38 +122,41 @@ static bool conf_put(const char *text) {
     return ok && !rename(CONF ".tmp", CONF);
 }
 
-/* off: turned off, whatever it was; else the other way */
-static void turn(bool off) {
-    char  *text    = conf_text();
-    cJSON *conf    = text ? cJSON_Parse(text) : NULL;
-    cJSON *enabled = cJSON_GetObjectItemCaseSensitive(conf, "enabled");
-    bool   on      = !off && !cJSON_IsTrue(enabled);
+void mcp_socket_set(bool on) {
+    char  *text = conf_text();
+    cJSON *conf = text ? cJSON_Parse(text) : NULL;
+    bool   kept = cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(conf, "clients")) > 0;
 
-    free(text);
-    text = NULL;
-    if (!cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(conf, "clients")) || !enabled) {
-        msg_update_text_fmt("MCP: nothing is connected yet, see Remote > MCP on the web page");
-        cJSON_Delete(conf);
-        return;
-    }
     if (!on) {                  /* at once, and whatever becomes of the file */
         mcp_ear_end("MCP was turned off on the radio");
         mcp_icon_client(false);
     }
-    cJSON_ReplaceItemInObjectCaseSensitive(conf, "enabled", cJSON_CreateBool(on));
+    if (!text && !access(CONF, F_OK)) {     /* not read: its connections are not to be lost */
+        msg_update_text_fmt("MCP: its file can't be read");
+        return;
+    }
+    free(text);
+    if (!cJSON_IsObject(conf)) {            /* none yet, or a broken one, which the web server takes for none */
+        cJSON_Delete(conf);
+        conf = cJSON_CreateObject();
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(conf, "enabled");
+    cJSON_AddBoolToObject(conf, "enabled", on);
+    if (!cJSON_GetObjectItemCaseSensitive(conf, "clients")) cJSON_AddArrayToObject(conf, "clients");
     text = cJSON_Print(conf);
-    if (text && conf_put(text)) msg_update_text_fmt(on ? "MCP on" : "MCP off");
-    else msg_update_text_fmt("MCP: not saved, no room on the card?");
+    if (!text || !conf_put(text)) msg_update_text_fmt("MCP: not saved, no room on the card?");
+    else if (on && !kept) msg_update_text_fmt("MCP on, nothing connected yet");
+    else msg_update_text_fmt(on ? "MCP on" : "MCP off");
     free(text);
     cJSON_Delete(conf);
 }
 
 void mcp_socket_switch(void) {
-    turn(false);
+    mcp_socket_set(!mcp_socket_on());
 }
 
 void mcp_socket_off(void) {
-    turn(true);
+    mcp_socket_set(false);
 }
 
 bool mcp_socket_is(const char *cmd) {

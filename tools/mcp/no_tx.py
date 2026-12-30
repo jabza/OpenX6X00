@@ -14,7 +14,7 @@ RADIO, EAR, MODES = "mcp_radio.c", "mcp_ear.c", "mcp_ear_modes.c"
 ASKS = {RADIO: {"ctl_transmitting", "radio_get_ptt", "radio_get_modem", "tx_player_busy", "vnet_status",
                 "vnet_status_t", "ctx"},
         "mcp_info.c": {"ctl_transmitting", "clock_power_get", "radio_external_power", "powered"},
-        "mcp_picture.c": set(), "mcp_socket.c": {"mcp_radio_set", "mcp_socket_switch"},
+        "mcp_picture.c": set(), "mcp_socket.c": {"mcp_radio_set", "mcp_socket_switch", "mcp_socket_set"},
         "mcp_icon.c": {"lv_txt_get_size", "param_i_get"}, EAR: set(),
         "mcp_morse.cpp": {"mcp_morse_open", "mcp_morse_close"},
         # the FT8 library's names, the NCDXF beacons it listens for, and the middle that PSK's receiver shares with its

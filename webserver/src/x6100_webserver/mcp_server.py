@@ -595,7 +595,8 @@ def endpoint():
     """One JSON-RPC message, one JSON answer. The before_request hook of apps.py has looked at the Host and the Origin.
     The key comes first: a stranger's request costs nothing more"""
     if not conf_read()["enabled"]:
-        return failure(403, -32000, "The user turned MCP off on the radio. Only they can turn it on, on its web page, Remote > MCP")
+        return failure(403, -32000, "The user turned MCP off on the radio. Only they can turn it on: Settings > General on the "
+                                    "radio, or Remote > MCP on its web page")
     client = client_of(bottle.request.get_header("Authorization"))
     if not client:
         return failure(401, -32000, "Not paired with the radio: its web page, Remote > MCP",
@@ -737,8 +738,6 @@ def set_enabled():
         return apps.api_error(400, "On or off")
     with lock:
         conf = conf_read()
-        if enabled and not conf["clients"]:
-            return apps.api_error(400, "Connect a computer first")
         conf["enabled"] = enabled
         try:
             conf_write(conf)

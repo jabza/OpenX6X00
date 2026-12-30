@@ -75,6 +75,8 @@ extern "C" {
     #include "tci_server.h"
     #include "wfview.h"
     #include "node.h"
+    #include "mcp_icon.h"
+    #include "mcp_socket.h"
     #include "ctcss.h"
     #include "rigctl_server.h"
     #include "remote_server.h"
@@ -89,6 +91,7 @@ extern "C" {
     #include <fcntl.h>
     #include <stdlib.h>
     #include <unistd.h>
+    #include <sys/file.h>
     #include <sys/ioctl.h>
     #include <linux/rtc.h>
     #include <linux/input.h>
@@ -137,6 +140,8 @@ static lv_obj_t *wl_note(uint8_t row);
 static void nn_load(char *out, size_t size);     /* the network name (Wireless) */
 static void ts_update();                         /* Tailscale (Wireless) */
 static void ts_forget();
+static void mcp_update();                        /* the MCP server (General): settings_mcp.inc */
+static void mcp_forget();
 
 static lv_obj_t     *grid;
 static lv_obj_t     *page;      /* scrolling column of cards */
@@ -3785,12 +3790,14 @@ static lv_timer_t *wv_timer;   /* the TCI client status on General */
 
 static void wv_timer_cb(lv_timer_t *t) {
     wv_update();
+    mcp_update();
 }
 
 static lv_obj_t *band_region_dd;     /* the band plan's row, while the page has it */
 
 static void st_delete_cb(lv_event_t *e) {
     band_region_dd = NULL;
+    mcp_forget();
     if (st_kbd || wl_kbd) {
         st_kbd = 0;
         wl_kbd = false;
@@ -4253,6 +4260,8 @@ static uint8_t make_repeater(uint8_t row) {
     return row + 1;
 }
 
+#include "settings_mcp.inc"
+
 static void make_general_page() {
     time_t  now = time(NULL);
     uint8_t row;
@@ -4329,6 +4338,10 @@ static void make_general_page() {
     wf_user = wl_note_list(row - 1);
     row = make_station_row(row, "Password", "Change", ST_WF_PASS);
     wf_password = wl_note(row - 1);
+    card_end(row);
+
+    row = card_begin("MCP SERVER");
+    row = make_mcp(row);
     card_end(row);
 
     row = card_begin("HAMLIB NET RIGCTL");
