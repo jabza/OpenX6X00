@@ -2879,6 +2879,7 @@ static void on_cluster_spots_wf_change(Subject *subj, void *user_data) {
     lv_obj_set_y(waterfall, y);
     freq_scale_lines_set_y(y);
     band_plan_set_y(y);
+    waterfall_line_over_set_y(y);
     cw_tune_set_floor(param_i_get(cfg_spectrum_show) ? -1 : y + strip + 4);   /* no spectrum to sit on */
     /* The cluster column starts under the band plan strip, not over it */
     y += strip;
@@ -3242,6 +3243,7 @@ static void build(void) {
     lv_obj_set_y(waterfall, y);
     waterfall_set_height(BOARD_DISP_H - y);
     band_plan_init(obj, y);   /* the top of the waterfall */
+    waterfall_line_over_init(obj, y);
     freq_scale_lines_init(obj, y, BOARD_DISP_H - y);
     spot_marks_init(obj, y, spot_tag_y);   /* laid out by on_cluster_spots_wf_change() */
     cluster_column_init(obj, wf_y);
