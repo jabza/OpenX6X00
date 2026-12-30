@@ -85,6 +85,13 @@ def contains(folder, ref, commit):
     return run("git", "merge-base", "--is-ancestor", commit, ref, cwd=folder, check=False).returncode == 0
 
 
+def official_has(folder, ref, commit):
+    """A fix of the official project's brought over (git cherry-pick -x) that ref has: not to be applied again, it may
+    no longer be word for word the same there"""
+    note = re.findall(r"^\(cherry picked from commit ([0-9a-f]{40})\)$", out("git", "log", "-1", "--format=%B", commit, cwd=folder), re.M)
+    return any(contains(folder, ref, c) for c in note)
+
+
 def make_plan(repo, folder):
     conf = settings()
     up = conf["upstream"]
@@ -97,7 +104,7 @@ def make_plan(repo, folder):
     changes = []
     for b in branches():
         own = own_commits(folder, b)
-        todo = [c for c in own if not contains(folder, base, c)]
+        todo = [c for c in own if not contains(folder, base, c) and not official_has(folder, base, c)]
         changes.append({"branch": b, "commits": todo,
                         "titles": [out("git", "log", "-1", "--format=%s", c, cwd=folder) for c in todo]})
     pub = ""
