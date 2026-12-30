@@ -732,8 +732,14 @@ int32_t cfg_band_of(int32_t freq) {
 }
 
 bool cfg_band_dial_get(int32_t freq, cfg_band_dial_t *d) {
-    int32_t id = cfg_band_of(freq);
+    return cfg_band_dial_get_id(cfg_band_of(freq), d);
+}
 
+void cfg_on_band_enter(void (*cb)(int32_t band_id)) {
+    cfg_sm.on_band_enter(cb);
+}
+
+bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d) {
     if (id == BAND_UNDEFINED) {
         return false;
     }

@@ -6,6 +6,7 @@
 #include "src/band_plan.h"
 #include "src/qo100.h"
 #include "src/scheduler.h"
+#include "src/cfg/memory.h"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -1123,6 +1124,84 @@ static void dial_plans() {
     std::cout << "Checked " << turns << " dial edges across 7 plans, two mode families and 9 steps\n";
 }
 
+// An app that puts the radio back (FT8 and the like, band_keep.c): every band it went to as it was before
+extern "C" void band_keep_begin(void);
+extern "C" bool band_keep_end(void);
+
+static void app_open(int hz) {
+    assert(cfg_memory_save(100));
+    band_keep_begin();
+    cfg_sm.cp_fg_freq.set(hz);
+    cfg_sm.cp_cur_mode.set(radio_mode_usb_dig);
+}
+
+static std::string rows(int band) {
+    std::string out;
+    cfg_sm.flush_all();
+    sqlite3_stmt *q;
+    assert(sqlite3_prepare_v2(db, "SELECT name, val FROM band_params WHERE bands_id = ? AND name LIKE 'vfo%' ORDER BY name",
+                              -1, &q, nullptr) == SQLITE_OK);
+    sqlite3_bind_int(q, 1, band);
+    while (sqlite3_step(q) == SQLITE_ROW)
+        out += std::string((const char *)sqlite3_column_text(q, 0)) + '=' + (const char *)sqlite3_column_text(q, 1) + ' ';
+    sqlite3_finalize(q);
+    return out;
+}
+
+static void kept() {
+    auto &s = cfg_sm;
+    for (int indep : {0, 1}) {
+        s.p_indep_vfo.set(indep);
+        start(4, 7090000, radio_mode_lsb);
+        start(8, 18130000, radio_mode_usb);
+        start(9, 21262000, radio_mode_cw);
+        s.cp_cur_att.set(1);
+        start(7, 14250000, radio_mode_usb);
+        const std::string b4 = rows(4), b8 = rows(8), b9 = rows(9);
+
+        app_open(14074000);
+        band_keep_begin();                          // the Scanner's own, on top of the window's
+        s.cp_fg_freq.set(18100000);                 // the app's band key: the dial, then the mode
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        s.p_band_id.set(4);                         // the browser's band button, then a tune by hand
+        s.cp_fg_freq.set(7074000);
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        s.cp_fg_freq.set(21074000);
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        s.cp_cur_att.set(0);
+        s.cp_fg_freq.set(18104000);                 // there again: what counts is the first visit
+        assert(rows(8) != b8 && rows(9) != b9 && rows(4) != b4);
+        assert(band_keep_end());
+        assert(!band_keep_end());
+        expect(7, 14250000, radio_mode_usb);
+        assert(rows(4) == b4 && rows(8) == b8 && rows(9) == b9);
+        s.p_band_id.set(8);
+        expect(8, 18130000, radio_mode_usb);
+        s.p_band_id.set(9);
+        expect(9, 21262000, radio_mode_cw);
+        assert(s.cp_cur_att.get() == 1);
+
+        // Closed: the operator's own digital mode stays where it was set
+        s.p_band_id.set(8);
+        s.cp_fg_freq.set(18105000);
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        s.p_band_id.set(4);
+        expect(4, 7090000, radio_mode_lsb);
+        s.p_band_id.set(8);
+        expect(8, 18105000, radio_mode_usb_dig);
+
+        // A band used in USB-D before the app keeps that; closed from another band than it was opened on
+        app_open(14074000);
+        s.cp_fg_freq.set(18100000);
+        assert(band_keep_end());
+        expect(8, 18105000, radio_mode_usb_dig);
+        s.cp_cur_mode.set(radio_mode_usb);
+        s.p_band_id.set(7);
+        expect(7, 14250000, radio_mode_usb);
+    }
+    s.p_indep_vfo.set(0);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 3);
     std::string which(argv[1]);
@@ -1159,6 +1238,7 @@ int main(int argc, char **argv) {
     else if (which == "controls") dial_controls();
     else if (which == "rows") dial_rows();
     else if (which == "dial_plans") dial_plans();
+    else if (which == "kept") kept();
     else if (which == "save") {
         assert(s.cp_dial_lock.get() && !s.p_dial_lock.get()); // migrate the old global lock once
         s.cp_dial_lock.set(0);

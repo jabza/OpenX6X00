@@ -4567,6 +4567,10 @@ Press Modes again to leave the menu.
   mode when you open one of the three. A channel recall and the GhostNet
   RTTY shortcut still tune their chosen frequency. WeFax Auto Plan can
   subsequently tune a scheduled station.
+- Closing the app puts the radio back on the frequency and mode it had, and
+  every other band you went to in the app back on its own. Up to v0.3.17 those
+  bands stayed on the app's frequency in USB-D: on a band still left so, hold
+  SSB once to drop the -D.
 - The digital power cap applies while an app is open (see
   [Digital-mode TX level](#digital-mode-tx-level)).
 

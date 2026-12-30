@@ -99,6 +99,15 @@ lv_res_t lv_async_call_cancel(lv_async_cb_t, void *);
     assert 'wl_row_label(row, "Main dial follows mode");' in settings
     assert 'param_switch(row++, 1, 1, SMALL_3, cfg_sm.p_dial_follow_mode);' in settings
     assert '{"dial_follow_mode", &cfg_sm.p_dial_follow_mode, 0, 1}' in (ROOT / "src/cfg_socket.cpp").read_text()
+    # The real band_keep.c, over the real backup memory; only the rest of the screen's header is left out
+    keep = (ROOT / "src/band_keep.c").read_text()
+    include = '#include "screen_main.h"\n'
+    assert keep.count(include) == 1 and "#define MEM_BACKUP_ID" in (ROOT / "src/screen_main.h").read_text()
+    (d / "band_keep_live.c").write_text(keep.replace(include, """
+bool cfg_memory_load(int32_t id);
+#define MEM_BACKUP_ID 100
+#define mem_load(id) ((void)cfg_memory_load(id))
+"""))
     plan = (ROOT / "src/band_plan.c").read_text()
     # Run the live reload path too, including the strip inferred from edited band names.
     # Only location lookup and the display refresh are supplied by the test.
@@ -133,7 +142,7 @@ def compile_tests(d, board):
     libs = shlex.split(run("pkg-config", "--libs", "sqlite3", capture=True))
     gc = "-Wl,-dead_strip" if sys.platform == "darwin" else "-Wl,--gc-sections"
     objects = []
-    for path in [d / "plan.c", "src/cfg/ham_bands.c", "src/cfg/tx_ranges.c", "src/cfg/smeter_att.c",
+    for path in ["src/cfg/memory.cpp", d / "band_keep_live.c", d / "plan.c", "src/cfg/ham_bands.c", "src/cfg/tx_ranges.c", "src/cfg/smeter_att.c",
                  "src/cfg/lo_offset.c", "src/cfg/apps_list.c", "src/cfg/kbd_devices.c", "src/boot_cw.c", "src/cw_decoder/morse_code.c",
                  "src/qo100.c",
                  "src/cfg/db.cpp", "src/cfg/storage_policy.cpp", "src/cfg/pending_writes.cpp",
@@ -218,7 +227,7 @@ def main():
             check_legacy(d)
             for case in ("walk", "round", "apps", "groups", "picker", "vfo", "plan", "region", "us_phone", "split", "shift", "tx_shift", "carrier",
                          "outside", "occupied", "dial", "dial_regions", "controls", "rows", "dial_plans",
-                         "save", "reload", "restore"):
+                         "kept", "save", "reload", "restore"):
                 run(d / "keys", case, d / "test.db")
                 stamp("PASS " + board + " " + case)
 
