@@ -26,6 +26,7 @@ extern "C" {
     #include "cw_tune_view.h"
     #include "freq_strip.h"
     #include "screen_main.h"
+    #include "matrix_code.h"
 }
 
 /* The decoder text over the waterfall (CW decoder, RTTY, NavTex): a label of the last lines,
@@ -40,6 +41,20 @@ static char        *buf_write = buf;   /* its end, where the next text goes */
 static bool         own[sizeof(buf)];   /* buf's characters that were sent (RTTY's TX, #312), not received */
 static char         last_call[16];  /* last confirmed RX call in the text */
 static char         shown[24576];   /* buf with the words coloured (label recolour), up to 9 more chars a word */
+
+/* Matrix: the panel as the theme's other boxes are, a monitor's glass (matrix_code.c: every other row darker, a light
+ * along the top), where it was the one flat box on the screen. The dialogs' picture, made at the panel's size and
+ * kept here: theme_image() has a few places, the main screen's, and the panel a size for every spectrum height.
+ * Copied into the frame before the label draws itself; the theme's style leaves the label's own fill and border out
+ * (gui_styles.c) */
+static uint32_t    *glass;
+static lv_coord_t   glass_w, glass_h;
+static uint32_t     glass_of[3];                /* the colours it was made in: another theme file on base Matrix */
+static lv_opa_t     glass_opa = LV_OPA_COVER;   /* dimmed with the text while tuning (fade_to()) */
+
+static bool glass_on() {
+    return theme_shape.matrix && !theme_shape.mono;
+}
 static uint8_t      max_line_count;
 static radio_mode_t prev_mode;      /* CW-R kept as CW: switching between them keeps the text */
 static bool         full;           /* over the whole screen (panel_set_full(), #352) */
@@ -194,7 +209,7 @@ static bool sent_call(const char *w, size_t len) {
 /* buf into the label, the calls coloured; with Parse also abbreviations (dim) and RST. A word still
  * being decoded stays plain */
 static void show() {
-    char   call[8], abbr[8], rst[8], tx[8];
+    char   call[8], abbr[8], rst[8], tx[8], fresh[8];
     char  *o = shown, *end = shown + sizeof(shown) - 16;
     size_t n;
     bool   parse = parse_on();
@@ -204,6 +219,7 @@ static void show() {
     snprintf(rst, sizeof(rst), "%06X", (unsigned)(theme_hex(TC_text_head) & 0xFFFFFF));
     snprintf(tx, sizeof(tx), "%06X", (unsigned)(theme_hex(TC_tx) & 0xFFFFFF));
     last_call[0] = 0;
+    snprintf(fresh, sizeof(fresh), "%06X", (unsigned)(theme_hex(TC_btn_mark_active) & 0xFFFFFF));
     for (const char *p = buf; *p && o < end; p += n) {
         n = strcspn(p, " \n");
         if (n == 0) {           /* a separator */
@@ -220,6 +236,8 @@ static void show() {
         } else if (p[n] && parse) {
             cwp_class_t c = cw_parse_class(p, n);
             color = c == CWP_ABBR ? abbr : c == CWP_RST ? rst : NULL;
+        } else if (!p[n] && glass_on()) {
+            color = fresh;      /* Matrix: the word still coming in pale, as the head of a column of its rain */
         }
         if (color && o + n + 10 >= end) color = NULL;
         if (color) o += sprintf(o, "#%s ", color);
@@ -379,10 +397,63 @@ static void info_ext_draw_cb(lv_event_t *e) {
     *s = LV_MAX(*s, -lv_obj_get_style_y(info_line, 0) + lv_font_get_line_height(lv_obj_get_style_text_font(info_line, 0)));
 }
 
+static void glass_cb(lv_event_t *e) {
+    lv_obj_t      *o = lv_event_get_target(e);
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+    lv_coord_t     w = lv_obj_get_width(o), h = lv_obj_get_height(o);
+    uint32_t       of[3] = {theme_hex(TC_dialog), theme_hex(TC_dialog_grad), theme_hex(TC_dialog_border)};
+    lv_area_t      clip;
+
+    if (!glass_on() || w <= 0 || h <= 0) return;
+    if (!glass || w != glass_w || h != glass_h || memcmp(of, glass_of, sizeof(of))) {
+        uint32_t *px = (uint32_t *)realloc(glass, (size_t)w * h * sizeof(uint32_t));
+
+        if (!px) return;
+        glass = px;
+        glass_w = glass_h = 0;
+        if (!matrix_surface(TI_dialog, w, h, (uint8_t *)glass)) return;
+        glass_w = w;
+        glass_h = h;
+        memcpy(glass_of, of, sizeof(of));
+    }
+    if (!_lv_area_intersect(&clip, ctx->clip_area, ctx->buf_area) || !_lv_area_intersect(&clip, &clip, &o->coords)) return;
+
+    lv_coord_t stride = lv_area_get_width(ctx->buf_area), n = lv_area_get_width(&clip);
+
+    for (lv_coord_t y = clip.y1; y <= clip.y2; y++) {
+        lv_color_t     *to = (lv_color_t *)ctx->buf + (y - ctx->buf_area->y1) * stride + (clip.x1 - ctx->buf_area->x1);
+        const uint32_t *from = glass + (size_t)(y - o->coords.y1) * w + (clip.x1 - o->coords.x1);
+
+        if (glass_opa >= LV_OPA_MAX) {
+            memcpy(to, from, n * sizeof(uint32_t));
+            continue;
+        }
+        for (lv_coord_t x = 0; x < n; x++) {
+            lv_color_t c;
+
+            c.full = from[x];
+            to[x] = lv_color_mix(c, to[x], glass_opa);
+        }
+    }
+}
+
+/* The glass covers what is under the panel, as the fill did: LVGL need not draw the waterfall there first */
+static void glass_cover_cb(lv_event_t *e) {
+    lv_cover_check_info_t *info = (lv_cover_check_info_t *)lv_event_get_param(e);
+    lv_obj_t              *o = lv_event_get_target(e);
+
+    if (glass_on() && glass && glass_w == lv_obj_get_width(o) && glass_h == lv_obj_get_height(o) &&
+        glass_opa >= LV_OPA_MAX && info->res != LV_COVER_RES_MASKED && _lv_area_is_in(info->area, &o->coords, 0)) {
+        info->res = LV_COVER_RES_COVER;
+    }
+}
+
 lv_obj_t *panel_init(lv_obj_t *parent) {
     /* Hidden until a decoder is on; the info line hangs out of it */
     obj = lv_label_create(parent);
     lv_obj_add_style(obj, &panel_style, 0);
+    lv_obj_add_event_cb(obj, glass_cb, (lv_event_code_t)(LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS), NULL);
+    lv_obj_add_event_cb(obj, glass_cover_cb, LV_EVENT_COVER_CHECK, NULL);
     lv_obj_add_flag(obj, (lv_obj_flag_t)(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_OVERFLOW_VISIBLE));
     lv_label_set_recolor(obj, true);    /* the coloured words of show() */
     lv_label_set_text_static(obj, buf);
@@ -584,7 +655,10 @@ static void fade_to(void *var, int32_t opa) {
     lv_obj_set_style_text_opa(o, opa, 0);
     lv_obj_set_style_bg_img_opa(o, opa, 0);
     lv_obj_set_style_border_opa(o, opa, 0);
-    if (!theme_shape.images) {
+    if (glass_on()) {
+        glass_opa = opa;        /* its box is the glass (glass_cb): no fill of the label's, one of another theme out */
+        lv_obj_remove_local_style_prop(o, LV_STYLE_BG_OPA, 0);
+    } else if (!theme_shape.images) {
         lv_obj_set_style_bg_opa(o, opa, 0);   /* a drawn box; with images there is no bg colour */
     }
 }

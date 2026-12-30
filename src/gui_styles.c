@@ -301,6 +301,9 @@ static void message_colours(bool strong) {
         lv_style_set_border_color(s, TC(popup_border));
         if (s != &panel_style) {
             lv_style_set_radius(s, theme_shape.radius_popup);
+        } else if (theme_shape.matrix && !theme_shape.mono) {
+            lv_style_set_bg_opa(s, LV_OPA_TRANSP);      /* Matrix: the panel draws its box itself, the theme's */
+            lv_style_set_border_width(s, 0);            /* glass with its edge (text_panel.cpp) */
         }
     }
 }

@@ -191,6 +191,53 @@ void textarea_window_number(bool decimal) {
     }
 }
 
+/* Matrix: the keys as its buttons are, dark glass with a green edge and pale green letters in its own font. LVGL's
+ * were white with black letters, the brightest thing on the screen, and the key the knob is on dark red: the default
+ * theme's colours for a key in the states FOCUS_KEY and EDITED, which outweigh the focus style's FOCUSED (of the
+ * styles that fit, the one with the highest state wins, so one each for those states and for PRESSED is enough).
+ * The keys that act (the layouts, backspace, enter, the arrows, OK) a step brighter; the one under the knob or the
+ * finger in the focus colour, as a Settings row is. The signs on those keys are LVGL's symbols, which the theme's
+ * font has not: from Montserrat, through a copy of the font made for each keyboard (a theme's font is loaded
+ * anew when the theme changes) */
+static void kbd_matrix(lv_obj_t *k) {
+    static const lv_state_t   lit[] = {LV_STATE_FOCUS_KEY, LV_STATE_EDITED, LV_STATE_PRESSED};
+    static lv_font_t          font;
+    const lv_style_selector_t keys = LV_PART_ITEMS, act = LV_PART_ITEMS | LV_STATE_CHECKED;
+
+    font = sony_24;
+    font.fallback = &lv_font_montserrat_22;
+
+    lv_obj_set_style_bg_color(k, TC(dialog_grad), LV_PART_MAIN);
+    lv_obj_set_style_border_side(k, LV_BORDER_SIDE_TOP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(k, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(k, TC(dialog_border), LV_PART_MAIN);
+
+    lv_obj_set_style_radius(k, 3, keys);
+    lv_obj_set_style_shadow_width(k, 0, keys);
+    lv_obj_set_style_bg_opa(k, LV_OPA_COVER, keys);
+    lv_obj_set_style_bg_color(k, TC(btn), keys);
+    lv_obj_set_style_bg_grad_color(k, TC(btn_grad), keys);
+    lv_obj_set_style_bg_grad_dir(k, LV_GRAD_DIR_VER, keys);
+    lv_obj_set_style_border_width(k, 1, keys);
+    lv_obj_set_style_border_opa(k, LV_OPA_COVER, keys);
+    lv_obj_set_style_border_color(k, TC(control_border), keys);
+    lv_obj_set_style_text_color(k, TC(text_value), keys);
+    lv_obj_set_style_text_font(k, &font, keys);
+
+    lv_obj_set_style_bg_color(k, TC(btn_active), act);
+    lv_obj_set_style_bg_grad_color(k, TC(btn_active_grad), act);
+    lv_obj_set_style_text_color(k, TC(text_head), act);
+    for (size_t i = 0; i < sizeof(lit) / sizeof(lit[0]); i++) {
+        lv_style_selector_t s = LV_PART_ITEMS | lit[i];
+
+        lv_obj_set_style_bg_opa(k, LV_OPA_COVER, s);       /* LVGL's for those states: a fifth */
+        lv_obj_set_style_bg_color(k, TC(focus), s);
+        lv_obj_set_style_bg_grad_color(k, TC(focus), s);
+        lv_obj_set_style_border_color(k, TC(sel_border), s);
+        lv_obj_set_style_text_color(k, TC(focus_text), s);
+    }
+}
+
 static void make_kbd(void) {
     static const lv_event_code_t codes[] = {LV_EVENT_CANCEL, LV_EVENT_KEY, LV_EVENT_FOCUSED};
 
@@ -202,6 +249,7 @@ static void make_kbd(void) {
     }
     lv_obj_set_style_bg_color(kbd, bg_color, LV_PART_MAIN);
     lv_obj_add_style(kbd, &dialog_item_focus_style, LV_PART_ITEMS | LV_STATE_FOCUSED);
+    if (theme_shape.matrix) kbd_matrix(kbd);
     lv_group_add_obj(keyboard_group, kbd);
 }
 
