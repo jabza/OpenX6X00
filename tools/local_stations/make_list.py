@@ -45,7 +45,7 @@ TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 LIST = os.path.join(TOP, "rootfs", "usr", "share", "x6100", "local_stations.csv")
 
 FM = (87500, 108000)            # kHz: what the radios receive
-AM = (148, 1710)                # long and medium wave
+AM = (525, 1710)                # medium wave
 UK_BOX = (49.0, 61.5, -9.0, 2.5)    # latitudes and longitudes: which part of the list there is a line belongs to
 UK_GROUND_M = 100               # the country around a UK mast
 
