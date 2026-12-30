@@ -177,6 +177,8 @@ void radio_poweroff();
 /* PTT from the GUI. False: a key down refused where the radio may not transmit (the screen says why, #121), or while
  * the base sends no data (#152) */
 bool radio_set_ptt(bool tx);
+/* One more after each PTT on and off of the GUI's (radio_set_ptt): the same number, and the PTT is still the caller's */
+uint32_t radio_ptt_count(void);
 /* The GUI's PTT is on (radio_set_ptt), whoever set it: the PTT key, the browser's, CAT, TCI, the keyboard's. Any
  * thread */
 bool radio_get_ptt(void);

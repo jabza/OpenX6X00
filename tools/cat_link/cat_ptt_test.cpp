@@ -31,6 +31,7 @@ using bytes = std::vector<uint8_t>;
 static std::atomic<bool> wake;
 static bool keyed, refuse;
 static int  host, presses, releases, pending, failed;
+static std::atomic<uint32_t> ptts;
 
 void gui_wake() { wake = true; }
 void radio_usb_to_cat() {}
@@ -47,10 +48,13 @@ bool radio_set_ptt(bool tx) {
     assert(!pending);    /* releases still run in order */
     if (tx && refuse) return false;
     keyed = tx;
+    ptts++;
     if (tx) presses++;
     else releases++;
     return true;
 }
+
+uint32_t radio_ptt_count() { return ptts; }
 
 static void background(void *) { pending--; }
 
@@ -122,7 +126,16 @@ int main() {
     const char text[] = "TX;T 1\n";
     if (write(host, text, sizeof(text) - 1) != sizeof(text) - 1) _Exit(2);
     request("text on the line", get, off, false);
-    request("unknown state", {0x1C, 0, 2}, ng, false);
+    request("unknown state", {0x1C, 0, 3}, ng, false);
+
+    /* btcat, for a program gone with its PTT on: off, but not once the operator ended that and has their own on */
+    const bytes gone = {0x1C, 0, 2};
+    request("on, the program goes", on, ok, true);
+    request("off for it", gone, ok, false);
+    request("on, the program goes", on, ok, true);
+    ptts += 2;
+    request("the operator's PTT stays", gone, ok, true);
+    request("off", off, ok, false);
     request("trailing data", {0x1C, 0, 1, 'X'}, ng, false);
 
     /* The other setters: OK for what was set, NG for what the radio does not have, which changes nothing */
@@ -158,7 +171,7 @@ int main() {
     is("VFO B again", cfg_sm.p_band_current_vfo.get(), RADIO_VFO_B);
     request("VFOs swapped", {0x07, 0xB0}, ok, false);
     is("VFOs swapped", cfg_sm.p_band_current_vfo.get(), RADIO_VFO_A);
-    if (presses != 3 || releases != 3) {
+    if (presses != 5 || releases != 5) {
         printf("FAIL %d presses and %d releases\n", presses, releases);
         failed++;
     }

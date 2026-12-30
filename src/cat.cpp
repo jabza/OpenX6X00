@@ -249,6 +249,19 @@ typedef struct {
     uint8_t args[1500];
 } frame_t;
 
+/* The radio's count of PTTs on and off (radio_ptt_count) at the last PTT on of a program's: the same while that one is
+ * still on. 0: none */
+static uint32_t cat_ptt;
+
+/* 1C 00 00 and 01. 02 is btcat's own, for a Bluetooth program gone with its PTT on: off only while that PTT is still on,
+ * not the operator's, who ended it with the PTT key and talks */
+static bool cat_ptt_set(uint8_t v) {
+    if (v == 2) return radio_ptt_count() != cat_ptt || radio_set_ptt(false);
+    if (!radio_set_ptt(v == 1)) return false;
+    cat_ptt = radio_ptt_count();
+    return true;
+}
+
 /* The CI-V modes the radio has: RTTY and RTTY-R are answered NG, not OK with some other mode set */
 static bool ci_mode_known(uint8_t mode) {
     return mode == M_LSB || mode == M_USB || mode == M_AM || mode == M_CW || mode == M_NFM || mode == M_WFM ||
@@ -848,9 +861,9 @@ static Frame *process_req(const Frame *req) {
             if (data_size == 1 && req->data[0] == 0x00) {
                 resp->set_payload_len(3);
                 resp->data[1] = (radio_get_state() == RADIO_RX) ? 0 : 1;
-            } else if (data_size == 2 && req->data[0] == 0x00 && req->data[1] <= 1) {
+            } else if (data_size == 2 && req->data[0] == 0x00 && req->data[1] <= 2) {
                 /* As for other setters, FB alone on success, FA on a refused key (#121). */
-                resp->set_code(radio_set_ptt(req->data[1] == 1) ? CODE_OK : CODE_NG);
+                resp->set_code(cat_ptt_set(req->data[1]) ? CODE_OK : CODE_NG);
             } else {
                 set_unsupported(req, resp);
             }
@@ -1108,7 +1121,7 @@ static void cat_thread() {
         req_job_t job = {req, nullptr};
         /* Only an explicit release gets the reserve. Wait for it before replying or
          * taking another request, including one from a new CAT session (#663). */
-        if (req->command == C_CTL_PTT && req->data.size() == 2 && req->data[0] == 0 && req->data[1] == 0) {
+        if (req->command == C_CTL_PTT && req->data.size() == 2 && req->data[0] == 0 && req->data[1] != 1) {
             scheduler_call_urgent(process_req_cb, &job);
         } else if (!scheduler_call(process_req_cb, &job)) {
             job.resp = new Frame(req);

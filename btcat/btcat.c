@@ -283,7 +283,8 @@ static void dispatch(void) {
     if (pending >= 0) return;
     if (tx_next - tx_head >= TXQ_N) return;    /* that many unanswered: none more until the GUI answers one */
     if (ptt_owed >= 0) {                       /* before any client's request; its answer goes to nobody */
-        uint8_t off[] = { 0xFE, 0xFE, RADIO_ADDR, 0xE0, 0x1C, 0x00, 0x00, 0xFD };
+        /* 02, not 00: the GUI ends that PTT only, not one the operator has on by now (cat_ptt_set in cat.cpp) */
+        uint8_t off[] = { 0xFE, 0xFE, RADIO_ADDR, 0xE0, 0x1C, 0x00, 0x02, 0xFD };
         int     i     = ptt_owed;
         ptt_owed = -1;
         to_gui(i, off, sizeof(off));
@@ -299,7 +300,7 @@ static void dispatch(void) {
         if (n) {
             to_gui(i, f, n);
             if (n == 8 && f[4] == 0x1C && f[5] == 0x00) {   /* PTT on or off */
-                ptt_ep  = f[6] ? i : -1;
+                ptt_ep  = f[6] == 1 ? i : -1;
                 ptt_seq = pend_seq;
             }
             rr = (i + 1) % MAX_EP;
