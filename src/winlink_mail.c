@@ -181,6 +181,7 @@ static bool     sel_is_gw;
 /* A message being written, kept while Pat's question takes the screen; New brings it back */
 static char *draft[4];
 static int   draft_field;
+static bool  send_busy;             /* the message written is on its way to the outbox: no draft of it */
 
 /* Compose */
 #define FIELDS 4
@@ -2300,6 +2301,7 @@ static void next_field_cb(button_data_t *b) {
 }
 
 static void send_done(int rc, cJSON *out) {
+    send_busy = false;
     if (res_seq != view_seq) {       /* the app went on meanwhile: said, and the view left as it is */
         msg_schedule_text_fmt(rc == 0 ? "Winlink: the message is in the outbox" : "Winlink: the message was not sent");
         refresh();
@@ -2332,7 +2334,9 @@ static void send_cb(button_data_t *b) {
     if (!s) {
         return;
     }
-    if (!job_start(send_done, s, HELPER, "send", NULL, NULL)) {
+    if (job_start(send_done, s, HELPER, "send", NULL, NULL)) {
+        send_busy = true;
+    } else {
         say("Wait, still busy");
     }
     free(s);
@@ -2373,6 +2377,32 @@ static bool osk_ok(void) {
 static bool osk_cancel(void) {
     osk_end();
     return true;
+}
+
+/* The app closed with a message being written, also by GEN or another app, which ask nothing: the message kept for New,
+ * with the line still in the keyboard. Not an empty one */
+static void draft_on_close(void) {
+    bool text = false;
+
+    if (view != V_COMPOSE || !fields[0] || send_busy) {
+        return;
+    }
+    if (osk_open_now && !prompt_password_open) {
+        const char *val = textarea_window_get();
+
+        if (field_i < FIELDS - 1) {
+            lv_textarea_set_text(fields[field_i], val ? val : "");
+        } else if (val && *val) {
+            lv_textarea_set_cursor_pos(fields[field_i], LV_TEXTAREA_CURSOR_LAST);
+            lv_textarea_add_text(fields[field_i], val);
+        }
+    }
+    for (int i = 0; i < FIELDS; i++) {
+        text = text || lv_textarea_get_text(fields[i])[0];
+    }
+    if (text) {
+        draft_keep();
+    }
 }
 
 static void type_cb(button_data_t *b) {
@@ -3596,6 +3626,7 @@ static void construct_cb(lv_obj_t *parent) {
     winlink_mail_page(true);
     gen++;
     job_busy       = false;
+    send_busy      = false;
     refresh_wanted = false;
     osk_open_now   = false;
     note[0]        = 0;
@@ -3636,6 +3667,7 @@ static void destruct_cb(void) {
     voice_lines_clear();
     said_view_seq = ~0u;
     said_prompt[0] = '\0';
+    draft_on_close();
     if (osk_open_now || textarea_window_is_open()) {
         textarea_window_close();
         osk_open_now = false;
