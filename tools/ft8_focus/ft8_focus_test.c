@@ -1,0 +1,858 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+/* FT8 focus, digital display, logging and browser commands. Inject synthetic
+ * decodes and route the real FT8 waveform to a stub in place of the player. */
+#include "ft8_window.c"
+#include "front_keys.h"
+#include "gui_wake.h"
+#include "lv_tick_mono.h"
+#include "params/db.h"
+
+#include <assert.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sqlite3.h>
+#include "cfg/settings_manager_api.h"
+
+static int simulated_tx;
+static time_t simulated_time;
+static int mono_elapsed;
+static bool expire_in_player;
+static bool trip_swr;
+void fixture_swr_trip(void);
+bool __wrap_tx_player_stream(tx_fill_fn_t fill, void *data, int32_t hz, float gain, tx_abort_fn_t abort, void *ctx) {
+    int16_t block[256];
+    assert(!abort(ctx) && fill(block, 256, data) == 256);
+    if (expire_in_player) {
+        mono_elapsed += 300;
+        assert(abort(ctx));
+        return false;
+    }
+    simulated_tx++;
+    if (trip_swr) {
+        fixture_swr_trip();
+        return false;
+    }
+    return true;
+}
+
+bool __wrap_dialog_field_day_log(const qso_log_record_t *r) {
+    field_qso_t q = adif_field_qso(r);
+    field_station_t st = {0};
+    return field_log_add("day.adi", &q, &st);
+}
+
+void fixture_screen(void);
+
+/* The omitted main-screen widgets, saved radio state and physical interfaces.
+ * A request to key the radio fails the test. No DSP or socket service starts. */
+void __wrap_panel_update_visibility(bool clear) {}
+void __wrap_radio_set_digi_cap(bool on) {}
+void __wrap_mem_save(uint16_t id) {}
+void __wrap_mem_load(uint16_t id) {}
+void __wrap_knobs_display(bool on) {}
+void __wrap_main_screen_lock_mode(bool on) {}
+void __wrap_main_screen_lock_freq(bool on) {}
+void __wrap_ft8_udp_init(void) {}
+void __wrap_radio_set_modem(bool tx) { assert(!tx); }
+bool __wrap_radio_set_ptt(bool tx) { assert(!tx); return true; }
+void __wrap_radio_set_pwr(float power) {}
+float __wrap_tx_player_base_gain_offset(void) { return 0; }
+audio_worker_t *__wrap_audio_worker_create(int rate, ftx_protocol_t protocol, int32_t lo, int32_t hi,
+                                           const audio_worker_cb_t *callbacks) { return NULL; }
+
+static int vol_fd, mfk_fd, keys_fd;
+static int failures, spectrum_keys;
+static const char *scenario;
+
+static void expect(bool ok, const char *meaning) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s: %s\n", scenario, meaning);
+        failures++;
+    }
+}
+
+static void step(void) {
+    lv_tick_mono_now += 20;
+    event_obj_check();
+    scheduler_work();
+    lv_timer_handler();
+}
+
+static int fifo(const char *name) {
+    assert(mkfifo(name, 0600) == 0);
+    int fd = open(name, O_RDWR | O_NONBLOCK);
+    assert(fd >= 0);
+    return fd;
+}
+
+static void input(int fd, uint16_t type, uint16_t code, int value) {
+    struct input_event packet[] = {{.type = type, .code = code, .value = value}, {.type = EV_SYN, .code = SYN_REPORT}};
+    int pending;
+    assert(write(fd, packet, sizeof(packet)) == sizeof(packet));
+    assert(gui_wake_wait(0) == WAKE_INPUT);
+    gui_wake_read_input();
+    step();
+    /* MFK press deliberately ends a keypad read before its SYN_REPORT. */
+    step();
+    assert(ioctl(fd, FIONREAD, &pending) == 0 && pending == 0);
+}
+
+static void key(int code) {
+    input(keys_fd, EV_KEY, code, 1);
+    /* Give the independent encoder indev a read with the button still down. */
+    step();
+    input(keys_fd, EV_KEY, code, 0);
+}
+
+static void volume(int change) {
+    int before = param_i_get(cfg_volume);
+    input(vol_fd, EV_REL, REL_Y, -change);
+    expect(param_i_get(cfg_volume) == before + change, "VOL applied its exact delta");
+}
+
+static void turn(int detents) {
+    input(mfk_fd, EV_REL, REL_Z, -detents);
+}
+
+static void expect_list_focus(void) {
+    expect(lv_group_get_focused(keyboard_group) == table_view_obj(), "FT8 list owns knob input");
+    expect(lv_group_get_editing(keyboard_group), "MFK in edit mode");
+    expect(!main_screen_has_keys(), "main screen inactive");
+}
+
+static int traffic_row(void) {
+    uint16_t row, col;
+    lv_table_get_selected_cell(table_view_obj(), &row, &col);
+    return row;
+}
+
+static void station(const char *call, int snr) {
+    cell_data_t cq = {.cell_type = CELL_RX_CQ, .flag = -1};
+    snprintf(cq.meta.call_de, sizeof(cq.meta.call_de), "%s", call);
+    snprintf(cq.text, sizeof(cq.text), "12:00:00 CQ %s AA00", call);
+    cq.meta.local_snr = snr;
+    assert(row_post(&cq));
+    step();
+}
+
+static bool selected(const char *call) {
+    return board_sel >= 0 && board_sel < board_n && !strcmp(board_st[board_sel]->cd.meta.call_de, call);
+}
+
+static void open_ft8(void) {
+    main_screen_start_app(ACTION_APP_FT8);
+    assert(dialog_type_is_run(dialog_ft8) && buttons_get_cur_page() == &page_1);
+    tx_call_off();
+    assert(!param_i_get(cfg_ft8_auto) && !subject_i_get(cq_enabled));
+}
+
+static void close_ft8(void) {
+    assert(!sending && !subject_i_get(tx_enabled) && !tx_msg.msg[0]);
+    key(BTN_TRIGGER_HAPPY1); /* GEN */
+    for (int i = 0; i < 7; i++) step(); /* delayed spectrum focus */
+    assert(!dialog_is_run() && main_screen_has_keys());
+}
+
+static void traffic(void) {
+    assert(!board_on);
+    expect_list_focus();
+    station("T0AAA", 1);
+    station("T0BBB", 2);
+    station("T0CCC", 3);
+    turn(-4); /* reach the top regardless of the initial cursor */
+    expect(traffic_row() == 0, "Traffic stops at its first row");
+    turn(2);
+    expect(traffic_row() == 2, "two clockwise detents advance two rows");
+    turn(-1);
+    expect(traffic_row() == 1, "one reverse detent returns one row");
+    volume(2);
+    volume(-1);
+}
+
+static void contact(void) {
+    scenario = "FT8 contact";
+    strcpy(params.callsign.x, "ON6URE");
+    open_ft8();
+    cparam_i_set(cfg_fg_freq, 21074000);
+    cfg_pwr_set(2.5f);
+    set_tx_freq(1235);
+    param_i_set(cfg_ft8_hold_freq, 1);
+    cell_data_t row = {.cell_type = CELL_RX_TO_ME, .meta = {.call_de = "W1AW", .to_me = true,
+        .type = FTX_MSG_TYPE_REPORT, .local_snr = -6, .remote_snr = -9, .freq_hz = 1700}};
+    assert(ft8_window_remote(FT8_RC_REPLY, 0, &row));
+    slot_info_t slot = {.odd = true};
+    simulated_time = 1767395146;
+    assert(transmit(&slot, 1, true) && simulated_tx == 1);
+    /* The operator has moved the cursor and changed power before the RR73 arrives. */
+    set_tx_freq(1800);
+    cfg_pwr_set(4);
+    simulated_time += 33;
+    expect(!transmit(&slot, 4, true) && simulated_tx == 1, "too late to repeat report");
+    simulated_time = 0;
+    slot.odd = false;
+    add_rx_text(-7, "ON6URE W1AW RR73", &slot, 1700, 0);
+    step();
+    expect(cparam_i_get(cfg_fg_freq) == 21074000, "dial unchanged");
+    const char *logs[] = {"ft_log.adi", "day.adi"};
+    for (int i = 0; i < 2; i++) {
+        char buf[2048] = {0};
+        FILE *f = fopen(logs[i], "r");
+        assert(f && fread(buf, 1, sizeof(buf)-1, f));
+        fclose(f);
+        expect(strstr(buf, "<TX_PWR:3>2.5") != NULL, "fractional report power in ADIF");
+        expect(strstr(buf, "<BAND:3>15m <FREQ:9>21.075235") != NULL, "TX offset in ADIF to 1 Hz");
+    }
+    sqlite3 *db;
+    sqlite3_stmt *st;
+    assert(sqlite3_open("qso_log.db", &db) == SQLITE_OK);
+    expect(sqlite3_prepare_v2(db, "SELECT freq, tx_pwr FROM qso_log WHERE remote_callsign='W1AW'", -1, &st, NULL)
+           == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW && sqlite3_column_double(st, 0) == 21.075235 &&
+           sqlite3_column_double(st, 1) == 2.5, "TX frequency and power in SQLite");
+    sqlite3_finalize(st);
+    sqlite3_close(db);
+    param_i_set(cfg_band_tx_shift, 2000);
+    param_i_set(cfg_band_split, 1);
+    assert(radio_tx_freq() != cparam_i_get(cfg_fg_freq));
+    expect(tx_settings().freq_hz == radio_tx_freq() + 1800, "use the sending VFO in split");
+    param_i_set(cfg_band_split, 0);
+    param_i_set(cfg_band_tx_shift, 0);
+    ft8_window_remote(FT8_RC_STOP, 0, NULL);
+    close_ft8();
+}
+
+int __real_clock_gettime(clockid_t id, struct timespec *now);
+int __wrap_clock_gettime(clockid_t id, struct timespec *now) {
+    if (simulated_time && id == CLOCK_REALTIME) {
+        *now = (struct timespec){.tv_sec = simulated_time};
+        return 0;
+    }
+    int rc = __real_clock_gettime(id, now);
+    if (id == CLOCK_MONOTONIC) now->tv_sec += mono_elapsed;
+    return rc;
+}
+
+bool fixture_wspr(time_t start);
+bool fixture_cluster(void);
+bool fixture_wefax(void);
+
+static void check_display(void) {
+    scenario = "clock and newest row";
+    setenv("TZ", "EST5", 1);
+    tzset();
+    params.clock_12h.x = true;
+    param_i_set(cfg_ft8_foryou, 1);
+    simulated_time = 1767395132;   /* 23:05:32 UTC */
+    open_ft8();
+    slot_info_t slot = {0};
+    /* Opening in an even slot, the worker can decode before its first slot change. */
+    add_rx_text(-7, "CQ DL1ABC JO01", &slot, 1200, 0);
+    step();
+    expect(!strcmp(lv_table_get_cell_value(table_view_obj(), 0, 0), "6:05:30 PM"), "first partial slot");
+    table_view_reset();
+    on_tick(&slot, true, 2, NULL);
+    step();
+    lv_obj_t *list = table_view_obj();
+    lv_obj_t *pin = lv_obj_get_child(dialog.obj, lv_obj_get_index(list) + 1);
+    assert(lv_obj_check_type(pin, &lv_table_class));
+    expect(strstr(lv_table_get_cell_value(list, 0, 0), "6:05:30 PM") != NULL, "RX slot follows clock");
+    add_rx_text(-7, "ON6URE G4ABC JO01", &slot, 1200, 0);
+    step();
+    expect(!strcmp(lv_table_get_cell_value(list, 0, 0), "6:05:30 PM"), "slot separator follows clock");
+    expect(!strcmp(lv_table_get_cell_value(list, 1, 0), "ON6URE G4ABC JO01"), "decode intact");
+    expect(!strcmp(lv_table_get_cell_value(pin, 0, 0), "6:05:30 PM ON6URE G4ABC JO01"), "For you follows clock");
+    expect(fixture_wspr(simulated_time), "WSPR time");
+    expect(fixture_cluster(), "DX cluster time");
+    expect(fixture_wefax(), "received chart time");
+    setenv("TZ", "JST-9", 1);
+    tzset();
+    params.clock_12h.x = false;
+    simulated_time += 15;
+    add_tx_row("G4ABC ON6URE -07");
+    step();
+    expect(!strcmp(lv_table_get_cell_value(list, 2, 0), "08:05:45"), "TX across local midnight");
+    simulated_time = 0;
+    setenv("TZ", "UTC0", 1);
+    tzset();
+    params.clock_12h.x = false;
+    for (int i = 0; i < 20; i++) station("T0AAA", 1);
+    turn(-7);
+    int before = traffic_row();
+    station("T0BBB", 2);
+    expect(traffic_row() == before, "scrolled-back list stays put");
+    input(keys_fd, EV_KEY, BTN_TRIGGER_HAPPY20, 1);
+    lv_tick_mono_now += 1500;
+    step();
+    input(keys_fd, EV_KEY, BTN_TRIGGER_HAPPY20, 0);
+    expect(lv_obj_get_scroll_bottom(list) <= 1, "newest row visible");
+    expect(!board_on && traffic_row() + 1 == lv_table_get_row_cnt(list), "hold View jumps to newest");
+    station("T0CCC", 3);
+    expect(traffic_row() + 1 == lv_table_get_row_cnt(list), "new decodes followed after jump");
+    close_ft8();
+}
+
+bool fixture_command(const char *command, const char *arg);
+void fixture_status(char *buf, size_t size);
+uint32_t fixture_last_id(void);
+
+static void bands(void) {
+    scenario = "browser presets";
+    open_ft8();
+    station("DL1ABC", -4);
+    char id[16];
+    snprintf(id, sizeof(id), "%u", fixture_last_id());
+    int dial = cparam_i_get(cfg_fg_freq);
+    lv_event_send(dialog.obj, EVENT_BAND_UP, NULL);
+    int up = cparam_i_get(cfg_fg_freq);
+    assert(up != dial);
+    lv_event_send(dialog.obj, EVENT_BAND_DOWN, NULL);
+    assert(cparam_i_get(cfg_fg_freq) == dial);
+    expect(!fixture_command("reply", id), "old band reply expired");
+    step();
+    ft8_window_remote(FT8_RC_STOP, 0, NULL);
+    expect(fixture_command("bandup", NULL), "browser band up accepted");
+    step();
+    expect(cparam_i_get(cfg_fg_freq) == up, "same preset as band key");
+    sending = true;
+    fixture_command("banddown", NULL);
+    step();
+    expect(cparam_i_get(cfg_fg_freq) == up, "no band change while sending");
+    sending = false;
+    expect(fixture_command("banddown", NULL), "browser band down accepted");
+    step();
+    expect(cparam_i_get(cfg_fg_freq) == dial, "back to original preset");
+    close_ft8();
+}
+
+static void replies(void) {
+    scenario = "browser reply timing and Auto";
+    open_ft8();
+    slot_info_t rx = {0}, tx = {.odd = true};
+    simulated_time = 1767395130;
+    on_tick(&rx, true, 0, NULL);
+    add_rx_text(-7, "CQ DL1ABC JO01", &rx, 1200, 0);
+    step();
+    char id[16];
+    snprintf(id, sizeof(id), "%u", fixture_last_id());
+    simulated_time += 17;   /* 2 s into the opposite slot, inside the waveform player's budget */
+    assert(fixture_command("reply", id));
+    step();
+    ft8_status_t status;
+    ft8_window_status(&status);
+    expect(status.tx && status.in_ms == 0, "eligible reply due now");
+    int before = simulated_tx;
+    expect(!transmit(&rx, 2, false), "never in the caller's slot");
+    expect(transmit(&tx, 2, false) && simulated_tx == before + 1, "reply reaches player this slot");
+    simulated_time += 2;
+    expect(!transmit(&tx, 4, false), "late reply waits");
+    ft8_window_status(&status);
+    expect(status.in_ms == 26000, "late countdown to next correct parity");
+    assert(fixture_command("reply", id));
+    step();
+    expect(!transmit(&tx, 4, false) && simulated_tx == before + 1, "late first attempt cannot reach player");
+    ft8_window_status(&status);
+    expect(status.in_ms == 26000, "late first attempt remains queued");
+
+    assert(fixture_command("auto", NULL));
+    step();
+    simulated_time += 11;
+    on_tick(&rx, true, 0, NULL);
+    add_rx_text(-8, "ON6URE DL1ABC -12", &rx, 1200, 0);
+    step();
+    snprintf(id, sizeof(id), "%u", fixture_last_id());
+    assert(strstr(tx_msg.msg, " R-08"));
+    simulated_time += 16;
+    assert(transmit(&tx, 1, true));
+    simulated_time += 14;
+    on_tick(&rx, true, 0, NULL);
+    add_rx_text(-9, "ON6URE DL1ABC RR73", &rx, 1200, 0);
+    assert(strstr(tx_msg.msg, " 73"));
+    /* Tablet still shows the previous report when Auto has already decoded RR73. */
+    fixture_command("reply", id);
+    step();
+    expect(strstr(tx_msg.msg, " 73") && tx_msg.repeats == 1, "stale tap cannot restore repeated R-report");
+    simulated_time = 0;
+    ft8_window_remote(FT8_RC_AUTO, 0, NULL);
+    ft8_window_remote(FT8_RC_STOP, 0, NULL);
+    close_ft8();
+}
+
+/* One receive slot, then our slot. Run the real encoder and player up to the
+ * stub, including the slot boundaries at which Gatherer may resume CQ. */
+static void gather_send(const char *message) {
+    slot_info_t rx = {.odd = true}, tx = {0};
+    int before = simulated_tx;
+    on_slot_end(&rx, NULL);
+    expect(!strcmp(tx_msg.msg, message), message);
+    expect(!transmit(&rx, 1, true), "never in the caller's slot");
+    expect(transmit(&tx, 1, true) && simulated_tx == before + 1, "message reaches player");
+    on_slot_end(&tx, NULL);
+    simulated_time += cur_proto() == FTX_PROTOCOL_FT8 ? 30 : 15;
+    step();
+}
+
+static void gather_contacts(int mode) {
+    scenario = mode == FTX_PROTOCOL_FT8 ? "FT8 Gatherer" : "FT4 Gatherer";
+    param_i_set(cfg_ft8_protocol, mode);
+    ftx_worker_init(12000, mode);
+    open_ft8();
+    simulated_time = 1767395160; /* select the even slot before FT4's 1 s cutoff */
+    slot_info_t rx = {.odd = true};
+    char line[512], cq[sizeof(tx_msg.msg)];
+    strcpy(params.ft8_cq_modifier.x, "DX");
+    assert(!fixture_command("gatherer", "2") && !fixture_command("limit", "3") && !fixture_command("limit", "00"));
+    assert(fixture_command("limit", "5") && fixture_command("gatherer", "1"));
+    step();
+    fixture_status(line, sizeof(line));
+    expect(strstr(line, "\"gatherer\":1,\"gathering\":0,\"limit\":5") && !subject_i_get(tx_enabled) &&
+           !tx_msg.msg[0], "browser selection alone leaves TX off");
+    assert(fixture_command("cq", NULL));
+    step();
+    simulated_time++;
+    assert(!strncmp(tx_msg.msg, "CQ_DX ON6URE", 12));
+    strcpy(cq, tx_msg.msg);
+    gather_send(cq);
+    add_rx_text(8, "CQ W1ABC FN31", &rx, 1300, 0);
+    gather_send(cq);
+    mono_elapsed = 120; /* later contacts must not extend the five-minute run */
+    time_t now = time(NULL);
+    strftime(line, sizeof(line), "DX de T0RX: 14074.0 W1ABC POTA US-1234 %H%MZ", gmtime(&now));
+    cluster_client_feed_line(line);
+    assert(pota_spotted("W1ABC"));
+    add_rx_text(-14, "ON6URE G4ABC IO91", &rx, 1200, 0);
+    add_rx_text(8, "ON6URE W1ABC FN31", &rx, 1300, 0);
+    gather_send("G4ABC ON6URE -14");
+    fixture_status(line, sizeof(line));
+    expect(strstr(line, "\"gatherer\":1,\"gathering\":1") && strstr(line, "\"qso\":1"), "running during QSO");
+    add_rx_text(-12, "ON6URE G4ABC R-10", &rx, 1200, 0);
+    expect(!strcmp(last_logged, "G4ABC"), "first caller logged");
+    /* A delayed slot did not send the sign-off. It must still be sent. */
+    slot_info_t tx = {0};
+    on_slot_end(&rx, NULL);
+    simulated_time += 3;
+    expect(!transmit(&tx, 4, true), "late sign-off stays queued");
+    on_slot_end(&tx, NULL);
+    simulated_time += (mode == FTX_PROTOCOL_FT8 ? 30 : 15) - 3;
+    gather_send("G4ABC ON6URE RR73");
+    add_rx_text(-12, "ON6URE G4ABC 73", &rx, 1200, 0);
+    gather_send(cq);
+
+    /* A direct report, then no further reply after our 73. */
+    add_rx_text(-5, "ON6URE K1ABC -07", &rx, 1200, 0);
+    gather_send("K1ABC ON6URE R-05");
+    add_rx_text(-6, "ON6URE K1ABC RR73", &rx, 1200, 0);
+    expect(!strcmp(last_logged, "K1ABC"), "second caller logged");
+    gather_send("K1ABC ON6URE 73");
+    /* A caller before the next CQ takes that slot. */
+    set_retries(3);
+    add_rx_text(-11, "ON6URE M0ABC IO91", &rx, 1600, 0);
+    for (int i = 0; i < 3; i++) gather_send("M0ABC ON6URE -11");
+    gather_send(cq);
+    expect(!strcmp(last_logged, "K1ABC"), "no log for unanswered reports");
+    expect(!ft8_window_remote(FT8_RC_LIMIT, 0, NULL), "cannot remove a running limit");
+    mono_elapsed = 300;
+    expect(!transmit(&tx, 1, true), "deadline enforced before GUI tick");
+    heard_timer_cb(NULL);
+    on_slot_end(&rx, NULL);
+    expect(gatherer == GATHER_OFF && !subject_i_get(cq_enabled) && !subject_i_get(tx_enabled) && !tx_msg.msg[0],
+           "limit disarms, no restart");
+    mono_elapsed = 0;
+    assert(gather_select(true));
+    simulated_time--;
+    tx_cq_cb(NULL);
+    simulated_time++;
+    expire_in_player = true;
+    assert(transmit(&tx, 1, true));
+    expire_in_player = false;
+    gather_check();
+    expect(!gatherer && !tx_msg.msg[0] && !subject_i_get(tx_enabled), "deadline cuts TX in progress");
+    mono_elapsed = 0;
+    simulated_time = 0;
+    params.ft8_cq_modifier.x[0] = '\0';
+    close_ft8();
+    ftx_worker_free();
+}
+
+static void gather_controls(void) {
+    scenario = "Gatherer controls";
+    param_i_set(cfg_ft8_protocol, FTX_PROTOCOL_FT8);
+    open_ft8();
+    assert(!gatherer && !param_i_get(cfg_ft8_auto));
+    assert(fixture_command("limit", "60"));
+    step();
+    button_limit.press(NULL);
+    expect(!param_i_get(cfg_ft8_gather_min), "limit cycles to Off");
+    key(BTN_TRIGGER_HAPPY13); /* page 2 */
+    input(keys_fd, EV_KEY, BTN_TRIGGER_HAPPY14, 1); /* hold Auto */
+    lv_tick_mono_now += 1500;
+    step();
+    input(keys_fd, EV_KEY, BTN_TRIGGER_HAPPY14, 0);
+    expect(gatherer == GATHER_READY && !tx_msg.msg[0], "hold Auto selects without starting");
+    for (int i = 0; i < 4; i++) key(BTN_TRIGGER_HAPPY13);
+    key(BTN_TRIGGER_HAPPY14); /* TX CQ */
+    mono_elapsed = 7200;
+    gather_check();
+    expect(gatherer == GATHER_RUNNING && !gather_deadline, "unlimited");
+    assert(fixture_command("stop", NULL));
+    step();
+    expect(!gatherer && !tx_msg.msg[0] && !subject_i_get(tx_enabled), "Panel STOP");
+    mono_elapsed = 0;
+    for (int i = 0; i < 5; i++) {
+        button_auto.hold(NULL);
+        button_tx_cq.press(NULL);
+        assert(gatherer == GATHER_RUNNING);
+        if (i == 0) button_tx_cq.press(NULL);
+        if (i == 1) button_tx_call.press(NULL);
+        if (i == 2) button_auto.press(NULL);
+        if (i == 3) lv_event_send(dialog.obj, EVENT_BAND_UP, NULL);
+        if (i == 4) ft8_window_remote(FT8_RC_MODE, 0, NULL);
+        expect(!gatherer && !tx_msg.msg[0] && !subject_i_get(tx_enabled), "operator cancels run");
+    }
+    close_ft8();
+    param_i_set(cfg_ft8_protocol, FTX_PROTOCOL_FT8);
+    open_ft8();
+    hound_cb(NULL);
+    expect(!gather_select(true), "no Gatherer with Hound");
+    hound_cb(NULL);
+    close_ft8();
+    param_i_set(cfg_ft8_protocol, FTX_PROTOCOL_FT2);
+    open_ft8();
+    expect(!gather_select(true), "no Gatherer in FT2");
+    close_ft8();
+    param_i_set(cfg_ft8_protocol, FTX_PROTOCOL_FT8);
+}
+
+static void swr_stops_gatherer(void) {
+    scenario = "SWR during a Gatherer run";
+    open_ft8();
+    simulated_time = 1767395146; /* one second into an odd slot */
+    assert(gather_select(true));
+    tx_cq_cb(NULL);
+    slot_info_t slot = {.odd = tx_odd}, rx = {.odd = !tx_odd};
+    assert(gatherer == GATHER_RUNNING);
+    trip_swr = true;
+    transmit(&slot, 1, true);
+    trip_swr = false;
+    step();
+    expect(gatherer == GATHER_OFF && !subject_i_get(tx_enabled) && !subject_i_get(cq_enabled), "the run ends");
+    on_slot_end(&rx, NULL);
+    expect(!tx_msg.msg[0], "its CQ is not queued again");
+    simulated_time = 0;
+    close_ft8();
+}
+
+static void hold_tx_call(void) {
+    input(keys_fd, EV_KEY, BTN_TRIGGER_HAPPY15, 1);
+    lv_tick_mono_now += 1500;
+    step();
+    input(keys_fd, EV_KEY, BTN_TRIGGER_HAPPY15, 0);
+}
+
+static void typed_call(void) {
+    scenario = "hold TX Call without a decode";
+    strcpy(params.callsign.x, "ON6URE");
+    strcpy(params.qth.x, "jo21cv");
+    param_i_set(cfg_ft8_hold_freq, 0);
+    open_ft8();
+    set_tx_freq(1375);
+    hound_cb(NULL);
+    hold_tx_call();
+    expect(!kb_open && !subject_i_get(tx_enabled), "Hound still requires a Fox");
+    hound_cb(NULL);
+    hold_tx_call();
+    assert(kb_open && textarea_window_on_screen_keys());
+    textarea_window_set("W1AW");
+    textarea_window_cancel();
+    expect_list_focus();
+    expect(!kb_open && !subject_i_get(tx_enabled) && !tx_msg.msg[0], "cancel leaves TX off");
+
+    hold_tx_call();
+    const char *bad[] = {"", "W1AW -12", "W1!AW", "PA/DL1ABC/123", "on6ure"};
+    for (size_t i = 0; i < ARRAY_SIZE(bad); i++) {
+        textarea_window_set(bad[i]);
+        lv_event_send(textarea_window_text(), LV_EVENT_READY, NULL);
+        assert(kb_open && !tx_msg.msg[0] && !subject_i_get(tx_enabled) && !ftx_qso_processor_has_current(qso));
+    }
+    textarea_window_set("dl1abc");
+    simulated_time = 1767395135; /* five seconds into an even slot */
+    lv_event_send(textarea_window_text(), LV_EVENT_READY, NULL);
+    step();
+    expect_list_focus();
+    expect(!kb_open && subject_i_get(tx_enabled) && !subject_i_get(cq_enabled), "accepted call arms TX");
+    expect(!strcmp(tx_msg.msg, "DL1ABC ON6URE JO21") && tx_msg.repeats == param_i_get(cfg_ft8_max_repeats),
+           "CQ answer and configured retries");
+    ftx_message_t msg;
+    char decoded[FTX_MAX_MESSAGE_LENGTH];
+    expect(ftx_encode_text(&msg, NULL, tx_msg.msg) == FTX_MESSAGE_RC_OK &&
+           ftx_message_get_type(&msg) == FTX_MESSAGE_TYPE_STANDARD &&
+           ftx_message_decode(&msg, NULL, decoded) == FTX_MESSAGE_RC_OK && !strcmp(decoded, tx_msg.msg),
+           "standard directed FT8 message decodes as queued");
+    expect(params.ft8_tx_freq.x == 1375 && tx_odd, "keeps TX offset and takes the next slot");
+    slot_info_t slot = {.odd = true};
+    simulated_time += 11;
+    int before = simulated_tx;
+    expect(transmit(&slot, 1, true) && simulated_tx == before + 1, "directed call reaches the waveform player");
+    key(BTN_TRIGGER_HAPPY15);
+    expect(!subject_i_get(tx_enabled) && !kb_open, "short press still stops TX");
+
+    key(BTN_TRIGGER_HAPPY14); /* TX CQ */
+    assert(subject_i_get(cq_enabled));
+    hold_tx_call();
+    textarea_window_set("W1AW");
+    lv_event_send(textarea_window_text(), LV_EVENT_READY, NULL);
+    expect(!subject_i_get(cq_enabled) && !strcmp(tx_msg.msg, "W1AW ON6URE JO21"), "typed call replaces CQ");
+    simulated_time = 0;
+    ft8_window_remote(FT8_RC_STOP, 0, NULL);
+    close_ft8();
+}
+
+static void typed_call_ends_run(void) {
+    scenario = "typed call during a Gatherer run";
+    open_ft8();
+    simulated_time = 1767395160;
+    assert(gather_select(true));
+    tx_cq_cb(NULL);
+    assert(gatherer == GATHER_RUNNING);
+    hold_tx_call();
+    textarea_window_set("HELLO");
+    lv_event_send(textarea_window_text(), LV_EVENT_READY, NULL);
+    expect(gatherer == GATHER_RUNNING, "a refused call leaves the run alone");
+    textarea_window_set("W1AW");
+    lv_event_send(textarea_window_text(), LV_EVENT_READY, NULL);
+    step();
+    expect(gatherer == GATHER_OFF && !subject_i_get(cq_enabled) && subject_i_get(tx_enabled) &&
+           !strcmp(tx_msg.msg, "W1AW ON6URE JO21"), "typed call ends the run and is queued");
+    qso_lock();
+    tx_msg.msg[0] = '\0'; /* its retries are over */
+    qso_unlock();
+    slot_info_t rx = {.odd = !tx_odd};
+    on_slot_end(&rx, NULL);
+    expect(!tx_msg.msg[0], "no CQ by itself afterwards");
+    simulated_time = 0;
+    ft8_window_remote(FT8_RC_STOP, 0, NULL);
+    close_ft8();
+}
+
+static void swr_stop(bool cq) {
+    scenario = cq ? "SWR during TX CQ" : "SWR during TX Call";
+    open_ft8();
+    simulated_time = 1767395146; /* one second into an odd slot */
+    slot_info_t slot = {.odd = true};
+    cell_data_t row = {.cell_type = CELL_RX_CQ, .meta = {.call_de = "DL1ABC", .type = FTX_MSG_TYPE_CQ,
+                                                        .local_snr = -7, .freq_hz = 1200}};
+    ft8_rc_t command = cq ? FT8_RC_CQ : FT8_RC_REPLY;
+    assert(ft8_window_remote(command, 0, &row));
+    fixture_swr_trip(); /* An unrelated trip while waiting for our slot must leave the selection alone. */
+    int before = simulated_tx, repeats = tx_msg.repeats;
+    assert(repeats > 1 && subject_i_get(tx_enabled) && subject_i_get(cq_enabled) == cq);
+    trip_swr = true;
+    transmit(&slot, 1, true);
+    trip_swr = false;
+    step();
+    assert(simulated_tx == before + 1);
+    ft8_status_t status;
+    ft8_window_status(&status);
+    expect(!status.tx && !status.cq && !status.sending && !status.next[0], "both off and queue cleared");
+    expect(tx_msg.repeats == repeats, "aborted transmission did not consume a repeat");
+    simulated_time += 30;
+    expect(!transmit(&slot, 1, true) && simulated_tx == before + 1, "no retry next slot");
+
+    /* Even a fresh Auto reply needs the operator to re-enable TX. */
+    assert(ft8_window_remote(FT8_RC_AUTO, 0, NULL));
+    slot_info_t rx = {0};
+    simulated_time += 15;
+    add_rx_text(-7, "ON6URE DL1ABC -12", &rx, 1200, 0);
+    step();
+    simulated_time += 15;
+    expect(tx_msg.msg[0] && !transmit(&slot, 1, true), "Auto cannot restart TX");
+    assert(ft8_window_remote(cq ? FT8_RC_CQ : FT8_RC_TXCALL, 0, NULL));
+    expect(transmit(&slot, 1, true) && simulated_tx == before + 2, "operator can start again");
+    simulated_time = 0;
+    ft8_window_remote(FT8_RC_AUTO, 0, NULL);
+    ft8_window_remote(FT8_RC_STOP, 0, NULL);
+    close_ft8();
+}
+
+static void reopen_tiles(void) {
+    scenario = "reopened Tiles";
+    open_ft8();
+    assert(board_on && board_n == 0);
+    expect_list_focus();
+    volume(-2);
+    turn(2);
+    key(BTN_TRIGGER_HAPPY27); /* no station: MFK has nothing to choose */
+    expect(board_sel == -1 && buttons_get_cur_page() == &page_1, "empty Tiles stays on the page");
+    station("T0AAA", 3);
+    station("T0BBB", 2);
+    station("T0CCC", 1);
+    int row = traffic_row();
+    turn(1);
+    expect(selected("T0AAA"), "first turn selects the first heard tile");
+    turn(-1);
+    expect(selected("T0CCC"), "reverse wraps to the last tile");
+    turn(2);
+    expect(selected("T0BBB"), "two forward detents wrap to the middle tile");
+    expect(traffic_row() == row, "tile navigation leaves the Traffic cursor alone");
+
+    /* Refresh only AAA before the heard-station TTL. BBB and CCC then expire. */
+    lv_tick_mono_now += FT8_HEARD_KEEP_MS - 1000;
+    station("T0AAA", 3);
+    lv_tick_mono_now += 2000;
+    step();
+    assert(board_n == 1 && board_sel == -1);
+    key(BTN_TRIGGER_HAPPY27);
+    expect(selected("T0AAA"), "first press after expiry selects the remaining station");
+    expect(!subject_i_get(tx_enabled) && !tx_msg.msg[0], "no reply queued for the vanished station");
+    key(BTN_TRIGGER_HAPPY20); /* View */
+    assert(!board_on);
+    expect_list_focus();
+    close_ft8();
+}
+
+static void editor(void) {
+    scenario = "before Tiles editor";
+    open_ft8(); /* new visit in Traffic, independent of the Tiles reopen */
+    traffic();
+    key(BTN_TRIGGER_HAPPY20);
+    assert(board_on);
+    expect_list_focus();
+    turn(2); /* CCC then BBB */
+    assert(selected("T0BBB"));
+    /* Preserve selection by station when a new decode changes tile order. */
+    station("T0AAA", 10);
+    expect(selected("T0BBB"), "selection follows the station after reordering");
+
+    for (int i = 0; i < 3; i++) key(BTN_TRIGGER_HAPPY13);
+    assert(buttons_get_cur_page() == &page_4 && page_4.items[1] == &button_cq_mod);
+    key(BTN_TRIGGER_HAPPY14); /* CQ Modifier text editor */
+    lv_obj_t *kbd = lv_group_get_focused(keyboard_group);
+    assert(kb_open && kbd && lv_obj_check_type(kbd, &lv_keyboard_class));
+    uint16_t button = lv_keyboard_get_selected_btn(kbd);
+    turn(1);
+    expect(lv_keyboard_get_selected_btn(kbd) != button && selected("T0BBB"), "only the keyboard cursor moves");
+    volume(1);
+    lv_event_send(kbd, LV_EVENT_CANCEL, NULL);
+    assert(!kb_open);
+    for (int i = 0; i < 2; i++) key(BTN_TRIGGER_HAPPY13);
+    assert(buttons_get_cur_page() == &page_1 && board_on);
+
+    scenario = "cancelled Tiles editor";
+    expect_list_focus();
+    expect(selected("T0BBB"), "cancel preserves the selected station");
+    volume(2);
+    turn(-1);
+    expect(selected("T0CCC"), "MFK resumes from the preserved selection");
+    key(BTN_TRIGGER_HAPPY20);
+    assert(!board_on);
+    expect_list_focus();
+    close_ft8();
+}
+
+/* The page keys can open the CQ editor while the frequency picker is still underneath. */
+static void editor_over_picker(void) {
+    scenario = "cancel over frequency picker";
+    open_ft8();
+    key(BTN_TRIGGER_HAPPY20);
+    key(BTN_TRIGGER_HAPPY13);
+    key(BTN_TRIGGER_HAPPY13);
+    assert(board_on && buttons_get_cur_page() == &page_3);
+    key(BTN_TRIGGER_HAPPY15); /* Freq */
+    assert(freq_list && lv_obj_get_parent(lv_group_get_focused(keyboard_group)) == freq_list);
+    key(BTN_TRIGGER_HAPPY13);
+    assert(buttons_get_cur_page() == &page_4);
+    key(BTN_TRIGGER_HAPPY14);
+    lv_obj_t *kbd = lv_group_get_focused(keyboard_group);
+    assert(kb_open && kbd && lv_obj_check_type(kbd, &lv_keyboard_class));
+    lv_event_send(kbd, LV_EVENT_CANCEL, NULL);
+    assert(!kb_open && freq_list);
+    lv_obj_t *before = lv_group_get_focused(keyboard_group);
+    expect(before && lv_obj_get_parent(before) == freq_list, "picker retains input after editor closes");
+    turn(-1);
+    lv_obj_t *after = lv_group_get_focused(keyboard_group);
+    if (after == before) {
+        turn(1); /* before may be the first preset */
+        after = lv_group_get_focused(keyboard_group);
+    }
+    expect(after && after != before && lv_obj_get_parent(after) == freq_list, "MFK moves between presets");
+    close_ft8();
+}
+
+static void count_spectrum_key(lv_event_t *event) { spectrum_keys++; }
+static void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *pixels) { lv_disp_flush_ready(drv); }
+
+int __wrap_main(void) {
+    gui_wake_init();
+    scheduler_init();
+    lv_init();
+    event_init();
+    static lv_disp_draw_buf_t draw;
+    static lv_disp_drv_t display;
+    static lv_color_t pixels[800 * 8];
+    lv_disp_draw_buf_init(&draw, pixels, NULL, 800 * 8);
+    lv_disp_drv_init(&display);
+    display.draw_buf = &draw;
+    display.flush_cb = flush;
+    display.hor_res = 800;
+    display.ver_res = 480;
+    lv_disp_drv_register(&display);
+    keyboard_group = lv_group_create();
+    lv_group_set_wrap(keyboard_group, false);
+    assert(database_init());
+    cfg_api_init(NULL);
+    param_i_set(cfg_ft8_auto, 0);
+    param_i_set(cfg_ft8_protocol, FTX_PROTOCOL_FT8);
+    param_i_set(cfg_volume, 30);
+    styles_load("RF.Guru");
+    vol_fd = fifo("vol");
+    mfk_fd = fifo("mfk");
+    keys_fd = fifo("keys");
+    vol = rotary_init("vol");
+    mfk = encoder_init("mfk");
+    keypad_t *pad = keypad_init("keys");
+    assert(vol && mfk && pad);
+    vol->left[VOL_STATE_EDIT] = KEY_VOL_LEFT_EDIT;
+    vol->right[VOL_STATE_EDIT] = KEY_VOL_RIGHT_EDIT;
+    vol->state = VOL_STATE_EDIT;
+    gui_wake_add_fd(vol->fd);
+    gui_wake_add_fd(mfk->fd);
+    gui_wake_add_fd(pad->fd);
+    fixture_screen();
+    for (int i = 0; i < 7; i++) step();
+    assert(main_screen_has_keys());
+    lv_obj_add_event_cb(lv_group_get_focused(keyboard_group), count_spectrum_key, LV_EVENT_KEY, NULL);
+
+    assert(qso_log_init());
+    ftx_worker_init(12000, FTX_PROTOCOL_FT8);
+    contact();
+    check_display();
+    bands();
+    replies();
+    typed_call();
+    typed_call_ends_run();
+    swr_stop(true);
+    swr_stop(false);
+    swr_stops_gatherer();
+    ftx_worker_free();
+    assert(param_i_get(cfg_ft8_gather_min) == 15);
+    gather_contacts(FTX_PROTOCOL_FT8);
+    gather_contacts(FTX_PROTOCOL_FT4);
+    gather_controls();
+    scenario = "fresh Traffic";
+    open_ft8();
+    traffic();
+    key(BTN_TRIGGER_HAPPY20);
+    assert(board_on);
+    close_ft8();
+    reopen_tiles();
+    editor();
+    editor_over_picker();
+
+    scenario = "main screen after close";
+    expect(spectrum_keys == 0, "no FT8 turns delivered to main screen");
+    input(vol_fd, EV_REL, REL_Y, -1);
+    turn(1);
+    expect(spectrum_keys == 2, "both turns reach the restored spectrum");
+    printf("FT8 focus regression: %d failed expectations\n", failures);
+    return failures != 0;
+}
