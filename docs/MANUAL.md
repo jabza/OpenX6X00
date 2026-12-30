@@ -9294,7 +9294,8 @@ web mailbox.
   field; Enter or Down goes to the next field, and in the text Enter is a new
   line. Without one, the MFK chooses the field and a press (or Edit) opens the
   on-screen keys: a field takes the whole line typed, the text a line at a
-  time. Send puts the message in the Outbox; Cancel twice drops it. Pat
+  time. Send puts the message in the Outbox; Cancel twice drops it. The app
+  closed with GEN or by another app keeps it: New brings it back. Pat
   writes mail in Latin-1, as Winlink carries it: accents and umlauts go out
   and show as they are, and what is beyond Latin-1 is written out (typographic
   quotes and dashes as plain ones, the euro sign as EUR, Ł as L), where Pat
