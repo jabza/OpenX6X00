@@ -16,7 +16,7 @@ Settings. Button and option names are written as the radio shows them.
 
 - [Getting started](#getting-started): [first-start guide](#first-start-guide), [first steps](#first-steps), [setting up the transmitter](#setting-up-the-transmitter), [buttons and knobs](#buttons-and-knobs), [hand mic](#hand-mic), [keyboard](#keyboard) ([quick QSO log](#quick-qso-log))
 - [Updating the firmware](#updating-the-firmware): [the X6200's base firmware](#the-x6200s-base-firmware), [the X6100's base firmware](#the-x6100s-base-firmware)
-- [Main screen](#main-screen): [web SDRs](#web-sdrs), [band keys](#band-keys), [receiving outside the ham bands](#receiving-outside-the-ham-bands), [WR12 receiver](#wr12-receiver-x6200), [low battery](#low-battery), [battery time](#battery-time), [status bar](#status-bar), [S-meter](#s-meter), [FM on the X6100](#fm-on-the-x6100), [waterfall](#waterfall), [band plan](#band-plan), [screen recording](#screen-recording), [Walkie Talkie](#walkie-talkie-mode)
+- [Main screen](#main-screen): [web SDRs](#web-sdrs), [band keys](#band-keys), [receiving outside the ham bands](#receiving-outside-the-ham-bands), [local stations](#local-stations), [WR12 receiver](#wr12-receiver-x6200), [low battery](#low-battery), [battery time](#battery-time), [status bar](#status-bar), [S-meter](#s-meter), [FM on the X6100](#fm-on-the-x6100), [waterfall](#waterfall), [band plan](#band-plan), [screen recording](#screen-recording), [Walkie Talkie](#walkie-talkie-mode)
 - [Settings](#settings): [General](#general-tab), [Display](#display-tab) ([screensaver](#screensaver), [panel stripes fix](#panel-stripes-fix)), [Audio](#audio-tab), [Wireless](#wireless-tab), [Bluetooth](#bluetooth-tab), [Keys](#keys-tab), [Cluster](#cluster-tab), [TX Cal](#tx-cal-tab), [Info](#info-tab), [Walkie](#walkie-tab), [Voice](#voice-tab)
 - [Transmitting](#transmitting): [amateur bands only](#amateur-bands-only), [no TX without data from the base](#no-tx-without-data-from-the-base), [TX shift](#tx-shift), [QO-100](#qo-100), [transverter TX power limit](#transverter-tx-power-limit), [SWR scan and the tuner](#swr-scan-and-the-tuner), [TUNE for an external tuner](#tune-for-an-external-tuner), [digital-mode TX level](#digital-mode-tx-level), [recording voice messages](#recording-voice-messages), [ALC in CW](#alc-in-cw), [PA bias](#pa-bias-x6200), [register 32](#register-32-x6200)
 - [Digital modes](#digital-modes): [opening a mode](#opening-a-mode), [FT8 and FT4](#ft8-and-ft4), [JS8](#js8) ([GhostNet](#ghostnet)), [WSPR](#wspr) ([band hopping](#band-hopping)), [SSTV, WeFax and NavTex](#sstv-wefax-and-navtex), [RADE (FreeDV)](#rade-freedv), [PSK31, PSK63 and Olivia](#psk31-psk63-and-olivia), [Feld Hell](#feld-hell), [JTTY](#jtty), [ALE](#ale), [frequencies of PSK, Olivia and JTTY](#frequencies-of-psk-olivia-and-jtty), [text log of the keyboard modes](#text-log-of-the-keyboard-modes), [RTTY](#rtty), [WeFax TX](#wefax-tx)
@@ -1269,6 +1269,8 @@ occupied bandwidth and local operating limits before transmitting.
   Airband, after 6 m on the band keys. They are receive only: PTT, the digital
   apps, CW from the keyboard, the tuner and the SWR scan are refused there:
   "No TX on 100.000 MHz", then "Receive only there".
+- The frequency strip has the name of the FM or medium wave station you
+  hear, by your locator: see [Local stations](#local-stations).
 - Wide FM's filter (X6200): 16 kHz by default, the widest the X6200's base
   takes and the stock firmware's own WFM filter. Filter BW (the knob, the
   button, the info bar) shows the whole width, both sides of the dial, as the
@@ -1292,6 +1294,44 @@ occupied bandwidth and local operating limits before transmitting.
   band, and can go on a knob (see [Buttons and knobs](#buttons-and-knobs)).
   The X6200 has no PRE key, and its receiver is specified with the
   preamplifier on: turn PRE on when the band sounds quiet.
+
+### Local stations
+
+From v0.3.18 the frequency strip names the FM and medium wave stations around
+you: "BC Classic FM", in the US the call and the city, "BC WBUR Boston". Where
+it knows none it shows the part of the dial: FM, AIR (118-137 MHz), MW or LW.
+Settings > Display > MAIN SCREEN > Broadcast names turns the names on and off,
+as those of the short-wave stations.
+
+- The locator decides, there is no country to set: the GPS's while it has a
+  fix, else the QTH locator of Settings > General > STATION. Without a
+  locator there are no local names.
+- The radio does not read a station's name from its signal. It takes the
+  transmitters on that frequency, estimates from their power, height and
+  distance how strong each arrives at your place, and names the strongest, or
+  none when all are too weak to hear. So it can be wrong: behind a hill, or
+  with an aerial that favours one side.
+- Four characters (IO93) are a square of about 130 by 110 km. The name is then
+  the station that is the strongest in most of it, not always the one where
+  you are. Six characters (IO93gt) or the GPS give your own place, and better
+  names.
+- It takes stations within 50 kHz on FM and within 2 kHz on medium and long
+  wave. There a station of the broadcast list (EiBi) that is on the air at
+  that hour comes before a local one that arrives weakly. By night, when
+  medium wave carries far, you can hear another station than the one named.
+- The stations come with the firmware, in a list made for the United Kingdom
+  and the United States for now; near a border both sides count. The first
+  lines of `/usr/share/x6100/local_stations.csv` say which of them it has and
+  from what date: without a "UK:" line there are no British names. The Update
+  of the broadcast list does not change it. A station that closed, moved or
+  changed its name since shows as it was.
+- Sources: Ofcom's technical parameters of the broadcast radio transmitters
+  (contains public sector information licensed under the Open Government
+  Licence v3.0) and the FCC's FM Query and AM Query (US public data).
+
+The SWL panel (GENE on the X6100's hand mic, or a key set to "SWL panel")
+shows the local station too, and SWL: save channel gives its name to the
+channel.
 
 ### WR12 receiver (X6200)
 
@@ -2565,7 +2605,9 @@ Per band S-meter cal: see [S-meter](#s-meter). TCI SERVER: see
 - Broadcast names (from v0.127): tuned to a broadcast station on the air,
   the frequency strip shows "BC <station name>" in a light blue box instead
   of the band name. The names come from the broadcast list (see the
-  [Info tab](#info-tab)).
+  [Info tab](#info-tab)), and on FM and medium and long wave also from the
+  list of [local stations](#local-stations). The Amber Trey theme has no
+  frequency strip and shows none.
 - Callsign (off by default, from v0.3.13; issue #292): your callsign
   (Settings > General > STATION, a CB call too) small on the main screen,
   in the theme's dim text colour: a reminder of the call you use, portable
