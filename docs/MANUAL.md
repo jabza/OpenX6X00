@@ -2021,7 +2021,7 @@ Over the waterfall. Where: Settings > Display > MAIN SCREEN.
 | Memory channels | mark saved [channels](#channels) by name at the top of the waterfall (off by default) |
 | Cluster spots | the DX cluster calls at their frequencies (see [DX Cluster](#dx-cluster)) |
 | Cluster column | the spot list in a box on the right |
-| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
+| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px, over the band plan's strip and the bands' names too. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
 
 **Custom markers**
 
@@ -6243,8 +6243,11 @@ in place as new text arrives. Hold F4 or save an empty field to follow
 the decoder again. Leaving CW and CW-R clears the correction.
 
 CW 2:2 has Decoder (DeepCW, Classic, Off), Tuner (tuning indicator), Dec
-SNR and Parse. Text and speed (WPM) appear in the panel over the waterfall
-or over the whole screen. Hold DFL once for the
+SNR and Parse. The text appears in a box over the waterfall, which is there
+only while there is something to read: it comes after the first three
+characters, goes as soon as you turn the dial and 20 s after the last
+character, and nothing is decoded into it until the dial has rested for
+0.8 s. The text can also take the whole screen, where it stays. Hold DFL once for the
 full-screen waterfall, again for the text (see Full-screen text under
 [Waterfall](#waterfall)).
 
