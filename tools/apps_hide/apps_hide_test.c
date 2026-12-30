@@ -9,12 +9,12 @@
  *  app of a later version, a typing error); "settings" is never taken; the text written back is in the apps' order
  *  and reads back as the same set, whole names only when the room is short. An app added later: a setting written
  *  before it existed does not name it, so it is shown. Hiding and showing one app leaves the others as they were.
- *  The pages: the APP bar's 24 apps on six pages of four as the manual has them; with apps hidden the others close
- *  up in the same order on fewer pages, no gap before the last page's end; all but Settings hidden leaves one page
+ *  The pages: the APP bar's 25 apps on seven pages of four as the manual has them, the last with one; with apps
+ *  hidden the others close up in the same order on fewer pages, no gap before the last page's end; all but Settings hidden leaves one page
  *  with Settings; a page past the last has the last one's apps.
  *
  *  The sources are read too: the APP grid's table (src/apps_menu.c) names every app once, and the bar's (src/
- *  button_bar.cpp) the 24 of this test's order once and no other. The web Display page has no list of its own: it
+ *  button_bar.cpp) the 25 of this test's order once and no other. The web Display page has no list of its own: it
  *  shows the radio's (tools/apps_web).
  *
  *    apps_hide_test <src dir>
@@ -49,6 +49,7 @@ static const uint8_t bar[] = {
     APPID_PROPAGATION, APPID_SCAN,      APPID_IRADIO,     APPID_ZELLO,
     APPID_SVX,         APPID_FLIGHTS,   APPID_AERO,       APPID_CB,
     APPID_METEO,       APPID_MAIL,      APPID_DMR,        APPID_HFDL,
+    APPID_BROADCASTS,
 };
 
 #define BAR_N ((int)(sizeof(bar) / sizeof(bar[0])))
@@ -92,7 +93,8 @@ static void sources(const char *src) {
         "APPID_CHANNELS", "APPID_SCAN",     "APPID_SWRSCAN",    "APPID_RECORDER", "APPID_CWTRAINER",
         "APPID_CW_KBD",  "APPID_MAIL",      "APPID_GPS",        "APPID_SCREEN_REC", "APPID_WALKIE",
         "APPID_BIRDIE",  "APPID_IRADIO",    "APPID_ZELLO",      "APPID_SVX",    "APPID_DMR",
-        "APPID_FLIGHTS", "APPID_AERO",      "APPID_HFDL", "APPID_CB",         "APPID_METEO",  "APPID_SETTINGS",
+        "APPID_FLIGHTS", "APPID_AERO",      "APPID_HFDL", "APPID_CB",         "APPID_BROADCASTS", "APPID_METEO",
+        "APPID_SETTINGS",
     };
     char *grid = slurp(src, "apps_menu.c"), *bar_src = slurp(src, "button_bar.cpp");
     char  what[96];
@@ -188,22 +190,26 @@ int main(int argc, char **argv) {
     check(apps_hidden_set(hidden, APPID_SETTINGS, true) == hidden, "Settings hidden by its switch");
     check(apps_hidden_set(hidden, APPID_COUNT, true) == hidden && apps_hidden_set(hidden, -1, true) == hidden, "an id that is none hidden");
 
-    /* The pages: nothing hidden, the six of before */
-    check(BAR_N == 24 && apps_shown(bar, BAR_N, 0, out) == 24 && !memcmp(out, bar, sizeof(bar)), "nothing hidden: not all 24 in order");
-    check(apps_pages(24, APPS_PER_PAGE) == 6, "24 apps are not six pages");
-    check(at(0, 0, 0) == APPID_MODES && at(0, 0, 3) == APPID_RECORDER, "APP 1:6");
-    check(at(0, 1, 0) == APPID_SETTINGS && at(0, 1, 3) == APPID_CHANNELS, "APP 2:6");
-    check(at(0, 2, 2) == APPID_SCREEN_REC && at(0, 3, 0) == APPID_PROPAGATION && at(0, 4, 3) == APPID_CB, "APP 3:6 to 5:6");
-    check(at(0, 5, 0) == APPID_METEO && at(0, 5, 1) == APPID_MAIL && at(0, 5, 2) == APPID_DMR && at(0, 5, 3) == APPID_HFDL, "APP 6:6");
+    /* The pages: nothing hidden */
+    check(BAR_N == 25 && apps_shown(bar, BAR_N, 0, out) == 25 && !memcmp(out, bar, sizeof(bar)), "nothing hidden: not all 25 in order");
+    check(apps_pages(25, APPS_PER_PAGE) == 7 && apps_pages(24, APPS_PER_PAGE) == 6, "25 apps are not seven pages, or 24 not six");
+    check(at(0, 0, 0) == APPID_MODES && at(0, 0, 3) == APPID_RECORDER, "APP 1:7");
+    check(at(0, 1, 0) == APPID_SETTINGS && at(0, 1, 3) == APPID_CHANNELS, "APP 2:7");
+    check(at(0, 2, 2) == APPID_SCREEN_REC && at(0, 3, 0) == APPID_PROPAGATION && at(0, 4, 3) == APPID_CB, "APP 3:7 to 5:7");
+    check(at(0, 5, 0) == APPID_METEO && at(0, 5, 1) == APPID_MAIL && at(0, 5, 2) == APPID_DMR && at(0, 5, 3) == APPID_HFDL, "APP 6:7");
+    check(at(0, 6, 0) == APPID_BROADCASTS && at(0, 6, 1) == -1, "APP 7:7");
 
     /* Hidden: the others close up, in order */
     hidden = apps_hidden_parse("cluster");
-    check(apps_shown(bar, BAR_N, hidden, out) == 23 && out[0] == APPID_MODES && out[1] == APPID_SWRSCAN, "Cluster hidden: 23, SWR Scan second");
+    check(apps_shown(bar, BAR_N, hidden, out) == 24 && out[0] == APPID_MODES && out[1] == APPID_SWRSCAN, "Cluster hidden: 24, SWR Scan second");
     check(at(hidden, 0, 1) == APPID_SWRSCAN && at(hidden, 0, 3) == APPID_SETTINGS && at(hidden, 1, 0) == APPID_CWTRAINER,
           "Cluster hidden: page 1 does not close up, Settings fourth");
-    check(apps_pages(23, APPS_PER_PAGE) == 6 && at(hidden, 5, 1) == APPID_DMR && at(hidden, 5, 2) == APPID_HFDL && at(hidden, 5, 3) == -1, "23 apps: the last page has three");
-    hidden = apps_hidden_parse("swrscan,cwtrainer,screenrec,walkie,birdie,iradio,zello,svx,dmr,flights,aero,hfdl,cb");
-    check(apps_shown(bar, BAR_N, hidden, out) == 13 && apps_pages(13, APPS_PER_PAGE) == 4, "13 hidden, 11 of them on the bar: not 13 on four pages");
+    check(at(hidden, 5, 2) == APPID_HFDL && at(hidden, 5, 3) == APPID_BROADCASTS, "24 apps: the last page is not full");
+    hidden = apps_hidden_parse("cluster,mail");
+    check(apps_shown(bar, BAR_N, hidden, out) == 23 && apps_pages(23, APPS_PER_PAGE) == 6 && at(hidden, 5, 1) == APPID_HFDL &&
+          at(hidden, 5, 2) == APPID_BROADCASTS && at(hidden, 5, 3) == -1, "23 apps: the last page has three");
+    hidden = apps_hidden_parse("swrscan,cwtrainer,screenrec,walkie,birdie,iradio,zello,svx,dmr,flights,aero,hfdl,cb,broadcasts");
+    check(apps_shown(bar, BAR_N, hidden, out) == 13 && apps_pages(13, APPS_PER_PAGE) == 4, "14 hidden, 12 of them on the bar: not 13 on four pages");
     check(at(hidden, 0, 0) == APPID_MODES && at(hidden, 0, 1) == APPID_CLUSTER && at(hidden, 0, 2) == APPID_RECORDER &&
           at(hidden, 0, 3) == APPID_SETTINGS, "13 left: page 1");
     check(at(hidden, 2, 3) == APPID_METEO && at(hidden, 3, 0) == APPID_MAIL && at(hidden, 3, 1) == -1, "13 left: pages 3 and 4");
@@ -211,7 +217,7 @@ int main(int argc, char **argv) {
     for (uint32_t h = 0; h < 4096; h++) {
         uint32_t set = (h * 2654435761u) & all;     /* 4096 sets spread over the apps */
         int      n = apps_shown(bar, BAR_N, set, out), pages = apps_pages(n, APPS_PER_PAGE), k = 0;
-        bool     ok = pages >= 1 && pages <= 6 && n >= 1;
+        bool     ok = pages >= 1 && pages <= 7 && n >= 1;
 
         for (int p = 0; p < pages; p++) {
             for (int s = 0; s < APPS_PER_PAGE; s++) {
@@ -223,13 +229,13 @@ int main(int argc, char **argv) {
             }
         }
         ok &= k >= n && k - n < APPS_PER_PAGE;      /* the last page is not empty and not past the end */
-        for (int s = 0; s < APPS_PER_PAGE; s++) ok &= at(set, pages, s) == at(set, pages - 1, s) && at(set, 5, s) == at(set, pages - 1, s);
+        for (int s = 0; s < APPS_PER_PAGE; s++) ok &= at(set, pages, s) == at(set, pages - 1, s) && at(set, 6, s) == at(set, pages - 1, s);
         check(ok, "a set of hidden apps leaves a gap, a hidden app or an empty page");
     }
     /* all but Settings */
     check(apps_shown(bar, BAR_N, all, out) == 1 && out[0] == APPID_SETTINGS, "everything hidden: Settings is not left");
     check(apps_pages(1, APPS_PER_PAGE) == 1 && at(all, 0, 0) == APPID_SETTINGS && at(all, 0, 1) == -1, "everything hidden: not one page with Settings");
-    check(at(all, 3, 0) == APPID_SETTINGS && at(all, 5, 0) == APPID_SETTINGS, "a page that is gone does not have the last one's apps");
+    check(at(all, 3, 0) == APPID_SETTINGS && at(all, 6, 0) == APPID_SETTINGS, "a page that is gone does not have the last one's apps");
     check(apps_pages(0, APPS_PER_PAGE) == 1 && apps_pages(4, APPS_PER_PAGE) == 1 && apps_pages(5, APPS_PER_PAGE) == 2, "the pages of 0, 4, 5 apps");
     check(at(0, -1, 0) == -1 && at(0, 0, -1) == -1 && at(0, 0, APPS_PER_PAGE) == -1, "a place that is none has an app");
 

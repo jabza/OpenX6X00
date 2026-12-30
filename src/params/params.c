@@ -116,6 +116,11 @@ params_t params = {
     .cb_plan                = { .x = 0,         .name = "cb_plan" },
     .cb_mode                = { .x = 0,         .name = "cb_mode" },
     .cb_knob                = { .x = true,      .name = "cb_knob" },
+    .bc_global              = { .x = false,     .name = "bc_global" },
+    .bc_local_part          = { .x = 0,         .name = "bc_local_part" },
+    .bc_world_part          = { .x = 0,         .name = "bc_world_part" },
+    .bc_all                 = { .x = false,     .name = "bc_all" },
+    .bc_group               = { .x = false,     .name = "bc_group" },
     .cw_qrss_hz             = { { .name = "cw_qrss_30m_hz" }, { .name = "cw_qrss_80m_hz" } },
     .cw_bcn_start           = { .x = -1,        .name = "cw_bcn_start" },
     .cw_bcn_until           = { .x = 0,         .name = "cw_bcn_until", .min = 0, .max = 2 },
@@ -345,6 +350,11 @@ static bool params_load() {
         if (params_load_uint8(&params.cb_plan, name, i)) continue;
         if (params_load_uint8(&params.cb_mode, name, i)) continue;
         if (params_load_bool(&params.cb_knob, name, i)) continue;
+        if (params_load_bool(&params.bc_global, name, i)) continue;
+        if (params_load_uint8(&params.bc_local_part, name, i)) continue;
+        if (params_load_uint8(&params.bc_world_part, name, i)) continue;
+        if (params_load_bool(&params.bc_all, name, i)) continue;
+        if (params_load_bool(&params.bc_group, name, i)) continue;
         if (params_load_bool(&params.ft8_custom_on, name, i)) continue;
         if (params_load_int32(&params.ft8_custom_hz, name, i)) continue;
         if (params_load_bool(&params.mag_info, name, i)) continue;
@@ -512,6 +522,11 @@ static bool params_save() {
     params_save_uint8(&params.cb_plan);
     params_save_uint8(&params.cb_mode);
     params_save_bool(&params.cb_knob);
+    params_save_bool(&params.bc_global);
+    params_save_uint8(&params.bc_local_part);
+    params_save_uint8(&params.bc_world_part);
+    params_save_bool(&params.bc_all);
+    params_save_bool(&params.bc_group);
     params_save_bool(&params.ft8_custom_on);
     params_save_int32(&params.ft8_custom_hz);
     params_save_bool(&params.mag_info);

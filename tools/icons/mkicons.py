@@ -248,6 +248,15 @@ def i_cb(p):         # a mobile set with its hand microphone: CB
     p.line([(70, 47), (83, 56), (83, 68)], w=p.w // 2 + 1)
     p.fill_box(73, 68, 93, 94, r=8)
 
+def i_broadcasts(p): # a station's mast, its waves to both sides: the Broadcasts app
+    p.line([(50, 34), (30, 92)], w=p.w // 2 + 2)
+    p.line([(50, 34), (70, 92)], w=p.w // 2 + 2)
+    p.line([(40, 66), (60, 66)], w=p.w // 2 + 1)
+    p.dot(50, 30, 8)
+    for r in (22, 38):
+        p.ring(50, 30, r, w=p.w // 2 + 2, start=-42, end=42)
+        p.ring(50, 30, r, w=p.w // 2 + 2, start=138, end=222)
+
 def i_flights(p):    # an aircraft seen from above, nose up: the Flights app
     p.line([(50, 8), (57, 18), (57, 38), (92, 58), (92, 66), (57, 56), (57, 76), (70, 86), (70, 92), (50, 87),
             (30, 92), (30, 86), (43, 76), (43, 56), (8, 66), (8, 58), (43, 38), (43, 18), (50, 8)], w=p.w // 2 + 2)

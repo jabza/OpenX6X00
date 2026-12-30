@@ -482,6 +482,7 @@ static button_data_t btn_hfdl = app_btn("HFDL", ACTION_APP_HFDL);
 static button_data_t btn_flights = app_btn("Flights", ACTION_APP_FLIGHTS);
 static button_data_t btn_aero = app_btn("HF Air\nBand", ACTION_APP_AERO);
 static button_data_t btn_cb = app_btn("CB", ACTION_APP_CB);
+static button_data_t btn_broadcasts = app_btn("Broad-\ncasts", ACTION_APP_BROADCASTS);
 static button_data_t btn_meteo = app_btn("Weather", ACTION_APP_METEO);
 static button_data_t btn_mail = app_btn("Mail", ACTION_APP_MAIL);
 static button_data_t btn_gps = {.type = BTN_TEXT, .label = "GPS /\nClock", .press = app_press,
@@ -506,9 +507,10 @@ buttons_page_t buttons_page_rtty = {{&btn_rtty_p1, &btn_rtty_rate, &btn_rtty_shi
 static button_data_t btn_vol_p1 = page_btn("(VOL 1:2)"), btn_vol_p2 = page_btn("(VOL 2:2)");
 static button_data_t btn_mfk_p1 = page_btn("(MFK 1:4)"), btn_mfk_p2 = page_btn("(MFK 2:4)"),
                      btn_mfk_p3 = page_btn("(MFK 3:4)"), btn_mfk_p4 = page_btn("(MFK 4:4)");
-static button_data_t btn_app_p1 = page_btn("(APP 1:6)"), btn_app_p2 = page_btn("(APP 2:6)"),
-                     btn_app_p3 = page_btn("(APP 3:6)"), btn_app_p4 = page_btn("(APP 4:6)"),
-                     btn_app_p5 = page_btn("(APP 5:6)"), btn_app_p6 = page_btn("(APP 6:6)");
+static button_data_t btn_app_p1 = page_btn("(APP 1:7)"), btn_app_p2 = page_btn("(APP 2:7)"),
+                     btn_app_p3 = page_btn("(APP 3:7)"), btn_app_p4 = page_btn("(APP 4:7)"),
+                     btn_app_p5 = page_btn("(APP 5:7)"), btn_app_p6 = page_btn("(APP 6:7)"),
+                     btn_app_p7 = page_btn("(APP 7:7)");
 static button_data_t btn_key_p1 = page_btn("(KEY 1:2)"), btn_key_p2 = page_btn("(KEY 2:2)");
 static button_data_t btn_cw_p1 = page_btn("(CW 1:2)"), btn_cw_p2 = page_btn("(CW 2:2)");
 static button_data_t btn_dfn_p1 = page_btn("(DFN 1:3)"), btn_dfn_p2 = page_btn("(DFN 2:3)"),
@@ -531,6 +533,7 @@ static buttons_page_t page_app_4 = {{&btn_app_p4, &btn_prop, &btn_scan, &btn_ira
 /* SVXConnect next to Zello, the voice links one after the other */
 static buttons_page_t page_app_5 = {{&btn_app_p5, &btn_svx, &btn_flights, &btn_aero, &btn_cb}};
 static buttons_page_t page_app_6 = {{&btn_app_p6, &btn_meteo, &btn_mail, &btn_dmr, &btn_hfdl}};
+static buttons_page_t page_app_7 = {{&btn_app_p7, &btn_broadcasts}};
 
 static buttons_page_t page_key_1 = {{&btn_key_p1, &btn_key_speed, &btn_key_vol, &btn_key_train, &btn_key_tone}};
 static buttons_page_t page_key_2 = {{&btn_key_p2, &btn_key_mode, &btn_iambic, &btn_qsk, &btn_ratio}};
@@ -550,7 +553,8 @@ static buttons_page_t page_mem_2 = {{&btn_mem_p2, &btn_mem[4], &btn_mem[5], &btn
 
 buttons_group_t buttons_group_gen = {&buttons_page_vol_1, &page_vol_2,
                                      &page_mfk_1, &page_mfk_2, &page_mfk_3, &page_mfk_4};
-buttons_group_t buttons_group_app = {&page_app_1, &page_app_2, &page_app_3, &page_app_4, &page_app_5, &page_app_6};
+buttons_group_t buttons_group_app = {&page_app_1, &page_app_2, &page_app_3, &page_app_4, &page_app_5, &page_app_6,
+                                     &page_app_7};
 buttons_group_t buttons_group_key = {&page_key_1, &page_key_2, &page_cw_1, &page_cw_2};
 buttons_group_t buttons_group_dfn = {&page_dfn_1, &page_dfn_2, &page_dfn_3};
 buttons_group_t buttons_group_dfl = {&page_dfl_1, &page_dfl_2};
@@ -570,6 +574,7 @@ static const struct {
     {&btn_zello, APPID_ZELLO},       {&btn_svx, APPID_SVX},               {&btn_flights, APPID_FLIGHTS},
     {&btn_aero, APPID_AERO},         {&btn_cb, APPID_CB},                 {&btn_meteo, APPID_METEO},
     {&btn_mail, APPID_MAIL},         {&btn_dmr, APPID_DMR},                 {&btn_hfdl, APPID_HFDL},
+    {&btn_broadcasts, APPID_BROADCASTS},
 };
 
 #define APP_BTNS  ARRAY_SIZE(app_btns)

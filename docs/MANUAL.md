@@ -21,7 +21,7 @@ Settings. Button and option names are written as the radio shows them.
 - [Transmitting](#transmitting): [amateur bands only](#amateur-bands-only), [no TX without data from the base](#no-tx-without-data-from-the-base), [TX shift](#tx-shift), [transverter TX power limit](#transverter-tx-power-limit), [SWR scan and the tuner](#swr-scan-and-the-tuner), [TUNE for an external tuner](#tune-for-an-external-tuner), [digital-mode TX level](#digital-mode-tx-level), [recording voice messages](#recording-voice-messages), [ALC in CW](#alc-in-cw), [PA bias](#pa-bias-x6200), [register 32](#register-32-x6200)
 - [Digital modes](#digital-modes): [opening a mode](#opening-a-mode), [FT8 and FT4](#ft8-and-ft4), [JS8](#js8) ([GhostNet](#ghostnet)), [WSPR](#wspr) ([band hopping](#band-hopping)), [SSTV, WeFax and NavTex](#sstv-wefax-and-navtex), [RADE (FreeDV)](#rade-freedv), [PSK31, PSK63 and Olivia](#psk31-psk63-and-olivia), [JTTY](#jtty), [frequencies of PSK, Olivia and JTTY](#frequencies-of-psk-olivia-and-jtty), [text log of the keyboard modes](#text-log-of-the-keyboard-modes), [RTTY](#rtty), [WeFax TX](#wefax-tx)
 - [CW](#cw): [CW decoder](#cw-decoder), [CW from the keyboard](#cw-from-the-keyboard), [CW Keyboard](#cw-keyboard), [USB paddle](#usb-paddle), [SmartCW](#smartcw), [CW messages](#cw-messages) ([beacon](#cw-beacon), [QRSS3](#qrss3)), [CW Trainer](#cw-trainer)
-- [Apps](#apps): [DX Cluster](#dx-cluster), [Field Ops (SOTA / POTA)](#field-ops-sota--pota), [Bands](#bands), [Propagation](#propagation), [GPS / Clock](#gps--clock), [Channels](#channels), [Scanner](#scanner), [HF Air Band](#hf-air-band), [HFDL](#hfdl), [CB](#cb), [Flights](#flights), [Internet radio](#internet-radio), [Zello](#zello), [SVXConnect](#svxconnect), [DMR](#dmr), [Weather](#weather)
+- [Apps](#apps): [DX Cluster](#dx-cluster), [Field Ops (SOTA / POTA)](#field-ops-sota--pota), [Bands](#bands), [Propagation](#propagation), [GPS / Clock](#gps--clock), [Channels](#channels), [Scanner](#scanner), [HF Air Band](#hf-air-band), [HFDL](#hfdl), [CB](#cb), [Broadcasts](#broadcasts), [Flights](#flights), [Internet radio](#internet-radio), [Zello](#zello), [SVXConnect](#svxconnect), [DMR](#dmr), [Weather](#weather)
 - [Bluetooth](#bluetooth): [headphones](#bluetooth-headphones), [CAT](#bluetooth-cat), [TCI over Bluetooth](#tci-over-bluetooth), [a PC on Bluetooth](#a-pc-on-bluetooth)
 - [Speech](#speech)
 - [Themes](#themes)
@@ -304,23 +304,24 @@ welcome (issue #157).
 
 ### Buttons and knobs
 
-The APP button opens six pages of apps and tools:
+The APP button opens seven pages of apps and tools:
 
 | Page | Buttons |
 |---|---|
-| APP 1:6 | Modes, Cluster, SWR Scan, RX Recorder |
-| APP 2:6 | Settings, CW Trainer, Field Ops, Channels |
-| APP 3:6 | Bands, GPS / Clock, Screen rec, CW Keyboard |
-| APP 4:6 | Propagation, Scanner, Internet radio, Zello |
-| APP 5:6 | SVXConnect, Flights, HF Air Band, CB |
-| APP 6:6 | Weather, Mail, DMR, HFDL |
+| APP 1:7 | Modes, Cluster, SWR Scan, RX Recorder |
+| APP 2:7 | Settings, CW Trainer, Field Ops, Channels |
+| APP 3:7 | Bands, GPS / Clock, Screen rec, CW Keyboard |
+| APP 4:7 | Propagation, Scanner, Internet radio, Zello |
+| APP 5:7 | SVXConnect, Flights, HF Air Band, CB |
+| APP 6:7 | Weather, Mail, DMR, HFDL |
+| APP 7:7 | Broadcasts |
 
 With Icon menus on (Settings > Display > INTERFACE, on by default) APP also
 opens the same apps as a grid of tiles over these pages, with Walkie and
 Birdie Cal besides: the MFK chooses a tile, a press opens it, APP or ESC
 closes the grid. Four rows are in sight; the grid scrolls to the rows below
 as the MFK goes there (or by a swipe on the touch screen). "APP > CW Keyboard" in this manual is the tile, or the
-button on APP 3:6.
+button on APP 3:7.
 
 Apps you do not use can be taken out of both (issue #351): Settings > Apps
 has a switch for each (see [Apps tab](#apps-tab)). The others close up: the
@@ -329,7 +330,7 @@ pages, named for what is left (`APP 1:4`). The page numbers in this manual
 are the ones with every app shown.
 
 - Each app has its own button pages, named like `(JS8 1:4)`, as the main
-  screen's buttons have theirs (`APP 3:6`, `KEY 1:2`). The first button, the
+  screen's buttons have theirs (`APP 3:7`, `KEY 1:2`). The first button, the
   page button, goes to the next page; held (1 s, half a second in JS8), it
   goes one page back, from the first page round to the last. The same on
   every bar of more than one page, in every app, and on the touch screen.
@@ -2079,7 +2080,7 @@ iaru-r3.org), 47 CFR Part 97 of the FCC (ecfr.gov) and the ARRL band plan
 Records the screen and the audio to an AVI file (MJPEG video, 800x480,
 8 frames/s, mono audio).
 
-- Start and stop: APP 3:6 > Screen rec (the button reads Stop rec while
+- Start and stop: APP 3:7 > Screen rec (the button reads Stop rec while
   recording), or a long-press action (screen rec on/off).
 - Files: `/mnt/screenrec/screen-YYYYMMDD-HHMMSS.avi`. The web configurator's
   Gallery lists them and can convert them to MP4.
@@ -3135,13 +3136,13 @@ Which apps the APP key shows (issue #351). Every app of the APP grid and of
 the APP button pages has a switch, in the grid's order: Modes, Cluster, Field
 Ops, Bands, Propagation, Channels, Scanner, SWR Scan, Recorder, CW Trainer,
 CW Keyboard, Mail, GPS / Clock, Screen Rec, Walkie, Birdie Cal, Web radio
-(the Internet radio), Zello, SVXConnect, DMR, Flights, HF Air Band, HFDL, CB and
-Weather. All are on by default.
+(the Internet radio), Zello, SVXConnect, DMR, Flights, HF Air Band, HFDL, CB,
+Broadcasts and Weather. All are on by default.
 
 - A switch off takes its app out of the APP grid and off the APP button
   pages, at once. The others close up, in the order they had: no empty tile
   and no empty button in between, and a page fewer when a page's worth is
-  hidden (24 apps on six pages, 20 on five, `APP 1:5` to `APP 5:5`).
+  hidden (25 apps on seven pages, 20 on five, `APP 1:5` to `APP 5:5`).
 - Only the menus change. A key you gave to the app in Settings > Keys (the
   long press of a front key, a hand mic key) still opens it, and so does
   anything else that opens it directly. An app that is running goes on, and
@@ -3693,7 +3694,7 @@ Not tried on a radio with a transverter yet: checked on the PC build.
 
 ### SWR scan and the tuner
 
-SWR scan: APP 1:6 > SWR Scan. It transmits a carrier (AM on the X6100, FM on
+SWR scan: APP 1:7 > SWR Scan. It transmits a carrier (AM on the X6100, FM on
 the X6200) and sweeps it across the span around the frequency the radio
 transmits on (the other VFO in split), drawing the SWR as it goes. The carrier
 is 1 W: on the X6200 also when PWR is set lower, as the stock firmware does
@@ -6831,7 +6832,7 @@ to the bands, and the beacons heard here, see [Propagation](#propagation).
 
 ### Propagation
 
-APP > Propagation (APP 4:6, or a long-press action): how the bands are doing,
+APP > Propagation (APP 4:7, or a long-press action): how the bands are doing,
 on a map of the world with your QTH in the middle, night shaded and the grey
 line (dawn and dusk, when 80 and 40 m reach furthest) lit. Two views, the
 second button changes between them; ESC closes, and the radio goes back to
@@ -7129,7 +7130,7 @@ starts off and has no effect on the name beside the main frequency.
 
 ### Scanner
 
-APP > Scanner (APP 4:6, or a long-press action): through a list of
+APP > Scanner (APP 4:7, or a long-press action): through a list of
 frequencies, a short look at each, a stop on one where something is on the
 air, and on again when it has been quiet for the hang time, as a scanner
 does. The speaker is quiet while it looks, so there is no burst of noise at
@@ -7173,7 +7174,7 @@ frequency and mode: a band key goes where it went before the scan.
 
 ### HF Air Band
 
-APP > HF Air Band (APP 5:6, or a long-press action): the HF frequencies of
+APP > HF Air Band (APP 5:7, or a long-press action): the HF frequencies of
 aviation, to listen to. The VOLMET weather broadcasts, the air traffic of
 the oceanic and remote air routes (the ITU's Major World Air Route Areas,
 MWARA: NAT the North Atlantic, SAT the South Atlantic, CEP and CWP the
@@ -7215,7 +7216,7 @@ list (the carrier), as aircraft and ground stations use them.
 
 ### HFDL
 
-APP > HFDL (APP 6:6) receives HF Data Link transmissions on the X6100 and
+APP > HFDL (APP 6:7) receives HF Data Link transmissions on the X6100 and
 X6200. It runs dumphfdl on the radio. No PC, Internet connection or map
 download is needed.
 
@@ -7241,7 +7242,7 @@ voice, open it to cover about 200 to 2700 Hz.
 
 ### CB
 
-APP > CB (APP 5:6, or a long-press action): the 27 MHz Citizens Band
+APP > CB (APP 5:7, or a long-press action): the 27 MHz Citizens Band
 channels of a country's plan, each with its frequency, the mode it is
 tuned in and what the plan keeps it for (9 emergency, 19 the road in most
 countries).
@@ -7294,9 +7295,77 @@ as the plans number them.
 - FT8 and FT4 with a CB callsign (26AT101), as WSJT-CB works them: see CB
   callsigns under [FT8 and FT4](#ft8-and-ft4).
 
+### Broadcasts
+
+APP > Broadcasts (APP 7:7, the Broadcasts tile of the APP grid, or a
+long-press action): the broadcast stations as a list, to find one by its name
+and tune it with a press. List (F1) goes between its two halves: **Local**,
+the FM and medium wave stations around you, and **Global**, the stations of
+the world on medium and short wave. The app opens on the one you used last,
+the first time on Local.
+
+- The MFK moves along the list; a press or a tap tunes the station chosen, a
+  finger scrolls. In a list of 50 rows or more a quick turn of the MFK goes 3
+  and then 10 rows a step. The line under the list has the details of the row
+  and, on the right, its place ("17 of 304 stations"). The station the radio
+  is on is marked.
+- The mode comes with the station: WFM on FM, AM on medium and short wave
+  (SAM stays when the radio is in it), USB, LSB or CW for those the list has
+  in that mode.
+- Save channel (F5): the station the radio is on into the
+  [Channels](#channels) app, under its name.
+- Inside a country or a station F1 is **Back**. Back and ESC go one step up,
+  to the row you came from; ESC in the first list closes the app. The radio
+  stays on the station.
+
+**Local.** The stations around your locator (Settings > General > STATION >
+QTH locator, or a GPS fix), the strongest first, with bars for how well each
+arrives: strong, good, fair or weak. A programme with several transmitters is
+there with the best one and those not much weaker. It is the
+estimate of the [local stations](#local-stations) on the frequency strip, with
+the same limits, and has the same two countries: the United Kingdom and the
+United States. Elsewhere, and without a locator, the list says so and Global
+is the one to use. Filter (F2): All, FM or MW (medium wave, 525 to 1705 kHz).
+The X6100 has no FM broadcast reception: it shows medium wave only.
+
+**Global.** The stations of the broadcast list (EiBi, Settings > Info >
+Broadcast list), from A to Z: name, frequency, and the flag and name of its
+country, with a dot when it is on the air now. The country is the
+broadcaster's own, wherever the transmitter is.
+
+- One row is one station. "+3" behind the frequency means three more: a press
+  opens them all, each with its hours (UTC), its days when it is not daily,
+  language, target area, the flag of the country it is sent from and its metre
+  band. A press there tunes. A station with one frequency is tuned at once.
+- The frequency in the station's row is one on the air now, if there is one:
+  of several, the one meant for the area nearest to your locator, or the
+  lowest without one. It is a hint, not a forecast of what you will hear.
+- "from Oman" in the line under the list: that frequency is sent from a
+  transmitter in Oman, not in the station's own country.
+- Filter (F2): All, MW (medium wave) or SW (short wave, up to 30 MHz).
+- Show (F3): On air, only what is on the air now, or All. The list follows the
+  clock (see [GPS / Clock](#gps--clock)); its time is on the right above the
+  list. A station not on the air is grey, and can be tuned all the same.
+- Group (F4): Off, the one list of all stations, or Country: the countries from
+  A to Z with their flags and how many stations each has. A press opens the
+  country's stations, those on the air first. Changing it keeps the place: the
+  station's country, and back to the station. Filter and Show count in both.
+- The list has utility stations too, not only broadcasters: weather for
+  aircraft (VOLMET), coastal radio, time signals. Flags stand for countries;
+  "Clandestine", "Not identified" and "International waters" have none.
+
+List, Filter, Show and Group are kept, also through switching off. Show and
+Group are greyed on Local.
+
+Some broadcasters send inside an amateur band (7.2 to 7.3 and 3.9 to 4 MHz).
+After listening to one, the band goes back to the frequency and mode it had
+once you leave it, unless you tuned on from there. The app never transmits and
+does not tune while the radio does. PTT works as anywhere: outside the amateur
+bands it is refused (see [Amateur bands only](#amateur-bands-only)).
+
 ### Flights
 
-APP > Flights (APP 5:6, or a long-press
+APP > Flights (APP 5:7, or a long-press
 action): the aircraft around you, from their ADS-B positions as networks of
 volunteers' receivers share them on the internet (WiFi or Ethernet). Only
 aircraft that some receiver near you picks up are there: far from one, the
@@ -7367,7 +7436,7 @@ nothing retunes it; ESC closes.
 
 ### Internet radio
 
-APP > Internet radio (APP 4:6, the Web radio tile of the APP grid,
+APP > Internet radio (APP 4:7, the Web radio tile of the APP grid,
 or a long-press action): Internet radio stations on the radio's speaker, at its VOL, or on
 Bluetooth headphones while they stand in for the speaker (Mute speaker on).
 Needs WiFi or Ethernet. The station lists come from
@@ -7441,7 +7510,7 @@ Internet radio stations, which anyone can add a station to.
 
 ### Zello
 
-APP > Zello (APP 4:6, or a long-press action) puts the radio on a channel of
+APP > Zello (APP 4:7, or a long-press action) puts the radio on a channel of
 Zello, the push-to-talk voice service on the internet (the free Zello, as in
 the app on a phone). It needs
 the network (WiFi, Ethernet or USB) and goes over the internet only: talking
@@ -7646,7 +7715,7 @@ it is off until you connect again.
 
 ### SVXConnect
 
-APP > SVXConnect (APP 5:6, the tile after Zello in the APP grid, or a
+APP > SVXConnect (APP 5:7, the tile after Zello in the APP grid, or a
 long-press action) puts the radio on the talkgroups of an SvxLink reflector,
 the servers that link repeaters and hotspots over the internet. The radio is
 a client of the reflector, as SVXConnect is on a computer: the same program
@@ -7769,7 +7838,7 @@ Disconnect to stop it. Nothing starts it at power on.
 
 ### DMR
 
-APP > DMR (APP 6:6, the tile after SVXConnect in the APP grid, or a
+APP > DMR (APP 6:7, the tile after SVXConnect in the APP grid, or a
 long-press action) listens to the talkgroups of a DMR network over the
 internet. The radio logs in to one of the network's servers (its masters)
 as a hotspot does, with the MMDVM hotspot protocol, and plays what the
@@ -7930,7 +7999,7 @@ AMBE+2 voice, receive only (see the README's Licences).
 
 ### Weather
 
-APP > Weather (APP 6:6, the tile before Settings in the APP grid, or a
+APP > Weather (APP 6:7, the tile before Settings in the APP grid, or a
 long-press action): the weather where you are, five days of forecast and the warnings
 in force there, in the place's own time. It needs the internet (WiFi or
 Ethernet). Nothing is received by the radio itself, nothing retunes it and
@@ -9316,7 +9385,7 @@ before starting Pat. The supervisor leaves the profile intact for the operator.
 
 ### Mail on the radio
 
-Since v0.3.13 (#294). APP > Mail (the APP grid's Mail tile, APP 6:6, or a
+Since v0.3.13 (#294). APP > Mail (the APP grid's Mail tile, APP 6:7, or a
 key's long press given APP Mail in Settings > Keys) reads, writes and sends
 Winlink mail on the radio, with the touch screen, the
 MFK or a USB or Bluetooth keyboard: no phone, no laptop and no WiFi. It is

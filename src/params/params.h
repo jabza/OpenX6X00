@@ -95,6 +95,7 @@ typedef enum {
     ACTION_APP_SVX = 206,   /* SVXConnect (dialog_svx.c) */
     ACTION_APP_DMR = 207,   /* DMR (dialog_dmr.c); the CX8ANM edition's is 206, SVXConnect's here */
     ACTION_APP_HFDL = 208,  /* HF data link */
+    ACTION_APP_BROADCASTS = 209,    /* Broadcasts (dialog_broadcasts.c) */
 } press_action_t;
 
 typedef enum {
@@ -206,6 +207,13 @@ typedef struct {
     params_uint8_t      cb_plan;         /* cb_plan_t + 1, 0 the radio's region's */
     params_uint8_t      cb_mode;         /* cb_mode_t + 1 chosen with Mode, 0 the plan's own */
     params_bool_t       cb_knob;         /* the main knob steps the channels while the CB app is open */
+
+    /* Broadcasts (broadcasts.h): what the app was left on */
+    params_bool_t       bc_global;       /* the world's list, not the local one */
+    params_uint8_t      bc_local_part;   /* bc_part_t shown, of the local list and of the world's */
+    params_uint8_t      bc_world_part;
+    params_bool_t       bc_all;          /* the world's: all, not only what is on the air now */
+    params_bool_t       bc_group;        /* the world's: by country */
 
     // FT8 gain offset for different radios/bands/modes
     params_float_t      ft8_output_gain_offset;
