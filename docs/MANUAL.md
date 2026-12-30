@@ -1309,25 +1309,28 @@ names on and off, as those of the short-wave stations.
 - The radio does not read a station's name from its signal. It takes the
   transmitters on that frequency, estimates from their power, height and
   distance how strong each arrives at your place, and names the strongest, or
-  none when all are too weak to hear. So it can be wrong: behind a hill, or
-  with an aerial that favours one side.
-- Four characters (IO93) are a square of about 130 by 110 km. The name is then
+  none when all are too weak to hear. In the UK it also knows to which side
+  each aerial sends. It knows nothing of hills, so behind one it can be wrong.
+- Four characters (IO82) are a square of about 130 by 110 km. The name is then
   the station that is the strongest in most of it, not always the one where
-  you are. Six characters (IO93gt) or the GPS give your own place, and better
-  names.
+  you are. Six characters or the GPS give your own place, and better names: on
+  100.7 MHz IO82 gives Classic FM, and IO82WL, just west of Birmingham, gives
+  Heart.
 - It takes stations within 50 kHz on FM and within 2 kHz on medium wave. On
   medium wave a station of the broadcast list (EiBi) that is on the air at
   that hour comes before a local one that arrives weakly. By night, when
   medium wave carries far, you can hear another station than the one named.
-- The stations come with the firmware, in a list made for the United Kingdom
-  and the United States for now; near a border both sides count. The first
-  lines of `/usr/share/x6100/local_stations.csv` say which of them it has and
-  from what date: without a "UK:" line there are no British names. The Update
-  of the broadcast list does not change it. A station that closed, moved or
-  changed its name since shows as it was.
-- Sources: Ofcom's technical parameters of the broadcast radio transmitters
-  (contains public sector information licensed under the Open Government
-  Licence v3.0) and the FCC's FM Query and AM Query (US public data).
+- The stations come with the firmware, for the United Kingdom (with the
+  Channel Islands, the Isle of Man and Gibraltar) and the United States for
+  now; near a border both sides count. The first lines of
+  `/usr/share/x6100/local_stations.csv` say from what date each list is. The
+  Update of the broadcast list does not change it. A station that closed,
+  moved or changed its name since shows as it was.
+- Sources: Ofcom's technical parameters of the broadcast radio transmitters,
+  the list of 11 November 2026, and the FCC's FM Query and AM Query of
+  30 December 2026 (US public data). Contains public sector information
+  licensed under the
+  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
 The SWL panel (GENE on the X6100's hand mic, or a key set to "SWL panel")
 shows the local station too, and SWL: save channel gives its name to the

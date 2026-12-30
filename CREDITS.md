@@ -130,8 +130,9 @@ subset: the Chinese language, OFL-1.1, rootfs/usr/share/x6100/fonts/OFL.txt), Sh
 theme's, OFL-1.1, src/fonts/LICENSE-ShareTechMono-OFL-1.1.txt). The skimmer spots
 come from the Reverse Beacon Network, the broadcast schedule from the EiBi
 list by Eike Bierwirth, the local FM and AM stations from the FCC's FM Query and AM Query (US public data) and
-Ofcom's technical parameters of broadcast radio transmitters (contains public sector information licensed under the
-Open Government Licence v3.0), and the Propagation app's solar data and band forecast from
+Ofcom's technical parameters of broadcast radio transmitters (the list of 11 November 2026; contains public sector
+information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)),
+and the Propagation app's solar data and band forecast from
 N0NBH (hamqsl.com). The Field Ops reference lists come from POTA, SOTA,
 WWBOTA, cqhota.app, WWFF, TOTA (OK2IH, wwtota.com), the WCA castle list as
 ON4VT keeps it, GMA (gma.rocks) for its mountains, the mills and the lighthouses, and LLOTA
