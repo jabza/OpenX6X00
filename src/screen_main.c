@@ -2216,8 +2216,11 @@ static void freq_shift(int16_t diff, uint16_t dt, bool main_dial) {
 }
 
 /* Settings > General > Mode from band plan: the knob turned into another segment of the band plan
- * sets its mode, CW in a CW segment, the band's sideband in a phone segment. SSB and CW only: the
- * digital modes, AM and FM, and a mode an app holds, stay as they are */
+ * sets its mode, CW in a CW segment, the band's sideband in a phone segment and in a digital one. SSB and
+ * CW only: the digital modes, AM and FM, and a mode an app holds, stay as they are.
+ * The digital part: up to v0.3.17.5 it changed nothing, so tuning up out of the CW part the radio stayed in
+ * CW until the phone part began, on 20 m from 14.070 to 14.112 MHz. It is the sideband there as in the
+ * phone part, LSB or USB and not their -D mode, which the digital apps set themselves */
 static void plan_mode(int32_t old, int32_t freq) {
     int from = band_plan_type(old), to = band_plan_type(freq);
 
@@ -2229,7 +2232,7 @@ static void plan_mode(int32_t old, int32_t freq) {
 
     if (to == BP_CW && ssb) {
         cparam_i_set(cfg_cur_mode, radio_mode_cw);
-    } else if (to == BP_ALL && cw) {
+    } else if ((to == BP_ALL || to == BP_DIG) && cw) {
         cparam_i_set(cfg_cur_mode, cfg_default_mode(freq));
     }
 }

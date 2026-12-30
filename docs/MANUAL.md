@@ -2223,8 +2223,12 @@ what count. What follows it:
 - the strip, and the browser panel's strip (sent again when the plan
   changes);
 - Mode from band plan (Settings > General > STATION): CW in a CW segment,
-  the band's sideband in an ALL MODES segment; DIG, BCN and NOT YOUR CLASS
-  change nothing. Region 3 has few CW-only parts (80 m 3500-3535 and 40 m
+  the band's sideband in an ALL MODES segment and in a DIG one; BCN and NOT
+  YOUR CLASS change nothing. In DIG it is LSB or USB as in the phone part,
+  not LSB-D or USB-D: the digital apps set those themselves, and a -D mode,
+  AM or FM chosen by hand stays as it is. Up to v0.3.17.5 DIG changed
+  nothing, so tuning up out of the CW part the radio stayed in CW until the
+  phone part began, on 20 m from 14.070 to 14.112 MHz. Region 3 has few CW-only parts (80 m 3500-3535 and 40 m
   7000-7030 kHz): tuning up past them in CW turns the radio to LSB, though
   the plan allows CW there too. Turn Mode from band plan off if that is in
   the way;

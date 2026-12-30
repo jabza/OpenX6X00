@@ -893,6 +893,39 @@ static void dial_controls() {
     start(9, 21070000, u);
     encoder(-1, 0, 'h');
     expect(9, 21069000, radio_mode_cw); // ordinary plan_mode still operates on mic
+    // Up out of the CW part into the digital one: the band's sideband, as in the phone part. Not CW on,
+    // as up to v0.3.17.5 until the phone part began (15 m: 21.070 to 21.151 MHz), and not the -D mode.
+    // Back down it is CW again.
+    start(9, 21069000, radio_mode_cw);
+    encoder(+1, 0, 'h');
+    expect(9, 21070000, u);
+    encoder(-1, 0, 'h');
+    expect(9, 21069000, radio_mode_cw);
+    start(5, 10129000, radio_mode_cw);
+    encoder(+1, 0, 'h');
+    expect(5, 10130000, u);
+    // 20 m and 40 m are two rows of the band list, and a row brings the mode it was left in: CW there too
+    // is the sideband once the knob is in the digital part
+    start(7, 14200000, radio_mode_cw);
+    start(6, 14069000, radio_mode_cw);
+    encoder(+1, 0, 'h');
+    expect(7, 14070000, u);
+    encoder(-1, 0, 'h');
+    expect(6, 14069000, radio_mode_cw);
+    start(4, 7100000, radio_mode_cwr);
+    start(3, 7039000, radio_mode_cwr);
+    encoder(+1, 0, 'h');
+    expect(4, 7040000, l);
+    // The sideband stays through the digital part, the beacons and into the phone part
+    start(7, 14098000, u);
+    for (int hz = 14099000; hz <= 14113000; hz += 1000) {
+        encoder(+1, 0, 'h');
+        expect(7, hz, u);
+    }
+    // CW chosen by hand in the digital part stays while the knob stays in that part
+    start(7, 14080000, radio_mode_cw);
+    encoder(+1, 0, 'h');
+    expect(7, 14081000, radio_mode_cw);
     start(9, 21070000, u);
     encoder(-1);
     expect(8, 18164000, u);
