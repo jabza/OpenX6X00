@@ -325,13 +325,19 @@ static void hop_req_cb(void *arg) {
     atomic_store(&hop_pending, false);
 }
 
+static char kept_grid[7];     /* the last locator since the app opened; params_mux */
+
 /* station_qth() prefers a fresh GPS fix, otherwise it points into the
  * settings. Copy under the same lock as params_str_set(), before doing
- * any encoding or network I/O. A field alone isn't a WSPR locator. */
+ * any encoding or network I/O. A field alone isn't a WSPR locator.
+ * No QTH saved and the fix lost for a moment: the last one, or that beacon
+ * was refused and TX % went off for good. */
 static void current_grid(char grid[7]) {
     pthread_mutex_lock(&params_mux);
     const char *qth = station_qth();
     snprintf(grid, 7, "%.6s", strlen(qth) >= 4 && qth_grid_check(qth) ? qth : "");
+    if (grid[0]) strcpy(kept_grid, grid);
+    else if (!params.qth.x[0]) strcpy(grid, kept_grid);
     pthread_mutex_unlock(&params_mux);
 }
 
@@ -1215,6 +1221,10 @@ static void construct_cb(lv_obj_t *parent) {
     static const lv_coord_t widths[] = {105, 65, 50, 55, 65, 45, 135, 85, 60, 85};
     static const lv_coord_t band_widths[BAND_COLS] = {90, 130, 110, 190, 240};
     const char             *call = params.callsign.x;
+
+    pthread_mutex_lock(&params_mux);
+    kept_grid[0] = '\0';     /* not one from the last time it was open: the radio may have moved since */
+    pthread_mutex_unlock(&params_mux);
 
     dialog.obj = dialog_init(parent);
     shown_mi   = units_us(false);      /* km or mi, as Units says now (#442) */
