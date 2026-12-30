@@ -16,6 +16,7 @@
 #include "dialog_broadcasts.h"
 
 #include "app_frame.h"
+#include "app_window.h"
 #include "broadcasts.h"
 #include "buttons.h"
 #include "cfg/cfg_api.h"
@@ -690,22 +691,23 @@ static void say_sel(const char *first) {
 
 /* Some broadcasters are inside an amateur band (7.2-7.3 and 3.9-4 MHz in the Americas and Asia). A tune there is kept
  * as that band's frequency and mode, as any other, and the band's key would bring the broadcast back in AM for the next
- * contact. So the dial the band had goes back once the radio leaves the band, unless it was tuned on from here */
+ * contact. So the dial the band had goes back once the radio leaves the band, unless it was tuned on from here. Not
+ * while the other VFO is in use, nor while an app is open that puts the radio back on the station when it closes */
 static cfg_band_dial_t  home;
 static bool             home_kept;
 static int32_t          home_hz;                /* the station's */
-static int32_t          home_mode;
+static int32_t          home_vfo;               /* the one tuned */
 static ObserverDelayed *home_obs;               /* stays: the band is mostly left with this window closed */
 
 static void home_back(void) {
     cfg_band_dial_t now;
-    int             b;
 
-    if (!home_kept || cfg_band_current() == home.band_id) return;
+    if (!home_kept || cfg_band_current() == home.band_id || param_i_get(cfg_band_current_vfo) != home_vfo ||
+        dialog_restores_radio() || main_screen_digital_app())
+        return;
     home_kept = false;
     if (!cfg_band_dial_get(home_hz, &now) || now.band_id != home.band_id) return;
-    b = now.val[0] ? 1 : 0;                     /* the VFO in use */
-    if (abs(now.val[1 + b] - home_hz) <= 5000 && now.val[CFG_BAND_DIAL_MODE + b] == home_mode) cfg_band_dial_put(&home);
+    if (abs(now.val[1 + (home_vfo != RADIO_VFO_A)] - home_hz) <= 5000) cfg_band_dial_put(&home);
 }
 
 static void home_cb(Subject *subj, void *user_data) {
@@ -743,12 +745,15 @@ static void tune(int r) {
 
     home_back();
     if (keep) {
+        if (home_kept) cfg_band_dial_put(&home);        /* the other VFO's: one is kept */
         home      = next;
         home_kept = true;
         if (!home_obs) home_obs = subject_subscribe_delayed((Subject *)cfg_fg_freq, home_cb, NULL);
     }
-    home_hz   = hz;
-    home_mode = cparam_i_get(cfg_cur_mode);
+    if (home_kept && home.band_id == band) {
+        home_hz  = hz;
+        home_vfo = param_i_get(cfg_band_current_vfo);
+    }
 
     freq_strip_set_label(name, hz);
     msg_update_text_fmt("%s\n%s", name, tuning_text(r, f, sizeof(f)));
@@ -895,7 +900,7 @@ static void save_cb(button_data_t *b) {
     if (rows_gone() || sel < 0 || !shown_hz(sel)) return;
     snprintf(name, sizeof(name), "%.*s", (int)sizeof(name) - 1, row_name(sel));
     /* The radio is on the station chosen: what it is on now, which of its frequencies, SAM. Else the row's, untuned */
-    if (is_current(sel)) {
+    if (is_current(sel) || (of_stations() && bc_station_has(stations[sel].id, cparam_i_get(cfg_fg_freq)))) {
         saved = channels_add_named(name);
         freq_text(cparam_i_get(cfg_fg_freq), f, sizeof(f));
         snprintf(on, sizeof(on), " %s", channels_mode_name(cparam_i_get(cfg_cur_mode)));
@@ -1051,8 +1056,7 @@ static const char *hours_text(const bc_time_t *t, char *s, size_t size) {
 }
 
 static void draw_row(pen_t *pen, int r) {
-    bool       lit = r == sel || is_current(r);
-    lv_color_t main = lit ? TC(sel_text) : TC(text), more = lit ? TC(sel_text) : TC(text_dim);
+    lv_color_t main = r == sel ? TC(sel_text) : TC(text), more = r == sel ? TC(sel_text) : TC(text_dim);
     lv_color_t value = r == sel ? TC(sel_text) : TC(accent);
     char       s[96], f[24];
 

@@ -507,6 +507,13 @@ bool bc_station_on(int station, int32_t hz) {
     return false;
 }
 
+bool bc_station_has(int station, int32_t hz) {
+    if (station < 0 || station >= w.stations_n) return false;
+    for (int i = w.stations[station].line; i < lines_end(station); i++)
+        if (w.lines[i].hz == hz) return true;
+    return false;
+}
+
 /* The times of the stations from..to, in order, how many: one for all the lines of a frequency at one time, and one
  * for hours in a row with the same programme */
 static int times_of(int from, int to, bc_part_t part, bool on_air) {

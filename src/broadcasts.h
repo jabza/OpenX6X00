@@ -106,6 +106,8 @@ int bc_world_times(int station, bc_part_t part, bool on_air, const bc_time_t **r
 
 /* The station has something on the air now on this frequency */
 bool bc_station_on(int station, int32_t hz);
+/* It is one of its frequencies, on the air now or not */
+bool bc_station_has(int station, int32_t hz);
 
 /* A country by its number, and its flag's number in flags.h, -1 none */
 const char *bc_country(int country);

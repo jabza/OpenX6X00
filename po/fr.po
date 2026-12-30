@@ -833,7 +833,7 @@ msgstr "MFK : choisir - appuyer : ouvrir - APP ou ESC : fermer"
 
 #: src/apps_menu.c src/screen_main.c
 msgid "Broadcasts"
-msgstr "Radiodiffusion"
+msgstr "Stations"
 
 #: src/apps_menu.c
 msgid "Local, global, special"
@@ -3774,7 +3774,7 @@ msgstr "Rien dans cette partie du cadran."
 
 #: src/dialog_broadcasts.c
 msgid "Broadcasts: not while transmitting"
-msgstr "Radiodiffusion: pas pendant l'émission"
+msgstr "Stations: pas pendant l'émission"
 
 #: src/dialog_broadcasts.c
 #, c-format
@@ -15966,7 +15966,7 @@ msgstr "Réglages. Onglets sur les touches F"
 
 #: src/settings_window.cpp
 msgid " APP Broadcasts "
-msgstr " APP Radiodiffusion "
+msgstr " APP Stations "
 
 #: src/smeter.c
 #, c-format
