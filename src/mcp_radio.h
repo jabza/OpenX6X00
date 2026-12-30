@@ -12,6 +12,8 @@
 
 #include "cJSON.h"
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,6 +23,12 @@ extern "C" {
 /* The receiver as it is, its signal in dBm, the open app, and "held": why a client can't tune now, "" when it can. Any
  * thread */
 cJSON *mcp_radio_state(void);
+
+/* On the air, or about to be: nothing is changed under a transmission. Why a client can't tune now, "" when it can. A
+ * mode's name, NULL none. LVGL thread */
+bool        mcp_radio_on_air(void);
+const char *mcp_radio_held(void);
+const char *mcp_radio_mode_name(int mode);
 
 /* The latest spectrum, dB a bin from the low edge up. One thread at a time */
 cJSON *mcp_radio_spectrum(const char **err);

@@ -1,0 +1,30 @@
+/*
+ *  SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ *  OpenX6X00 - What the web server's MCP server asks on the configurator's socket (cfg_socket.cpp), receive only:
+ *
+ *  {"cmd":"rx_get"}, {"cmd":"rx_set",...}, {"cmd":"rx_spectrum"}, {"cmd":"rx_broadcasts",...}, {"cmd":"rx_spots",...},
+ *  {"cmd":"rx_ft8",...}     mcp_radio.h has the fields. rx_set answers as rx_get, with what is now
+ *  {"cmd":"rx_ear",...}     the receiver lent to a decoder without a window: mcp_ear.h
+ *  {"cmd":"mcp_pair"}       -> {"t":"mcp_pair","wait":s}: a pair code on the radio's screen (0), or none for s seconds yet
+ *  {"cmd":"mcp_pair","code":"123456","who":ip}   -> {"t":"ok"} or {"t":"err",...}: the code typed on the page
+ */
+
+#pragma once
+
+#include "cJSON.h"
+
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+bool mcp_socket_is(const char *cmd);        /* one of these */
+
+/* The answer's line, the caller's to free; NULL: *err says why not. Not on the LVGL thread */
+char *mcp_socket_answer(const char *cmd, const cJSON *req, const char **err);
+
+#ifdef __cplusplus
+}
+#endif

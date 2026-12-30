@@ -106,6 +106,7 @@
 #include "dialog_js8.h"
 #include "freq_strip.h"
 #include "main_call.h"
+#include "mcp_ear.h"
 #include "lcd_panel.h"
 #include "freq_scale.h"
 #include "spot_marks.h"
@@ -260,6 +261,7 @@ static void apps_leave(void) {
 
     if (s == RADIO_RX || s == RADIO_SWRSCAN) {
         first_start_going_off();
+        mcp_ear_yield();
         close_apps();
         winlink_mode_back();
     }
@@ -550,6 +552,9 @@ void mem_load(uint16_t id) {
 }
 
 void mem_save(uint16_t id) {
+    if (id == MEM_BACKUP_ID) {
+        mcp_ear_yield();    /* an app that puts the radio back is opening: the operator's frequency first */
+    }
     cfg_memory_save(id);
     if (id <= MEM_HKEY_MAX_ID) {
         msg_update_text_fmt("Saved in memory %i", id);

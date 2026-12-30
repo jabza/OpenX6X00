@@ -2949,13 +2949,17 @@ static void on_atu_network_change(Subject *subj, void *user_data) {
     LV_LOG_USER("Radio set atu network=%u", new_val);
 }
 
+/* Edges sent in place of the mode's own while a decoder without a window listens (mcp_ear.h); the settings and the
+ * display keep the mode's own. hold_high 0: none. LVGL thread */
+static int32_t hold_low, hold_high;
+
 static void on_low_filter_change(Subject *subj, void *user_data) {
     radio_mode_t mode = cparam_i_get(cfg_cur_mode);
     if (mode == radio_mode_am || mode == radio_mode_nfm || mode == radio_mode_sam || mode == radio_mode_wfm) {
         // No update low on AM/FM, low should be -high
         return;
     }
-    int32_t low = cparam_i_get(cfg_cur_filter_low);
+    int32_t low = hold_high ? hold_low : cparam_i_get(cfg_cur_filter_low);
     int32_t low2 = LV_MAX(0, low - FILTER_2_OFFSET_OUT);
     radio_lock();
     LV_LOG_USER("Radio set filters: low=%i, low2=%i", low, low2);
@@ -2965,7 +2969,7 @@ static void on_low_filter_change(Subject *subj, void *user_data) {
 }
 
 static void on_high_filter_change(Subject *subj, void *user_data) {
-    int32_t high = cparam_i_get(cfg_cur_filter_high);
+    int32_t high = hold_high ? hold_high : cparam_i_get(cfg_cur_filter_high);
     int32_t high2 = high + FILTER_2_OFFSET_OUT;
     switch (cparam_i_get(cfg_cur_mode)) {
         case radio_mode_am:
@@ -2987,6 +2991,13 @@ static void on_high_filter_change(Subject *subj, void *user_data) {
     hw_set_i(HW_FILTER1_HIGH, high);
     hw_set_i(HW_FILTER2_HIGH, high2);
     radio_unlock();
+}
+
+void radio_hold_rx_filter(int32_t low, int32_t high) {
+    hold_low  = low;
+    hold_high = high;
+    on_high_filter_change(NULL, NULL);
+    on_low_filter_change(NULL, NULL);
 }
 
 static void on_change_comp_ratio(Subject *subj, void *user_data) {

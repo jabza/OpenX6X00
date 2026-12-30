@@ -11,6 +11,7 @@
 #include "board.h"
 #include "theme.h"
 #include "gui_styles.h"
+#include "mcp_ear.h"
 #include "radio.h"
 #include "freq_strip.h"
 #include "cfg/cfg_api.h"
@@ -122,6 +123,9 @@ bool dialog_restores_radio(void) {
 static void open_window(dialog_t *d, lv_obj_t *parent) {
     int32_t freq, mode;
 
+    if (d->audio_cb || app_name[0]) {
+        mcp_ear_yield();            /* it listens or tunes itself */
+    }
     main_screen_wf_full_end();      /* never under the full-screen waterfall */
     main_screen_buttons_wake();     /* the window's buttons seen (Hide buttons) */
     voice_say_prefix("");           /* one window for another: no "Closed" before the new one */

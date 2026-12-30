@@ -18,6 +18,7 @@
 #include "dsp.h"
 #include "ft8/decode_list.h"
 #include "local_stations.h"
+#include "mcp_ear.h"
 #include "msg_box.h"
 #include "radio.h"
 #include "remote_psd.h"
@@ -45,6 +46,10 @@
 static const char *const mode_names[] = {"LSB", "LSB-D", "USB", "USB-D", "CW", "CWR", "AM", "NFM", "SAM", "WFM"};
 static const char *const agc_names[]  = {"OFF", "SLOW", "FAST", "AUTO"};
 
+const char *mcp_radio_mode_name(int mode) {
+    return mode >= 0 && mode < COUNT(mode_names) ? mode_names[mode] : NULL;
+}
+
 static int last_mode(void) {
     return radio_caps() & HW_CAP_SAM_WFM ? radio_mode_wfm : radio_mode_nfm;
 }
@@ -52,21 +57,21 @@ static int last_mode(void) {
 /* ---- the receiver ---- */
 
 /* On the air, or about to be: nothing is changed under a transmission */
-static bool on_air(void) {
+bool mcp_radio_on_air(void) {
     return ctl_transmitting() || radio_get_ptt() || radio_get_modem() || tx_player_busy() || winlink_busy();
 }
 
 /* Why the dial, the mode and the filter are not a client's now, "" when they are. What transmits by itself (a beacon
  * in its pause, a repeater, an app that answers a call) keeps the frequency it was started on: a retune would move its
  * next transmission. LVGL thread */
-static const char *held(void) {
+const char *mcp_radio_held(void) {
     static char       why[96];
     const char       *app = main_screen_digital_app();
     const vnet_app_t *net = vnet_current();
     ctl_info_t        owner;
 
     ctl_get(&owner);
-    if (on_air()) return "The radio is transmitting";
+    if (mcp_radio_on_air()) return "The radio is transmitting";
     if (cw_encoder_state() != CW_ENCODER_IDLE || cw_encoder_slow()) return "A CW message or beacon is on";
     if (net) {
         vnet_status_t st;
@@ -122,10 +127,10 @@ cJSON *mcp_radio_state(void) {
     cJSON_AddNumberToObject(r, "vfo", param_i_get(cfg_band_current_vfo));
     cJSON_AddNumberToObject(r, "bat", radio_get_battery());
     cJSON_AddNumberToObject(r, "db", round(meter_get_db() * 10.0) / 10.0);
-    cJSON_AddBoolToObject(r, "tx", on_air());
+    cJSON_AddBoolToObject(r, "tx", mcp_radio_on_air());
     cJSON_AddStringToObject(r, "app", app ? app : "");
     cJSON_AddStringToObject(r, "qth", station_qth());
-    cJSON_AddStringToObject(r, "held", held());
+    cJSON_AddStringToObject(r, "held", mcp_radio_held());
     return r;
 }
 
@@ -240,8 +245,9 @@ const char *mcp_radio_set(const cJSON *req) {
 
         if (v && !cJSON_IsBool(v)) return "A switch is true or false";
     }
-    if (on_air()) return "The radio is transmitting";
-    if ((hz || mode || filter) && held()[0]) return held();
+    if (mcp_radio_on_air()) return "The radio is transmitting";
+    if ((hz || mode || filter || span) && mcp_ear_on()) return "A listening job has the receiver: stop it first";
+    if ((hz || mode || filter) && mcp_radio_held()[0]) return mcp_radio_held();
 
     backlight_tick();
     if (hz) main_screen_set_freq((uint64_t)f);

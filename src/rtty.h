@@ -64,3 +64,8 @@ uint32_t rtty_log_freq(void);
 uint16_t rtty_change_center(int16_t df);
 bool rtty_change_reverse(int16_t df);
 
+/* The receiver alone, for a listener without the RTTY app (mcp_ear.h): on this rate (1/100 baud), shift and reverse, its
+ * characters to text (the audio thread) and nowhere else. The state stays RTTY_OFF, the audio comes from the listener
+ * through rtty_put_audio_samples(). NULL: over, the operator's own rate, shift and reverse again. LVGL thread */
+void rtty_listen(uint16_t rate, uint16_t shift, bool reverse, void (*text)(char c));
+

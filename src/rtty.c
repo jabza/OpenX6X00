@@ -79,6 +79,8 @@ static atomic_bool          tx_on;      /* the TX thread runs: from the first li
 
 static radio_mode_t cur_mode;
 
+static void (*_Atomic listener)(char c);    /* rtty_listen's */
+
 static void on_cur_mode_change(Subject *subj, void *user_data);
 
 /* Tuning scope: the audio through a mark and a space band-pass, X and Y of the old
@@ -312,7 +314,11 @@ static void add_symbol(float pwr) {
                 if (is_mark()) {
                     char c = baudot_decoder(rx_data);
 
-                    if (c) {
+                    void (*to)(char) = listener;
+
+                    if (c && to) {
+                        to(c);
+                    } else if (c) {
                         char str[2] = {c, 0};
 
                         panel_add_text(str);
@@ -464,6 +470,24 @@ static void settings_set(uint16_t rate, uint16_t shift, bool reverse, bool dirty
     params.rtty_reverse = reverse;
     params_unlock(dirty ? &params.dirty.rtty_reverse : NULL);
     update();
+}
+
+void rtty_listen(uint16_t rate, uint16_t shift, bool reverse, void (*text)(char c)) {
+    static uint16_t own_rate, own_shift;
+    static bool     own_reverse;
+
+    if (text && !listener) {
+        own_rate    = params.rtty_rate;
+        own_shift   = params.rtty_shift;
+        own_reverse = params.rtty_reverse;
+    }
+    if (text) {
+        listener = text;
+        settings_set(rate, shift, reverse, false);
+    } else if (listener) {
+        listener = NULL;
+        settings_set(own_rate, own_shift, own_reverse, false);
+    }
 }
 
 int rtty_preset_now(void) {

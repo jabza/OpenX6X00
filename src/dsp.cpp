@@ -31,6 +31,7 @@
 #include "dialog_freedv.h"
 #include "voice_net.h"
 #include "freedv_tx.h"
+#include "mcp_ear.h"
 
 extern "C" {
     #include "audio.h"
@@ -937,7 +938,9 @@ void dsp_put_audio_samples(size_t nsamples, int16_t *samples) {
     else if (dialog_need_audio())
         sink = dialog_audio_samples;
 
-    if (!sink)
+    bool ear = mcp_ear_wants_audio();       /* a decoder without a window, for a client of the MCP server */
+
+    if (!sink && !ear)
         return;
 
     size_t out = 0;
@@ -970,7 +973,9 @@ void dsp_put_audio_samples(size_t nsamples, int16_t *samples) {
             audio[i] = cw_own_tone_apply(audio[i], g);
     }
 #endif
-    if (out)
+    if (out && ear)
+        mcp_ear_put_audio(out, audio);
+    if (out && sink)
         sink(out, audio);
 }
 
