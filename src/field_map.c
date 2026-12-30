@@ -49,7 +49,7 @@ static const int levels[] = {17, 15, 13};
 
 typedef struct {
     int          z, x, y;
-    bool         missing;       /* not on the card: an empty square, not looked for again */
+    bool         missing;       /* not on the card: an empty square, not looked for again while the map is open */
     uint32_t     used;
     lv_img_dsc_t dsc;
 } tile_t;
@@ -488,6 +488,9 @@ static void credit_load(void) {
 }
 
 lv_obj_t *field_map_create(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t w, lv_coord_t h) {
+    for (int i = 0; i < CACHE_N; i++) {     /* a map put on the card since: its squares are looked for again */
+        if (cache[i].missing) memset(&cache[i], 0, sizeof(cache[i]));
+    }
     credit_load();
     map = lv_obj_create(parent);
     lv_obj_remove_style_all(map);
