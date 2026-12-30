@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """make_list.py on made-up files: the FCC's lines as they are, Ofcom's list as .xlsx (written here, shared and inline
-texts, empty cells left out) and as .csv, with other column names; a UK part put into a US list and the other way
-round; national grid references against positions known from elsewhere.
+texts, empty cells left out) with the columns it has, the aerials' losses by bearing among them, and as .xlsx and .csv
+with others; a UK part put into a US list and the other way round; the stations' names; national grid references against
+positions known from elsewhere.
 
     python3 -I -B tools/local_stations/make_list_test.py [-v]
 
@@ -32,7 +33,7 @@ def fcc(call, freq, service, status="LIC", city="WESTERLY", country="US", file="
     return "|" + "|".join(c + [""] * (41 - 1 - len(c))) + "|\n"
 
 
-def xlsx(path, sheets):
+def xlsx(path, sheets, made=None):
     """A workbook as Excel writes it: texts in the shared table, numbers as they are, no cell where nothing is."""
     texts = []
 
@@ -64,6 +65,10 @@ def xlsx(path, sheets):
                    + "</Relationships>")
         z.writestr("xl/sharedStrings.xml", f"<sst {ns}>" + "".join(
             f"<si><t>{t}</t></si>" for t in texts) + "</sst>")
+        if made:
+            z.writestr("docProps/core.xml", '<coreProperties xmlns:dcterms="http://purl.org/dc/terms/" '
+                       'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                       f'<dcterms:created xsi:type="dcterms:W3CDTF">{made}T11:11:38Z</dcterms:created></coreProperties>')
 
 
 FM_LINES = [
@@ -125,6 +130,22 @@ UK = [
     "101100;53.53;-1.86;250;654;Alpha FM",
 ]
 
+# The sheets as Ofcom's file of November 2026 has them: "In-UseERP/HP" in one word, what the aerial takes off in dB on 36
+# bearings for each polarisation in use, then the most the licence allows with its own 36, the place at the end
+DEG = [str(x) for x in range(0, 360, 10)]
+OFCOM_VHF = ["Date", "Station", "Area", "Site", "Licence ", "Frequency", "NGR", "RDS PS", "RDS PI", "Switched PI", "TP/TA",
+             "TMC", "Site Ht", "In-Use Aerial Ht", "In-UseERP/HP", "In-Use ERP/VP", "Max Dir", *DEG, *DEG,
+             "Licensed ERP/HP ", "Licensed ERP/VP", *DEG, *DEG, "Lat", "Long"]
+OFCOM_MF = ["Date", "Station", "Area", "Site", "Licence", "Frequency", "NGR", "Site Ht", "In-Use Aerial Ht",
+            "In-Use EMRP (kW)", "Max Dir", *DEG, "Licensed Aerial Ht", "Licensed EMRP", *DEG, "Lat", "Long"]
+NONE = [""] * 36
+EAST = ["20"] * 4 + ["0"] * 11 + ["20"] * 21        # full power from 40 to 140 degrees
+
+
+def vhf(station, mhz, h, v, loss_h=NONE, loss_v=NONE, rds="", hill="250", mast="50", lat="53.504", lon="-1.496"):
+    return ["01/01/1900", station, "", "", "AN1", mhz, "", rds, "", "", "", "", hill, mast, h, v, "", *loss_h, *loss_v,
+            "99.000", "99.000", *EAST, *EAST, lat, lon]
+
 
 class MakeList(unittest.TestCase):
     def setUp(self):
@@ -174,6 +195,61 @@ class MakeList(unittest.TestCase):
                      "1 without a station or an FM or AM frequency",
                      'as "?" (No Place)', "1 further records", "sheet Notes: left out"):
             self.assertIn(text, said)
+
+    def test_uk_as_ofcom_has_it(self):
+        rows = [OFCOM_VHF,
+                vhf("Alpha FM", "101.1", "125.000", "125.000"),
+                vhf("Beta FM", "102", "0.000", "2.000", loss_v=EAST),               # one polarisation
+                vhf("Gamma FM", "103.5", "1.000", "1.000", loss_h=EAST),            # the other sends all round: 3 dB at most
+                vhf("Delta FM", "104.1", "0.500", "", hill="20", mast=""),          # no height
+                vhf("Little Loss", "104.2", "1.000", "", loss_h=["0.4"] * 36),
+                vhf("Switched Off", "104.3", "0.000", "0.000"), vhf("Not Built", "104.4", "", ""),
+                vhf("Rock Radio", "91.3", "0", "0.200", lat="36.148333", lon="-5.365833")]
+        mf = [OFCOM_MF, ["", "Medium One", "", "", "", "1089", "", "20", "76", "400.000,008", "270", *EAST, "76",
+                         "500.000,000", *NONE, "51.727848", "-0.176463"],
+              ["", "Ward Radio", "", "", "", "1287", "", "100", "10", "0.001,000", "", *NONE, "10", "0.001,000", *NONE,
+               "53.079062", "-1.250137"]]
+        xlsx(self.path("Tx.xlsx"), [("MF", mf), ("VHF", rows)], made="2026-11-11")
+        got, comments, said = self.make("--uk", self.path("Tx.xlsx"))
+        # The mean of three bearings by 2 dB: at 30 degrees of 20, 20 and 0 dB is H, 14 dB (13.3)
+        self.assertEqual(got, [
+            "1089;51.73;-0.18;400;;Medium One;KHAAAHKKKKKK",
+            "1287;53.08;-1.25;0.001;;Ward Radio",
+            "91300;36.15;-5.37;0.2;200;Rock Radio",
+            "101100;53.5;-1.5;250;200;Alpha FM",
+            "102000;53.5;-1.5;2;200;Beta FM;KHAAAHKKKKKK",
+            "103500;53.5;-1.5;2;200;Gamma FM;BBAAABBBBBBB",
+            "104100;53.5;-1.5;0.5;;Delta FM",
+            "104200;53.5;-1.5;1;200;Little Loss",
+        ])
+        self.assertIn("transmitters, 2026-11-11", comments)     # the file's own date
+        self.assertNotIn("NOT found: power", said)
+        for text in ('power hor. = "In-UseERP/HP"', 'power vert. = "In-Use ERP/VP"', "6 transmitters, 6 of them on FM, "
+                     "2 with a directed aerial. Left out: 2 without a power in use", "2 transmitters, 0 of them on FM, 1 with"):
+            self.assertIn(text, said)
+
+        # A column gone: it says so, and takes the power as it is
+        rows = [r[:20] + r[21:] for r in rows]
+        xlsx(self.path("Tx.xlsx"), [("VHF", rows)])
+        got, _, said = self.make("--uk", self.path("Tx.xlsx"))
+        self.assertIn("102000;53.5;-1.5;2;200;Beta FM", got)
+        self.assertIn("the aerial's loss by bearing (columns 0 to 350): 1 for 2 powers, left out", said)
+
+    def test_uk_names(self):
+        for station, rds, want in (
+                ("Classic FM", "Classic_", "Classic FM"), ("BBC Radio 4 (FM)", "_BBC_R4_", "BBC Radio 4"),
+                ("BBC Radio 5 live", "", "BBC Radio 5 live"), ("BBC London 94.9", "BBCLondn", "BBC Radio London"),
+                ("BBC Newcastle (FM)", "", "BBC Radio Newcastle"), ("Talk Sport", "", "talkSPORT"),
+                ("BBC Surrey/Sussex (FM)", "BBCSurry", "BBC Radio Surrey"),
+                ("BBC Surrey/Sussex (FM)", "BBCSussx", "BBC Radio Sussex"),
+                ("BBC Surrey/Sussex (FM)", "", "BBC Surrey/Sussex"), ("Capital/Heart", "Heart___", "Heart"),
+                ("Heart", "Heart___", "Heart"), ("Heart Hertfordshire", "HEART_Ht", "Heart"),
+                ("Hits Radio (Black Country and Shropshire)", "Hits", "Hits Radio"),
+                ("Greatest Hits Radio (Scottish Borders & N Northumb", "", "Greatest Hits Radio"),      # cut in the list
+                ("Greatest Hits Radio Oxfordshire", "", "Greatest Hits Radio"), ("Heartland FM", "", "Heartland FM"),
+                ("BFBS Gurkha Radio(Holywood)", "Gurkha_R", "BFBS Gurkha Radio"),
+                ("Raidi\u00f3 F\u00e1ilte", "R.Failte", "Raidio Failte"), ("(Test)", "", "(Test)")):
+            self.assertEqual(make_list.uk_name(station, rds), want)
 
     def test_uk_csv(self):
         """The same as Ofcom's .csv files: a semicolon between, a DAB file known by its columns, a cp1252 dash."""

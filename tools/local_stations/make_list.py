@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Makes rootfs/usr/share/x6100/local_stations.csv, the FM and AM broadcast transmitters the frequency strip names by
-the locator (src/local_stations.h): a line per transmitter, sorted by frequency, "kHz;lat;lon;kW;m;name".
+the locator (src/local_stations.h): a line per transmitter, sorted by frequency, "kHz;lat;lon;kW;m;name", with a directed
+aerial "kHz;lat;lon;kW;m;name;aerial".
 
   python3 -I tools/local_stations/make_list.py --fm us_fm.txt --am us_am.txt --uk TxParams.xlsx
 
@@ -14,15 +15,21 @@ The sources, downloaded by hand:
   - UK: Ofcom's technical parameters of the broadcast radio transmitters ("TxParams", from
     https://www.ofcom.org.uk/spectrum/information/radio-tech-parameters): the Excel file, or its CSV files (--uk takes
     several). Open Government Licence v3.0. The site refuses scripts: use a browser. Its columns are found by their
-    names; what was found, and what was not, is printed. The DAB sheet is left out.
+    names; what was found, and what was not, is printed. The DAB sheet is left out. The Channel Islands, the Isle of Man
+    and Gibraltar are in it too.
 
 Kept: the US stations with a licence, their translators and boosters, not applications, construction permits,
-allotments or a station's spare transmitter; the UK ones in use. The FCC's lists do not say when a licensed station is
-silent. An AM station is one line, with its daytime power. The name is the UK station's own ("Classic FM"), in the US the
-call and the city ("WKIV Westerly").
+allotments or a station's spare transmitter; the UK ones with a power in use. The FCC's lists do not say when a licensed
+station is silent. An AM station is one line, with its daytime power. The name is the UK station's own ("Classic FM"),
+without the "(FM)" or the region some have in the list, in the US the call and the city ("WKIV Westerly").
 
 The height is that of the aerial over the country around, from which the range follows: the FCC's HAAT; in the UK the
 mast's on its hill, over country taken at 100 m. Empty: not known (most translators), or AM.
+
+The aerial is what it takes off the power by bearing, from Ofcom's list (the FCC's two do not have it): 12 letters, for
+north and each 30 degrees on, A for nothing, B 2 dB, C 4 dB ... Most UK aerials favour a side: without it 18 % of the
+names at 90 UK towns were those of transmitters that send the other way (in York, BBC Radio Manchester on 95.1 MHz).
+From this short form 2.5 % of the names differ from those by all of Ofcom's 36 bearings, all of them hardly heard.
 
 Only the Python standard library. `make -C tools/local_stations` tests it.
 
@@ -46,10 +53,10 @@ LIST = os.path.join(TOP, "rootfs", "usr", "share", "x6100", "local_stations.csv"
 
 FM = (87500, 108000)            # kHz: what the radios receive
 AM = (525, 1710)                # medium wave
-UK_BOX = (49.0, 61.5, -9.0, 2.5)    # latitudes and longitudes: which part of the list there is a line belongs to
+UK_BOX = (36.0, 61.5, -9.0, 2.5)    # latitudes and longitudes, from Gibraltar to Shetland: a line there is the UK's
 UK_GROUND_M = 100               # the country around a UK mast
 
-Tx = collections.namedtuple("Tx", "khz lat lon kw m name")
+Tx = collections.namedtuple("Tx", "khz lat lon kw m name aerial", defaults=[""])
 
 
 def say(text):
@@ -159,12 +166,37 @@ UK_COLUMNS = {
     "aerial height": [r"\b(ae|aer|aerial|ant|antenna|mast)\b.*\b(ht|hgt|height)\b", r"\b(ht|hgt|height)\b.*\bagl\b"],
     "site height":   [r"\bsite\b.*\b(ht|hgt|height|elevation)\b", r"\b(ht|hgt|height)\b.*\b(asl|amsl|aod)\b"],
     "in use":        [r"^in use( y n)?$", r"^(status|on air|operational)$"],
+    "rds name":      [r"^rds ps\b"],
 }
 NOT_IN_USE = {"n", "no", "false", "0", "off", "off air", "not in use", "planned", "closed"}
 
+# What a listener calls a station the list has under another name: the BBC's local ones, renamed since
+UK_NAMES = {
+    "BBC Coventry and Warwickshire": "BBC CWR",
+    "BBC Guernsey": "BBC Radio Guernsey",
+    "BBC Hereford and Worcester": "BBC Hereford & Worcester",
+    "BBC Lincolnshire": "BBC Radio Lincolnshire",
+    "BBC London 94.9": "BBC Radio London",
+    "BBC Newcastle": "BBC Radio Newcastle",
+    "BBC Oxford": "BBC Radio Oxford",
+    "BBC Somerset": "BBC Radio Somerset",
+    "BBC Tees": "BBC Radio Tees",
+    "BBC WM": "BBC Radio WM",
+    "BBC Wiltshire": "BBC Radio Wiltshire",
+    "Talk Sport": "talkSPORT",
+}
+UK_NETWORKS = ("Greatest Hits Radio", "Hits Radio", "Heart")    # some of their transmitters have a region behind it
+# Two stations in one name, "BBC Surrey/Sussex": which it is, by what the transmitter sends as its RDS name
+UK_PAIRS = {"BBCSurry": "BBC Radio Surrey", "BBCSussx": "BBC Radio Sussex", "BBC_Ulst": "BBC Radio Ulster",
+            "BBC_Fyle": "BBC Radio Foyle", "COOL_FM_": "Cool FM", "Downtown": "Downtown Radio", "CAPITAL_": "Capital",
+            "Heart___": "Heart", "Chnl_103": "Channel 103", "_Soleil": "Soleil Radio"}
+
+
+BEARINGS = [str(x) for x in range(0, 360, 10)]      # the names of the columns with the aerial's loss in dB
+
 
 def header(text):
-    return re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip()
+    return re.sub(r"[^a-z0-9]+", " ", str(text).lower().replace("in-use", "in use ")).strip()     # "In-UseERP/HP"
 
 
 def uk_columns(row):
@@ -178,6 +210,23 @@ def uk_columns(row):
                                                    "in use" not in names[i], i))
                 break
     return at
+
+
+def uk_bearings(names):
+    """Where the aerials' losses in use start, in a header row: one set for each polarisation. Behind the first "Licensed
+    ..." come the most a licence allows."""
+    end = next((i for i, n in enumerate(names) if n.startswith("licensed ")), len(names))
+    return [i for i in range(end) if names[i:i + len(BEARINGS)] == BEARINGS]
+
+
+def aerial(sets):
+    """The letters of an aerial, "" for one that favours no side: [(kW, its loss on each of BEARINGS)], a polarisation
+    each. A letter is the mean of three bearings."""
+    total = sum(kw for kw, _ in sets)
+    loss = [-10 * math.log10(sum(kw * 10 ** (-db[i] / 10) for kw, db in sets) / total) for i in range(len(BEARINGS))]
+    text = "".join(chr(ord("A") + min(round((loss[i - 1] + loss[i] + loss[i + 1]) / 6), 25))
+                   for i in range(0, len(BEARINGS), 3))
+    return text if text.strip("A") else ""
 
 
 def from_grid(e, n, a, b, f0, lat0, lon0, e0, n0, shift):
@@ -251,6 +300,17 @@ def uk_position(get):
     return grid_position(get("grid ref"))
 
 
+def uk_name(station, rds):
+    """"BBC Radio 4 (FM)", "Hits Radio (North East)", "Greatest Hits Radio Oxfordshire" without what is behind."""
+    name = plain(re.sub(r"(?<=\S)\s*\(.*", "", station))
+    for network in UK_NETWORKS:
+        if name.startswith(network + " "):
+            name = network
+    if "/" in name and rds in UK_PAIRS:
+        return UK_PAIRS[rds]
+    return UK_NAMES.get(name, name)
+
+
 def uk_sheet(title, rows):
     """The transmitters in use of one sheet, FM or AM."""
     if re.search(r"\bdab\b", title, re.I):
@@ -266,7 +326,13 @@ def uk_sheet(title, rows):
         say(f"{title}: left out, a list of multiplexes")
         return []
     say(f"{title}: columns " + ", ".join(f'{what} = "{str(rows[start][i]).strip()}"' for what, i in at.items()))
-    missed = [what for what in UK_COLUMNS if what not in at]
+    sets = uk_bearings(names)
+    powers = 2 if "power hor." in at and "power vert." in at and "power" not in at else 1
+    if len(sets) != powers:
+        say(f"{title}: the aerial's loss by bearing (columns 0 to 350): {len(sets)} for {powers} powers, left out")
+        sets = []
+    missed = [what for what in UK_COLUMNS if what not in at and not (what.startswith("power") and
+                                                                     any(x.startswith("power") for x in at))]
     if missed:
         say(f"{title}: NOT found: " + ", ".join(missed))
     if not any(x in at for x in ("power", "power hor.", "power vert.")) or \
@@ -285,30 +351,33 @@ def uk_sheet(title, rows):
 
         if not any(str(x).strip() for x in row):
             continue
-        name, freq, place = plain(get("station")), number(get("frequency")) or 0, uk_position(get)
+        name, freq, place = uk_name(get("station"), get("rds name")), number(get("frequency")) or 0, uk_position(get)
         # MHz on FM, kHz on AM, or either in the other unit: the two do not meet
         khz = next((k for k in (round(freq * 1000), round(freq)) if FM[0] <= k <= FM[1]),
                    next((k for k in (round(freq), round(freq * 1000)) if AM[0] <= k <= AM[1]), 0))
         fm = khz >= FM[0]
-        kw = power("power") or max(power("power hor."), power("power vert."))
+        kw = power("power") or power("power hor.") + power("power vert.")   # what the two polarisations send together
         if get("in use").lower() in NOT_IN_USE:
             left["not in use"] += 1
         elif not khz or not name:
             left["without a station or an FM or AM frequency"] += 1
         elif kw <= 0:
-            left["without a power"] += 1
+            left["without a power in use"] += 1
         elif not place:
             left[f'without a place we can read, as "{get("grid ref")}" ({name})'] += 1
         else:
             mast, hill = number(get("aerial height")) or 0, number(get("site height")) or 0
             m = max(mast, mast + hill - UK_GROUND_M, 0) if fm else 0
-            tx = Tx(khz, *place, kw, m, name)
+            sent = [power("power hor."), power("power vert.")] if len(sets) == 2 else [kw]
+            loss = [[number(x) or 0 for x in (row + [""] * len(names))[i:i + len(BEARINGS)]] for i in sets]
+            tx = Tx(khz, *place, kw, m, name, aerial(list(zip(sent, loss))) if sets else "")
             key = name, khz, round(tx.lat, 2), round(tx.lon, 2)
             if key in found:
                 left["further records of a transmitter"] += 1
             if key not in found or kw > found[key].kw:
                 found[key] = tx
-    say(f"{title}: {len(found)} transmitters, {sum(t.khz >= FM[0] for t in found.values())} of them on FM. Left out: "
+    say(f"{title}: {len(found)} transmitters, {sum(t.khz >= FM[0] for t in found.values())} of them on FM, "
+        f"{sum(bool(t.aerial) for t in found.values())} with a directed aerial. Left out: "
         + ("; ".join(f"{n} {why}" for why, n in left.items()) or "none"))
     return list(found.values())
 
@@ -368,10 +437,11 @@ def uk_stations(paths):
 
 def line(tx):
     kw = f"{tx.kw:.0f}" if tx.kw >= 100 else f"{max(tx.kw, 0.001):.3g}"
-    return f"{tx.khz};{round(tx.lat, 2):g};{round(tx.lon, 2):g};{kw};{f'{tx.m:.0f}' if tx.m >= 1 else ''};{tx.name}"
+    return (f"{tx.khz};{round(tx.lat, 2):g};{round(tx.lon, 2):g};{kw};{f'{tx.m:.0f}' if tx.m >= 1 else ''};{tx.name}"
+            + (f";{tx.aerial}" if tx.aerial else ""))
 
 
-SOURCE = {      # the comment of each part, with the date it was downloaded
+SOURCE = {      # the comment of each part, with the date of its file
     "US": "US: the FCC's FM Query and AM Query (US public data), {}",
     "UK": "UK: Ofcom, technical parameters of broadcast radio transmitters, {}. Contains public sector information "
           "licensed under the Open Government Licence v3.0",
@@ -386,10 +456,21 @@ def read_list(path):
             c, date = text.rstrip("\n").split(";"), re.match(r"# (US|UK): .*?(\d{4}-\d\d-\d\d)", text)
             if date:
                 dates[date.group(1)] = date.group(2)
-            elif not text.startswith("#") and len(c) == 6:
+            elif not text.startswith("#") and len(c) in (6, 7):
                 uk = UK_BOX[0] <= float(c[1]) <= UK_BOX[1] and UK_BOX[2] <= float(c[2]) <= UK_BOX[3]
                 lines["UK" if uk else "US"].append(text.rstrip("\n"))
     return lines, dates
+
+
+def file_date(path):
+    """The day an .xlsx was made, as it says itself; for another file that of the download."""
+    if path.lower().endswith(".xlsx"):
+        with zipfile.ZipFile(path) as z:
+            if "docProps/core.xml" in z.namelist():
+                made = re.search(rb"<dcterms:created[^>]*>(\d{4}-\d\d-\d\d)", z.read("docProps/core.xml"))
+                if made:
+                    return made.group(1).decode()
+    return str(datetime.date.fromtimestamp(os.path.getmtime(path)))
 
 
 def main():
@@ -397,7 +478,7 @@ def main():
     ap.add_argument("--fm", help="the FCC's FM Query, a text file")
     ap.add_argument("--am", help="the FCC's AM Query, a text file")
     ap.add_argument("--uk", nargs="+", default=[], help="Ofcom's TxParams .xlsx, or its .csv files")
-    ap.add_argument("--date", help="when the files were downloaded (YYYY-MM-DD); without it their own date")
+    ap.add_argument("--date", help="the date of the files (YYYY-MM-DD); without it their own")
     ap.add_argument("-o", "--out", default=LIST, help="the list to make, or to bring up to date (%(default)s)")
     a = ap.parse_args()
     if bool(a.fm) != bool(a.am):
@@ -406,7 +487,7 @@ def main():
         ap.error("nothing to read: --fm and --am, --uk, or all three")
 
     def date(paths):
-        return a.date or str(datetime.date.fromtimestamp(max(os.path.getmtime(p) for p in paths)))
+        return a.date or max(file_date(p) for p in paths)
 
     lines, dates = read_list(a.out)
     if a.fm:
@@ -424,7 +505,7 @@ def main():
         for part in ("US", "UK"):
             if lines[part]:
                 f.write(f"# {SOURCE[part].format(dates.get(part, 'no date'))}\n")
-        f.write("# kHz;latitude;longitude;kW;height in m;name\n")
+        f.write("# kHz;latitude;longitude;kW;height in m;name;aerial: its loss from north on each 30 degrees, A 0 dB, B 2 dB ...\n")
         f.writelines(x + "\n" for x in rows)
     os.replace(a.out + ".new", a.out)
     say(f"{a.out}: {len(rows)} transmitters, {len(lines['US'])} US and {len(lines['UK'])} UK, {os.path.getsize(a.out)} bytes")
