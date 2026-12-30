@@ -429,6 +429,25 @@ Apps and the cluster column can take a knob temporarily.
   digital modes, 0-4000 Hz in AM and NFM, 0-8000 Hz in WFM, 500 Hz around the
   key tone in CW. "Filter reset: ..." says it is done. The other modes keep
   their own filters.
+- DFL has two pages: DFL 1:2 with Filter low, Filter high, Filter BW and
+  Step, and DFL 2:2 with three filter presets for the mode in use (F2 to F4)
+  and Filter reset (F5). A press sets the filter at once and "Filter: ..."
+  says to what; the preset the filter is at is lit. The filter is the one
+  each kind of mode keeps, so LSB and USB share theirs, and LSB-D and USB-D
+  share another.
+
+  | Mode | F2 | F3 | F4 |
+  |---|---|---|---|
+  | LSB, USB | 1.8 kHz: 400-2200 Hz | 2.2 kHz: 300-2500 Hz | 2.5 kHz: 200-2700 Hz |
+  | LSB-D, USB-D | 500 Hz: 1250-1750 Hz | 2.4 kHz: 300-2700 Hz | 3.1 kHz: 100-3200 Hz |
+  | CW, CW-R | 150 Hz | 250 Hz | 1 kHz (around the key tone) |
+  | AM, SAM | Narrow: 0-2500 Hz | Medium: 0-3200 Hz | Wide: 0-5000 Hz |
+  | NFM | Narrow: 0-3000 Hz | Medium: 0-5000 Hz | Wide: 0-6000 Hz |
+  | WFM (X6200) | Narrow: 0-4000 Hz | Medium: 0-5500 Hz | Wide: 0-7000 Hz |
+
+  FT8, PSK and the other digital apps hear through the USB-D filter: after
+  500 Hz or 2.4 kHz there, press 3.1 kHz or Filter reset before FT8, or it
+  decodes only the stations inside the filter.
 - At first VOL has Volume, RF gain, the filter edges and TX power, and the MFK
   Spectrum Zoom and DNF. Volume never leaves VOL.
 - GEN shows the VOL pages, then the MFK pages: VOL 1:2 (Volume, Squelch, RF

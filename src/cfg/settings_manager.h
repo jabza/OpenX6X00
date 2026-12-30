@@ -1297,6 +1297,10 @@ class SettingsManager {
     // edits it while the radio runs
     static std::vector<BandInfo> smeter_parts(int32_t band_id);
 
+    // The current mode's filter, both edges in one go, as the mode keeps them (p_mode_filter_low and _high: in CW the
+    // high one is the width)
+    void filter_set(int32_t low, int32_t high);
+
     // The current mode's filter as it comes new (DFL > Filter reset): the edges it would show, and setting them.
     // Only the current mode's; the other modes keep theirs
     void filter_default(int32_t *low, int32_t *high);
