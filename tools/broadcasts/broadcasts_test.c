@@ -696,7 +696,7 @@ static const char *rows_text(const sp_row_t *r, int n, int32_t now, bool kinds) 
         char when[48];
 
         if (r[i].station < 0) {
-            add("[%s];", kinds ? sp_kind_head(&r[i]) : sp_guide_head(&r[i]));
+            add("[%s];", kinds ? sp_kind_name(r[i].head) : sp_guide_head(&r[i]));
             continue;
         }
         sp_when_text(&r[i], now, when, sizeof(when));
@@ -716,14 +716,32 @@ static const char *guide(int32_t now) {
 
 static const char *kinds(int32_t now) {
     const sp_row_t *r;
-    int            n = sp_kinds(now, &r);
+    int            n = sp_kinds(now, -1, &r);
 
     return rows_text(r, n, now, true);
 }
 
+/* One kind's, as the app opens it: no heading */
+static const char *kind(int32_t now, sp_kind_t k) {
+    const sp_row_t *r;
+    int            n = sp_kinds(now, k, &r);
+
+    return rows_text(r, n, now, true);
+}
+
+/* The list of the kinds: "Number stations 2/1;", its stations and how many of them are on */
+static const char *groups(int32_t now) {
+    const sp_group_t *g;
+    int              n = sp_groups(now, &g);
+
+    text[0] = 0;
+    for (int i = 0; i < n; i++) add("%s %d/%d;", sp_kind_name(g[i].kind), g[i].stations, g[i].on);
+    return text;
+}
+
 static int special(const char *name, int32_t now) {
     const sp_row_t *r;
-    int            n = sp_kinds(now, &r);
+    int            n = sp_kinds(now, -1, &r);
 
     for (int i = 0; i < n; i++)
         if (r[i].station >= 0 && !strcmp(sp_name(r[i].station), name)) return r[i].station;
@@ -790,6 +808,16 @@ static void test_special(void) {
     SAME(kinds(FEB(4, 12, 9)), "[Number stations];until 12:10 Weekly 6000;tomorrow 00:10 Spy 7000+1;"
                                "[Markers and beacons];all day Pip 5448;all day Buzzer 4625;"
                                "[Other];no fixed times Pirate 6930+1;");
+    /* Grouped: the kinds that have stations, then the stations of the one opened */
+    SAME(groups(FEB(2, 0, 20)), "Number stations 2/0;Markers and beacons 2/2;Other 1/0;");
+    SAME(groups(FEB(4, 12, 9)), "Number stations 2/1;Markers and beacons 2/2;Other 1/0;");
+    SAME(kind(FEB(4, 12, 9), SP_NUMBERS), "until 12:10 Weekly 6000;tomorrow 00:10 Spy 7000+1;");
+    SAME(kind(FEB(4, 12, 9), SP_MARKERS), "all day Pip 5448;all day Buzzer 4625;");
+    SAME(kind(FEB(4, 12, 9), SP_OTHER), "no fixed times Pirate 6930+1;");
+    SAME(kind(FEB(4, 12, 9), SP_JAMMERS), "");
+    CHECK(sp_kind_of(special("Spy", FEB(4, 12, 9))) == SP_NUMBERS && sp_kind_of(special("Pip", FEB(4, 12, 9))) == SP_MARKERS &&
+          sp_kind_of(-1) == -1 && sp_kind_of(99) == -1, "a station's kind");
+    SAME(sp_kind_name(SP_KINDS), "");
     CHECK(strstr(guide(FEB(3, 12, 1)), "tomorrow 12:00 Weekly 6000;"), "within a day: %s", text);
     CHECK(strstr(guide(FEB(4, 12, 10)), "11 Feb 12:00 Weekly 6000;"), "a week on, with its date: %s", text);
     CHECK(strstr(guide(FEB(4, 12, 0)), "until 12:10 Weekly 6000;"), "on from its first minute: %s", text);
@@ -899,13 +927,33 @@ static void test_special_shipped(void) {
     bc_world_open();
     ship_special();
     CHECK(sp_open(), "the shipped file");
-    all = sp_kinds(start, &r);
+    all = sp_kinds(start, -1, &r);
     CHECK(all > 40 && all < 80, "%d rows by kind", all);
     for (int i = 0; i < all; i++) {
         if (r[i].station < 0) continue;
         CHECK(strlen(sp_name(r[i].station)) < 32 && sp_text(r[i].station)[0] && strlen(sp_text(r[i].station)) <= 90,
               "%s: %s", sp_name(r[i].station), sp_text(r[i].station));
         wrong += bc_part_of(r[i].hz) != BC_SW && bc_part_of(r[i].hz) != BC_MW;
+    }
+    /* The list of the kinds has every station once, and each kind opens with its own */
+    {
+        const sp_group_t *g;
+        sp_group_t       gs[SP_KINDS];
+        int              gn = sp_groups(start, &g), sum = 0, odd = 0;
+
+        memcpy(gs, g, gn * sizeof(*g));
+        for (int i = 0; i < gn; i++) {
+            int of = sp_kinds(start, gs[i].kind, &r), on = 0;
+
+            for (int k = 0; k < of; k++) {
+                odd += r[k].station < 0 || sp_kind_of(r[k].station) != gs[i].kind;
+                on += r[k].when == SP_ON || r[k].when == SP_ALL_DAY;
+            }
+            CHECK(of == gs[i].stations && on == gs[i].on && of > 0, "%s: %d stations, %d on; its rows %d, %d on",
+                  sp_kind_name(gs[i].kind), gs[i].stations, gs[i].on, of, on);
+            sum += of;
+        }
+        CHECK(gn == SP_KINDS && sum + gn == all && !odd, "%d kinds with %d stations of %d rows, %d odd", gn, sum, all, odd);
     }
     /* Each hour of a week and one of July: the parts in order, what is on is on, a next one within a day unless it is
      * the station's only row */
@@ -939,7 +987,7 @@ static void test_special_shipped(void) {
     struct tm utc = at(1, 12, 0);
 
     bc_world_minute(&utc);
-    all = sp_kinds(start, &r);
+    all = sp_kinds(start, -1, &r);
     static sp_row_t of[80];
     memcpy(of, r, all * sizeof(*r));
     for (int i = 0; i < all; i++) {
@@ -1003,7 +1051,7 @@ static void bench(void) {
     TIME("special, open", sp_open());
     TIME("special, a new minute by time", n = sp_guide(++m, &r));
     printf("  %d rows\n", n);
-    TIME("special, a new minute by kind", n = sp_kinds(++m, &r));
+    TIME("special, a new minute by kind", n = sp_kinds(++m, -1, &r));
     printf("  %d rows\n", n);
     unlink(SPECIAL);
 }
