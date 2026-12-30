@@ -9246,6 +9246,8 @@ the radio is hidden, not pairable and its pairing agent refuses every
 request; paired devices still connect. To pair a phone or PC once: switch Pairing on, then pair from
 the phone or PC within 3 minutes (Just Works, no PIN). When the window closes
 the new devices are marked trusted and the pairings are saved on `/mnt`.
+A program that keys the radio and then drops out (out of range, its app ended)
+ends its own TX: the radio goes back to receive.
 Pairing a keyboard or headphones from the device list opens the window too.
 On Linux: `rfcomm connect /dev/rfcomm0
 <BT-MAC> 1`, then use `/dev/rfcomm0`. On Windows and Android the paired
