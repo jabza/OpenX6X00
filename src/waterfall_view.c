@@ -2245,9 +2245,7 @@ static void filter_out_move(int32_t x1, int32_t x2) {
 static void update_middle_line(void) {
     line_zoom = shown_zoom();
     int32_t      span  = zoom_span_hz(line_zoom);
-    radio_mode_t mode  = subject_i_get((SubjectInt *)cfg_cur_mode);
-    bool         cw    = mode == radio_mode_cw || mode == radio_mode_cwr;
-    lv_coord_t   width = theme_shape.mono && !cw ? 3 : theme_vfo_line_w(cw, param_i_get(cfg_vfo_line_width));
+    lv_coord_t   width = theme_shape.mono ? 3 : theme_vfo_line_w(param_i_get(cfg_vfo_line_width));
                                                                     /* 1bit: vfo_core_cb()'s paper halo, always 3 */
     lv_coord_t   vfo_x = (if_shift + waterfall_view_shift()) * WIDTH / span;
 

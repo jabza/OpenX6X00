@@ -1817,7 +1817,7 @@ Where: Settings > Display > WATERFALL.
 | Cursor | off by default; the dial moves the VFO line and where you listen, and the radio's oscillator stays where it is (below). Shown only on an X6100 whose base has an IF shift: 1.1.9 or later, or the patched base from r8 on |
 | Auto level, offset | the levels follow the noise floor; the offset makes it darker or brighter |
 | Min / max | the manual levels, used when auto level is off |
-| Line, zoom | The line marks the VFO: as wide on the waterfall as on the spectrum, at any zoom (3 px, or what [VFO line width](#waterfall) under MAIN SCREEN says), and 1 px on both in CW and CW-R, where the signal tuned in is under it (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
+| Line, zoom | The line marks the VFO: as wide on the waterfall as on the spectrum, at any zoom (3 px, or what [VFO line width](#waterfall) under MAIN SCREEN says), in every mode (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
 | Smooth scroll | scrolls by pixels instead of lines |
 | Speed | 3 = 15 lines/s (default), 4 = 20, 5 = 30; 2 = 7.5 and 1 = 5 average the frames into a line: less noise and less CPU |
 | 3D | the last 6 seconds as traces one behind the other, the newest in front (below); on by default, off for the flat waterfall; off and greyed under Amber Trey, which draws no 3D |
@@ -1972,7 +1972,7 @@ Over the waterfall. Where: Settings > Display > MAIN SCREEN.
 | Memory channels | mark saved [channels](#channels) by name on the waterfall and spectrum (off by default) |
 | Cluster spots | the DX cluster calls at their frequencies (see [DX Cluster](#dx-cluster)) |
 | Cluster column | the spot list in a box on the right |
-| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. In CW and CW-R it is 1 px whatever is chosen, and the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
+| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
 
 **Custom markers**
 
