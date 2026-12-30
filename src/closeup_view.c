@@ -43,6 +43,7 @@ static int64_t   img_center;
 static uint32_t  img_written;
 static const uint32_t *img_pal;
 static bool      img_mono;
+static int       img_line;              /* the centre line's width, px */
 
 static lv_obj_t *span_label;
 static lv_obj_t *off_label;             /* "off -150 Hz", "centred" */
@@ -215,7 +216,7 @@ static void paint_marks(int32_t y0, int32_t y1, int32_t pb_half, uint32_t span) 
         } else if (y & 1) {
             out[e0] = out[e1] = line | 0xff000000u;
         }
-        out[WIDTH / 2] = line | 0xff000000u;
+        for (int32_t x = 0; x < img_line; x++) out[WIDTH / 2 - img_line / 2 + x] = line | 0xff000000u;
     }
 }
 
@@ -246,6 +247,8 @@ void closeup_paint(uint32_t *buf, bool portrait, int32_t stride, int32_t strip_h
     bool            whole = strip_h != img_h || span != img_span || center != img_center || img_pal != wf_palette ||
                             img_mono != theme_shape.mono;
     uint32_t        news = n_written - img_written;
+    /* As the VFO line of the 3D waterfall under it, one line down the screen */
+    int             line = theme_shape.mono ? 1 : theme_vfo_line_w(param_i_get(cfg_vfo_line_width));
 
     if (!span) {
         return;
@@ -268,11 +271,13 @@ void closeup_paint(uint32_t *buf, bool portrait, int32_t stride, int32_t strip_h
         }
     }
     off_label_update(strip_h);
+    if (line != img_line) whole = true;
     if (!whole && !news && !fresh) {
         return;
     }
     img_pal = wf_palette;
     img_mono = theme_shape.mono;
+    img_line = line;
 
     float lo, k;
 
