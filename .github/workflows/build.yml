@@ -1,13 +1,9 @@
-# This fork's X6200 builds: once a day a look for a new official release (or a changed branch in changes.txt),
-# and when there is one, a build and a release the radio's own updater finds. See README.md.
-#
-# A look, not a build: GitHub tells a fork nothing of the official project's releases, so the plan job asks, which takes
-# seconds, and the two hours of building follow only when something is new.
+# This fork's X6200 builds, started by hand: the official commit in settings.json with the branches in changes.txt on
+# top, and a release the radio's own updater finds. Nothing runs on a timer, and nothing of the official project's comes
+# in by itself. See README.md.
 name: Fork build
 
 on:
-  schedule:
-    - cron: '23 5 * * *'
   workflow_dispatch:
     inputs:
       test_only:

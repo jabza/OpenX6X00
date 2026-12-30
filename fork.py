@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""This fork's builds of OpenX6X00 for the Xiegu X6200: an official release (or the official main up to the commit in
-settings.json, while no release has it), the branches in changes.txt on top, and the radio's updater pointed at this
-repository. The workflow .github/workflows/build.yml runs it.
+"""This fork's builds of OpenX6X00 for the Xiegu X6200: the official commit in settings.json, the branches in changes.txt
+on top, and the radio's updater pointed at this repository. The workflow .github/workflows/build.yml runs it.
 
   plan      what to build: the official source, the changes, the next version; whether a build is needed
   prepare   the source tree of a plan, in a folder
@@ -93,15 +92,16 @@ def official_has(folder, ref, commit):
     return any(contains(folder, ref, c) for c in note)
 
 
-def official_base(folder, tag, commit):
-    """What to build on: the release, or the commit of the official main settings.json names, tested with this fork's
-    changes, until a release has it"""
-    release = out("git", "rev-parse", f"{tag}^{{commit}}", cwd=folder)
-    if not commit:
-        return release
+def official_base(folder, commit):
+    """What to build on: the commit of the official main settings.json names, whatever the official project releases
+    meanwhile; and the official version it calls itself"""
     if not re.fullmatch(r"[0-9a-f]{40}", commit) or not contains(folder, "origin/main", commit):
         sys.exit(f"settings.json: {commit} is no commit of the official main")
-    return release if contains(folder, release, commit) else commit
+    # Three numbers: the fourth is this fork's
+    m = re.search(r'"OpenX6X00 - (v\d+\.\d+\.\d+)"', out("git", "show", f"{commit}:src/main.h", cwd=folder))
+    if not m:
+        sys.exit(f"{commit}: src/main.h has no version this fork can number")
+    return commit, m.group(1)
 
 
 def source_name(plan):
@@ -112,13 +112,9 @@ def source_name(plan):
 def make_plan(repo, folder):
     conf = settings()
     up = conf["upstream"]
-    tag = api(f"repos/{up}/releases/latest")["tag_name"]
-    # Three numbers: the fourth is this fork's
-    if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
-        sys.exit(f"the official release {tag}: not a version this fork can number")
     fetch_all(repo, up, folder)
-    base = official_base(folder, tag, conf.get("commit"))
-    main = base if base == conf.get("commit") else ""
+    base, tag = official_base(folder, conf["commit"])
+    main = "" if out("git", "rev-parse", f"{tag}^{{commit}}", cwd=folder) == base else base
     changes, taken = [], set()
     for b in branches():
         own = own_commits(folder, b)
