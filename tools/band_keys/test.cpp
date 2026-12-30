@@ -1039,6 +1039,51 @@ static void kept() {
         s.cp_cur_mode.set(radio_mode_usb);
         s.p_band_id.set(7);
         expect(7, 14250000, radio_mode_usb);
+
+        // A/B pressed in the app: closed on B it goes back to A, B as it was, on another band too
+        if (indep) {
+            s.vfo_toggle();
+            s.p_band_id.set(4);
+            s.cp_fg_freq.set(7033000);
+            s.cp_cur_mode.set(radio_mode_cw);
+        } else {
+            s.vfo_toggle();
+            s.cp_fg_freq.set(14033000);
+            s.cp_cur_mode.set(radio_mode_cw);
+        }
+        const int32_t b_band = s.current_band_id(), b_freq = s.cp_fg_freq.get();
+        s.vfo_toggle();
+        expect(7, 14250000, radio_mode_usb);
+        const int32_t vfo = s.p_band_current_vfo.get();
+        for (int end_on_other : {1, 0}) {
+            app_open(14074000);
+            s.vfo_toggle();
+            s.cp_fg_freq.set(14080000);
+            s.cp_cur_mode.set(radio_mode_usb_dig);
+            if (!end_on_other) s.vfo_toggle();
+            assert(band_keep_end());
+            assert(s.p_band_current_vfo.get() == vfo);
+            expect(7, 14250000, radio_mode_usb);
+            s.vfo_toggle();
+            assert(s.p_band_current_vfo.get() != vfo);
+            expect(b_band, b_freq, radio_mode_cw);
+            s.vfo_toggle();
+            expect(7, 14250000, radio_mode_usb);
+        }
+
+        // Between the bands: one mode for all of them, AM there before the app and after it
+        s.cp_fg_freq.set(8600000);
+        s.cp_cur_mode.set(radio_mode_am);
+        s.p_band_id.set(7);
+        expect(7, 14250000, radio_mode_usb);
+        app_open(14074000);
+        s.cp_fg_freq.set(8700000);
+        s.cp_cur_mode.set(radio_mode_usb_dig);
+        assert(band_keep_end());
+        expect(7, 14250000, radio_mode_usb);
+        s.cp_fg_freq.set(8600000);
+        expect(-1, 8600000, radio_mode_am);
+        s.p_band_id.set(7);
     }
     s.p_indep_vfo.set(0);
 }

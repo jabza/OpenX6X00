@@ -587,8 +587,8 @@ one second.
 
 | Key | Mic | Press | Long press |
 |---|---|---|---|
-| 1-9 | X6100 | 1 = 160 m, 2 = 80 m, 3 = 40 m, 4 = 30 m, 5 = 20 m, 6 = 17 m, 7 = 15 m, 8 = 12 m, 9 = 10 m | memory 1-9 |
-| 1-9 | H-22 | 1 = 160 m, 2 = 80 m, 3 = 60 m, 4 = 40 m, 5 = 30 m, 6 = 20 m, 7 = 17 m, 8 = 15 m, 9 = 12 m | memory 1-9 |
+| 1-9 | X6100 | 1 = 160 m, 2 = 80 m, 3 = 40 m, 4 = 30 m, 5 = 20 m, 6 = 17 m, 7 = 15 m, 8 = 12 m, 9 = 10 m | memory 1-9 (not while an app holds the frequency or the mode) |
+| 1-9 | H-22 | 1 = 160 m, 2 = 80 m, 3 = 60 m, 4 = 40 m, 5 = 30 m, 6 = 20 m, 7 = 17 m, 8 = 15 m, 9 = 12 m | memory 1-9 (as on the X6100) |
 | the dot | X6100 | 6 m (50 MHz) | |
 | 0 | X6100 | 2 m (144 MHz) when available | |
 | the dot | H-22 | 10 m (28 MHz) | |
@@ -6020,7 +6020,8 @@ hint counts down the send.
 ### CW Trainer
 
 APP (page 2) > CW Trainer keys with the radio's own keyer, so it follows the
-KEY settings. While it is open the radio is in train mode: sidetone only, no TX,
+KEY settings. Closed, it puts the radio back on the frequency and mode it had.
+While it is open the radio is in train mode: sidetone only, no TX,
 its TX power held at 0 W in every key mode, Manual too (see [CW](#cw)).
 
 - KEY button, page KEY 2:2:
@@ -7014,8 +7015,7 @@ starts off and has no effect on the name beside the main frequency.
   name"); held, it sets the app.
 - Drag picks the channel up and the button becomes Drop: the MFK carries the
   channel up and down, Drop saves the new order.
-- Hand mic: V/M opens the window (not over WeFax, NavTex, SSTV, JS8, PSK,
-  Olivia or JTTY); UP and DOWN (the H-22's arrow keys) tune the channel
+- Hand mic: V/M opens the window (not over another window or app); UP and DOWN (the H-22's arrow keys) tune the channel
   before or after the last one tuned and show its name for a moment, without
   opening the window. With an app holding the frequency or the mode they do
   not tune either; LOCK lets them through.

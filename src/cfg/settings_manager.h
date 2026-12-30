@@ -1139,6 +1139,10 @@ class SettingsManager {
     // loaded or changed: its rows are still as it was left (band_keep.c). LVGL thread
     void on_band_enter(void (*cb)(int32_t band_id)) { band_enter_cb_ = cb; }
 
+    // The VFOs as an app found them, and back there once the radio is on that band and VFO again (band_keep.c)
+    void vfos_get(cfg_vfos_t *v);
+    void vfos_put(const cfg_vfos_t *v);
+
     // Background deferred-save thread: wakes every 3 seconds (or on notify)
     // and calls flush_all().
     //
