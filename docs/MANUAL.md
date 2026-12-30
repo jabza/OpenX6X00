@@ -8408,7 +8408,8 @@ is greyed on Local, and Show where all stations are on round the clock.
 
 Some broadcasters send inside an amateur band (7.2 to 7.3 and 3.9 to 4 MHz).
 After listening to one, the band goes back to the frequency and mode it had
-once you leave it, unless you tuned on from there. The app never transmits and
+once you leave it, unless you tuned on from there or switched the radio off
+while on it. With A/B it waits for that VFO. The app never transmits and
 does not tune while the radio does. PTT works as anywhere: outside the amateur
 bands it is refused (see [Amateur bands only](#amateur-bands-only)).
 

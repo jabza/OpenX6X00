@@ -540,6 +540,8 @@ static void test_flat(void) {
     SAME(text, "7300 Cyprus cy;9410 Oman om;15400 Ascension Island sh;5875  gb;5875  gb;");
     CHECK(bc_station_on(id, 9410000) && !bc_station_on(id, 5875000) && !bc_station_on(id, 9411000) &&
           !bc_station_on(-1, 9410000) && !bc_station_on(9999, 9410000), "what it is on now");
+    CHECK(bc_station_has(id, 9410000) && bc_station_has(id, 5875000) && !bc_station_has(id, 9411000) &&
+          !bc_station_has(-1, 9410000) && !bc_station_has(9999, 9410000), "its frequencies");
     /* Hours in a row are one row from one place only */
     n = bc_world_times(station("United States", "zeta"), BC_ALL, false, &t);
     CHECK(n == 2 && t[0].on_air && t[0].start == 720 && t[0].stop == 840 && t[1].stop == 720, "zeta: %d rows", n);
