@@ -1770,7 +1770,7 @@ Where: Settings > Display > WATERFALL.
 | Cursor | off by default; the dial moves the VFO line and where you listen, and the radio's oscillator stays where it is (below). Shown only on an X6100 whose base has an IF shift: 1.1.9 or later, or the patched base from r8 on |
 | Auto level, offset | the levels follow the noise floor; the offset makes it darker or brighter |
 | Min / max | the manual levels, used when auto level is off |
-| Line, zoom | The line marks the VFO. With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
+| Line, zoom | The line marks the VFO: 3 px wide on the waterfall as on the spectrum, at any zoom, and 1 px on both in CW and CW-R, where the signal tuned in is under it (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
 | Smooth scroll | scrolls by pixels instead of lines |
 | Speed | 3 = 15 lines/s (default), 4 = 20, 5 = 30; 2 = 7.5 and 1 = 5 average the frames into a line: less noise and less CPU |
 | 3D | the last 6 seconds as traces one behind the other, the newest in front (below); on by default, off for the flat waterfall; off and greyed under Amber Trey, which draws no 3D |

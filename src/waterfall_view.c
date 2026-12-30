@@ -2244,9 +2244,11 @@ static void filter_out_move(int32_t x1, int32_t x2) {
 
 static void update_middle_line(void) {
     line_zoom = shown_zoom();
-    int32_t span = zoom_span_hz(line_zoom);
-    lv_coord_t width = theme_shape.mono || zoom_wide(line_zoom) ? 3 : line_zoom / 2 + 3;     /* 1bit: the paper halo of vfo_core_cb() */
-    lv_coord_t vfo_x = (if_shift + waterfall_view_shift()) * WIDTH / span;
+    int32_t      span  = zoom_span_hz(line_zoom);
+    radio_mode_t mode  = subject_i_get((SubjectInt *)cfg_cur_mode);
+    bool         cw    = mode == radio_mode_cw || mode == radio_mode_cwr;
+    lv_coord_t   width = theme_shape.mono && !cw ? 3 : theme_vfo_line_w(cw);    /* 1bit: vfo_core_cb()'s paper halo */
+    lv_coord_t   vfo_x = (if_shift + waterfall_view_shift()) * WIDTH / span;
 
     lv_obj_set_pos(vfo_line, vfo_x + width / 2, d3_strip);
     /* 3D: towards the VFO line, straight through the stack; in Fixed mode and with Cursor the line moves across a

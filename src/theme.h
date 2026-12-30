@@ -229,6 +229,14 @@ typedef struct {
 } theme_shape_t;
 
 extern theme_shape_t theme_shape;
+
+/* The VFO line's width in px, one rule for the spectrum and the waterfall, so it is one line down the screen: 3 px,
+ * 1 px in CW, where the signal tuned in is under it. It was 3 px on the spectrum and none in CW (the line stopped
+ * halfway up the screen), and on the waterfall 3 to 7 px with the zoom, in CW too. The 1bit theme draws its own, 1 px
+ * of ink in a 3 px halo */
+static inline int theme_vfo_line_w(bool cw) {
+    return cw ? 1 : 3;
+}
 extern bool theme_amber;          /* Amber Trey (theme_amber.inc): its display (lcd_panel.c) */
 #define THEME_AMBER_NAME "Amber Trey"
 

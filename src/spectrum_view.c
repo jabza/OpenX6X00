@@ -84,7 +84,7 @@ static int32_t          if_shift;
 static int32_t          notch_on;
 static int32_t          notch_hz;           /* with the sideband's sign */
 static int32_t          notch_half;
-static bool             vfo_line_on = true;
+static bool             vfo_line_cw;        /* CW or CW-R: the VFO line thin */
 
 /* Direct mode (DRM planes, spectrum shown): the trace is drawn on the primary plane
  * under the GUI, like the waterfall, and LVGL draws only the markers over it, again
@@ -535,18 +535,17 @@ void spectrum_draw_cb(lv_event_t *e) {
         tone_lines(ctx, &line, vfo_x, top, h, w, span, 1075, 1925);
     }
 
-    /* The VFO line as the waterfall's, red while recording; none in CW */
-    line.width = 3;
+    /* The VFO line as the waterfall's (theme_vfo_line_w()), red while recording: thin in CW, where 3 px hid the
+     * signal tuned in and there was none (half a line down the screen, the waterfall's alone) */
+    line.width = theme_vfo_line_w(vfo_line_cw);
     line.color = recorder_is_on() ? TC(err_strong) : TC(vfo_line);
-    if (vfo_line_on && theme_shape.mono) {     /* 1bit: 1 px ink in a paper halo, readable over the bars */
+    if (theme_shape.mono && !vfo_line_cw) {     /* 1bit: 1 px ink in a paper halo, readable over the bars */
         line.color = TC(panel);
         vline(ctx, &line, dial_x, top, h);
         line.width = 1;
         line.color = TC(vfo_line);
-        vline(ctx, &line, dial_x, top, h);
-    } else if (vfo_line_on) {
-        vline(ctx, &line, dial_x, top, h);
     }
+    vline(ctx, &line, dial_x, top, h);
     if (o == obj && param_i_get(cfg_channel_marks)) spot_marks_spectrum(ctx, &o->coords, span);
 }
 
@@ -655,7 +654,7 @@ static void markers_check(void) {
     int32_t now[sizeof(drawn_markers) / sizeof(drawn_markers[0])] = {
         markers_px(POINTS), pass_lo, pass_hi, notch_on, notch_hz, notch_half,
         rtty_get_state(), params.rtty_center, params.rtty_shift,
-        dialog_navtex_is_active() | dialog_wefax_is_active() << 1, vfo_line_on, recorder_is_on(),
+        dialog_navtex_is_active() | dialog_wefax_is_active() << 1, vfo_line_cw, recorder_is_on(),
         zoom, param_i_get(cfg_filter_shade), param_i_get(cfg_filter_color), param_i_get(cfg_filter_shade_where),
         dial_px(POINTS)
     };
@@ -817,7 +816,7 @@ static void on_notch_change(Subject *subj, void *user_data) {
 static void on_mode_change(Subject *subj, void *user_data) {
     radio_mode_t mode = subject_i_get((SubjectInt *)subj);
 
-    vfo_line_on = mode != radio_mode_cw && mode != radio_mode_cwr;
+    vfo_line_cw = mode == radio_mode_cw || mode == radio_mode_cwr;
 }
 
 static void on_lo_offset_change(Subject *subj, void *user_data) {
