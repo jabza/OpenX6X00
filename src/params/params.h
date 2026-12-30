@@ -106,6 +106,8 @@ typedef enum {
     ACTION_APP_DV = 209,    /* D-Star/Fusion */
     ACTION_APP_ALLSTAR = 210,
     ACTION_APP_ECHOLINK = 211,
+    /* This fork's own, well clear of the numbers RF.Guru appends above */
+    ACTION_APP_BROADCASTS = 240,    /* Broadcasts (dialog_broadcasts.c); 209 up to the fork's v0.3.17.5 */
 } press_action_t;
 
 typedef enum {
@@ -218,6 +220,13 @@ typedef struct {
     params_uint8_t      cb_plan;         /* cb_plan_t + 1, 0 the radio's region's */
     params_uint8_t      cb_mode;         /* cb_mode_t + 1 chosen with Mode, 0 the plan's own */
     params_bool_t       cb_knob;         /* the main knob steps the channels while the CB app is open */
+
+    /* Broadcasts (broadcasts.h): what the app was left on */
+    params_bool_t       bc_global;       /* the world's list, not the local one */
+    params_uint8_t      bc_local_part;   /* bc_part_t shown, of the local list and of the world's */
+    params_uint8_t      bc_world_part;
+    params_bool_t       bc_all;          /* the world's: all, not only what is on the air now */
+    params_bool_t       bc_group;        /* the world's: by country */
 
     // FT8 gain offset for different radios/bands/modes
     params_float_t      ft8_output_gain_offset;

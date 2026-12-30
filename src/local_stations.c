@@ -57,6 +57,8 @@ typedef struct {
     float   half_x, half_y;     /* the points' reach from the middle */
     tx_t    *tx;                /* in the file's order, by frequency */
     size_t  tx_n, tx_cap;
+    local_station_t *around;    /* the one heard on each frequency */
+    int     around_n;
 } place_t;
 
 static place_t  *here;          /* in use, NULL none */
@@ -182,7 +184,10 @@ static void place_read(place_t *p) {
 }
 
 static void place_free(place_t *p) {
-    if (p) free(p->tx);
+    if (p) {
+        free(p->tx);
+        free(p->around);
+    }
     free(p);
 }
 
@@ -209,6 +214,7 @@ static place_t *place_new(const char *qth) {
 }
 
 static void read_start(void);
+static void list_around(place_t *p);
 
 /* The LVGL thread takes over what the reader made */
 static void place_arrived(void *arg) {
@@ -230,6 +236,7 @@ static void *reader(void *arg) {
 
     setpriority(PRIO_PROCESS, 0, 10);       /* Linux: this thread only. Behind the GUI and the decoders */
     place_read(p);
+    list_around(p);
     while (!scheduler_put(place_arrived, &p, sizeof(p))) usleep(100000);    /* the queue is full */
     return NULL;
 }
@@ -251,7 +258,7 @@ static void read_start(void) {
 
 void local_stations_set_place(const char *qth, void (*changed)(void)) {
     if (strlen(qth) < 4 || strlen(qth) >= sizeof(wanted) || !qth_grid_check(qth)) qth = "";
-    changed_cb = changed;
+    if (changed) changed_cb = changed;
     if (!strcmp(qth, wanted)) return;
     strcpy(wanted, qth);
     if (wanted[0]) {
@@ -259,22 +266,22 @@ void local_stations_set_place(const char *qth, void (*changed)(void)) {
     } else if (here) {
         place_free(here);
         here = NULL;
-        if (changed) changed();
+        if (changed_cb) changed_cb();
     }
 }
 
 /* The station heard at the most of the points among n transmitters on about one frequency, -1 none; at two or more
  * transmitters of the same name it is one station */
-static int most_heard(const tx_t *const *tx, int n, float *field) {
+static int most_heard(const place_t *p, const tx_t *const *tx, int n, float *field) {
     int     won[NEAR_MAX] = {0}, best = -1;
     float   sum[NEAR_MAX] = {0};
 
-    for (int k = 0; k < here->points; k++) {
+    for (int k = 0; k < p->points; k++) {
         float   top = field_min(tx[0]->khz);
         int     at = -1;
 
         for (int i = 0; i < n; i++) {
-            float db = field_at(tx[i], here->px[k], here->py[k]);
+            float db = field_at(tx[i], p->px[k], p->py[k]);
 
             if (db >= top) {
                 top = db;
@@ -291,6 +298,38 @@ static int most_heard(const tx_t *const *tx, int n, float *field) {
         if (won[i] && (best < 0 || won[i] > won[best] || (won[i] == won[best] && sum[i] > sum[best]))) best = i;
     if (best >= 0) *field = sum[best] / won[best];
     return best;
+}
+
+/* In the reader's thread: 100 points times every transmitter around a city is too long for the GUI's */
+static void list_around(place_t *p) {
+    int khz_n = 0;
+
+    for (size_t i = 0; i < p->tx_n; i++) khz_n += !i || p->tx[i].khz != p->tx[i - 1].khz;
+    if (khz_n) p->around = malloc(khz_n * sizeof(*p->around));
+    if (!p->around) return;
+    for (size_t at = 0, end; at < p->tx_n; at = end) {
+        local_station_t *s = &p->around[p->around_n];
+        const tx_t      *tx[NEAR_MAX];
+        int             n = 0, i;
+
+        for (end = at; end < p->tx_n && p->tx[end].khz == p->tx[at].khz; end++)
+            if (n < NEAR_MAX) tx[n++] = &p->tx[end];
+        i = most_heard(p, tx, n, &s->field);
+        if (i < 0) continue;
+        snprintf(s->name, sizeof(s->name), "%s", tx[i]->name);
+        s->khz = tx[i]->khz;
+        s->strong = is_fm(s->khz) || s->field >= AM_STRONG;
+        /* Over the whole place: a small transmitter is strong where it is heard, near it, and unheard in the rest */
+        s->field = 0.0f;
+        for (int k = 0; k < p->points; k++) s->field += field_at(tx[i], p->px[k], p->py[k]) / p->points;
+        p->around_n++;
+    }
+}
+
+int local_stations_around(const local_station_t **list) {
+    if (wanted[0] && (!here || strcmp(here->qth, wanted))) return -1;
+    *list = here ? here->around : NULL;
+    return here ? here->around_n : 0;
 }
 
 bool local_stations_find(int32_t freq_hz, local_station_t *out) {
@@ -319,7 +358,7 @@ bool local_stations_find(int32_t freq_hz, local_station_t *out) {
             if (n < NEAR_MAX) tx[n++] = &here->tx[k];
         }
         if (!n) return false;
-        i = most_heard(tx, n, &out->field);
+        i = most_heard(here, tx, n, &out->field);
         if (i < 0) continue;
         snprintf(out->name, sizeof(out->name), "%s", tx[i]->name);
         out->khz = tx[i]->khz;

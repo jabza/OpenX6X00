@@ -79,6 +79,7 @@ static const struct {
     {"HF Air Band", "Oceanic routes, VOLMET", "aero", OPEN_APP, ACTION_APP_AERO, APPID_AERO},
     {"HFDL", "HF aircraft data, ACARS", "flights", OPEN_APP, ACTION_APP_HFDL, APPID_HFDL},
     {"CB", "27 MHz channels", "cb", OPEN_APP, ACTION_APP_CB, APPID_CB},
+    {"Broadcasts", "Local, worldwide", "broadcasts", OPEN_APP, ACTION_APP_BROADCASTS, APPID_BROADCASTS},
     {"Weather", "Forecast, warnings", "meteo", OPEN_APP, ACTION_APP_METEO, APPID_METEO},
     {"SWL list", "Broadcasts on air", "iradio", OPEN_APP, ACTION_APP_SWL, APPID_SWL},
     {"Settings", "All settings", "settings", OPEN_APP, ACTION_APP_SETTINGS, APPID_SETTINGS},
@@ -104,7 +105,7 @@ static int       sel;             /* the tile chosen, a place in shown[] */
 static int       sel_app;         /* its app, kept from one opening to the next */
 static int       styled_sel = -1; /* tile whose selected appearance is on screen, -1 while building */
 
-uint32_t apps_menu_hidden(void) {
+uint64_t apps_menu_hidden(void) {
     char text[APPS_HIDDEN_LEN];
 
     param_t_get(cfg_apps_hidden, text, sizeof(text));
@@ -276,7 +277,7 @@ static void construct_cb(lv_obj_t *parent) {
     if (dialog.btn_page) buttons_load_page(dialog.btn_page);
 
     /* The apps not hidden (Settings > Apps), in the grid's order; the one chosen last time when it is still there */
-    uint32_t hidden = apps_menu_hidden();
+    uint64_t hidden = apps_menu_hidden();
 
     shown_n = 0;
     sel     = 0;

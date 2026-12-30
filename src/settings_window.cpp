@@ -7302,7 +7302,7 @@ static void apps_all_cb(lv_event_t *e) {
 }
 
 static void make_apps_page() {
-    uint32_t hidden = apps_menu_hidden();
+    uint64_t hidden = apps_menu_hidden();
     uint8_t  row;
 
     grid_create();
