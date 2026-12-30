@@ -46,7 +46,7 @@ static const theme_set_t matrix_colors[] = {
     {TC_icon_off, 0x1f6338},    {TC_mode_dig, 0xc8f05a},     {TC_mode_text, 0x001a06},      {TC_mode_bg, 0x00c83a},
     {TC_mode_border, 0x4dff7d}, {TC_pill_off_text, 0x4cab6a}, {TC_pill_border, 0x0f5226},   {TC_meter_weak, 0x17552e},
     {TC_meter_bar, 0x00e040},   {TC_meter_over, 0xffc832},   {TC_meter_low, 0x3dff6e},      {TC_meter_high, 0xff5a48},
-    {TC_bar_high, 0xff5a48},    {TC_bar_mid, 0xffc832},      {TC_alc, 0x5ae0c8},            {TC_vfo_line, 0xd8ffd8},
+    {TC_bar_high, 0xff5a48},    {TC_bar_mid, 0xffc832},      {TC_alc, 0x5ae0c8},            {TC_vfo_line, 0xff5a48},
     {TC_d3_grid, 0x0d4a20},     {TC_d3_wall, 0x0b3218},      {TC_d3_trace, 0xc8ffc8},       {TC_d3_ramp, 0x10e048},
     {TC_spot, 0xe4ffea},        {TC_tune_good, 0xe4ffea},    {TC_bp_cw, 0x12806e},          {TC_bp_dig, 0x66740c},
     {TC_bp_ssb, 0x0f7a32},      {TC_bp_bcn, 0x9a2a1e},       {TC_bp_out, 0x2a4a34},         {TC_bp_text, 0xe4ffea},
@@ -66,8 +66,11 @@ static void theme_matrix_use(void) {
     theme_shape = (theme_shape_t){.border = 1, .box_gradient = true, .btn_gradient = true, .focus_solid = true,
                                   .font = FONT_CODEC, .pill_border = 1, .mode_box = true, .btn_gap = 1,
                                   .btn_text_size = 24, .codec = true, .matrix = true, .backdrop = matrix_backdrop,
-                                  /* black, the rain's greens, its pale heads. The noise nearly black, a weak signal
-                                   * well over it: even steps were a haze */
-                                  .waterfall = {0x000000, 0x001005, 0x007a2a, 0x00d044, 0x3cff62, 0x98ffa6, 0xe4ffe6, 0xffffff},
-                                  .waterfall_n = 8};
+                                  /* As RF.Guru's reads: the noise on one quiet colour (a dark teal, never black: on
+                                   * black to green its peaks were a speckle that hid weak signals), a signal a hue
+                                   * apart, green from 10 dB over the noise, lime at 20, yellow and amber for the
+                                   * strong ones, white only for the very strongest. A stop each 3.2 dB (17 of 255) */
+                                  .waterfall = {0x000000, 0x001a22, 0x003442, 0x004c4c, 0x006c44, 0x00a038, 0x28d03c, 0x78ec40,
+                                                0xc0f83c, 0xf0f840, 0xffe450, 0xffc832, 0xffd880, 0xffecc0, 0xfffaf0, 0xffffff},
+                                  .waterfall_n = 16};
 }

@@ -2360,8 +2360,7 @@ static void on_filter_change(Subject *subj, void *user_data) {
 static void on_filter_color_change(Subject *subj, void *user_data) {
     int32_t    c = theme_filter_color(param_i_get(cfg_filter_color));
     int32_t    q = LV_CLAMP(0, param_i_get(cfg_filter_shade), 4);
-    /* Matrix: its line is nearly white, and a shade of that over dark green is grey */
-    lv_color_t col = c >= 0 ? lv_color_hex(c) : theme_shape.matrix ? TC(focus) : TC(vfo_line);
+    lv_color_t col = c >= 0 ? lv_color_hex(c) : TC(vfo_line);
     lv_opa_t   opa = (lv_opa_t)(LV_OPA_20 * q / 4);
     bool       out = q > 0 && param_i_get(cfg_filter_shade_where) == FILTER_SHADE_OUTSIDE;
     bool       shown = !lv_obj_has_flag(filter_out, LV_OBJ_FLAG_HIDDEN);

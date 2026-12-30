@@ -201,7 +201,7 @@ static void paint_line(const cu_row_t *r, int32_t y, int64_t center, uint32_t sp
 /* The passband shaded, its edges and the centre: where the signal should be */
 static void paint_marks(int32_t y0, int32_t y1, int32_t pb_half, uint32_t span) {
     uint32_t line = img_mono ? theme_shape.ink : lv_color_to32(TC(vfo_line)) & 0xffffff;
-    uint32_t shade = theme_shape.matrix ? lv_color_to32(TC(focus)) & 0xffffff : line;   /* as filter_band (waterfall_view.c) */
+    uint32_t shade = line;      /* as filter_band (waterfall_view.c) */
     int32_t  half_px = (int32_t)((int64_t) pb_half * WIDTH / span);
     int32_t  e0 = LV_CLAMP(0, WIDTH / 2 - half_px, WIDTH - 1), e1 = LV_CLAMP(0, WIDTH / 2 + half_px, WIDTH - 1);
 
