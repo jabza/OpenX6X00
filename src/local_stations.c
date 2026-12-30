@@ -356,7 +356,13 @@ static void list_around(place_t *p) {
             fill_out(p, tx[i], s);
             /* Over the whole place: a small transmitter is strong where it is heard, near it, and unheard in the rest */
             s->field = 0.0f;
-            for (int k = 0; k < p->points; k++) s->field += field_at(tx[i], p->px[k], p->py[k]) / p->points;
+            for (int k = 0; k < p->points; k++) {
+                float   top = field_at(tx[i], p->px[k], p->py[k]);
+
+                for (int j = i + 1; j < n; j++)     /* the same station, tx[i] is the first of its name */
+                    if (!strcmp(tx[j]->name, tx[i]->name)) top = fmaxf(top, field_at(tx[j], p->px[k], p->py[k]));
+                s->field += top / p->points;
+            }
             p->around_n++;
             if (!s->hours) break;
             all = n;            /* once more without those that are not on round the clock */
