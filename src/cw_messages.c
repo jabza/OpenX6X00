@@ -755,7 +755,8 @@ static void qfreq_cb(button_data_t *btn) {
 
 static void delete_cb(button_data_t *btn) {
     (void)btn;
-    if (sending() || !sel_text()) return;
+    /* Not with the keyboard open over the list: its OK then wrote the text over the next message */
+    if (sending() || editing != EDIT_NONE || !sel_text()) return;
 
     if (!delete_armed) {
         delete_armed = lv_tick_get();
