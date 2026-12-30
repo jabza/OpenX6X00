@@ -1022,10 +1022,25 @@ static void auto_cb(button_data_t *b)
 
 /* ---- With TX ---- */
 
+/* A picture being decoded is finished first, up to a second: its recording was freed under the decoder, and the GUI
+ * crashed when TX was pressed right after a picture. It goes on the screen, for the TX setup to keep */
+static void worker_finish(void)
+{
+    if (!worker_on) return;
+    pthread_join(worker, NULL);
+    worker_on = false;
+    man_fail  = NULL;
+    if (pic_ready && pic_shown < pic_rows) {
+        show_picture();
+        pic_shown = pic_rows;
+    }
+}
+
 bool sstv_rx_stop_for_tx(void)
 {
     bool was = auto_on || auto_rec || auto_ready || auto_dec;
 
+    worker_finish();    /* before auto_on goes: a decoder that ends sets it */
     pthread_mutex_lock(&rx_lock);
     auto_on = auto_rec = auto_ready = false;
     ring_reset();
