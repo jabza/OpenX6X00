@@ -1279,8 +1279,8 @@ void sstv_tx_button(void)
         return;
     }
 
+    auto_after = sstv_rx_stop_for_tx();     /* first: a picture still being decoded is shown by it */
     rx_save();                    /* before any TX picture covers it */
-    auto_after = sstv_rx_stop_for_tx();
     sstv_tx_state = SSTV_TX_SETUP;
     step = STEP_MENU;
     sstv_btn_tx.label = "Cancel TX";
