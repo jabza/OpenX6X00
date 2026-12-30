@@ -49,6 +49,16 @@ uint8_t broadcast_db_weekdays(size_t i);
  * and October */
 #define BROADCAST_SUMMER 328
 #define BROADCAST_WINTER 1028
+static inline bool broadcast_is_summer(int md) {
+    return md >= BROADCAST_SUMMER && md < BROADCAST_WINTER;
+}
+/* A start without an end: it began then and goes on, over the new year too. Only in that date's own season, before it,
+ * it is still to come. Both month * 100 + day */
+static inline bool broadcast_begun(int from, int md) {
+    int f = from >= BROADCAST_WINTER ? from - 1300 : from, m = md >= BROADCAST_WINTER ? md - 1300 : md;
+
+    return broadcast_is_summer(from) != broadcast_is_summer(md) || m >= f;
+}
 struct tm;
 bool broadcast_db_on_air(size_t i, const struct tm *utc);
 /* The i-th's season, month * 100 + day, each end -1 without one: a start after the stop goes over the new year. False:

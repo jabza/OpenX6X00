@@ -271,23 +271,11 @@ none:
 
 /* ---- when ---- */
 
-static bool is_summer(int md) {
-    return md >= BROADCAST_SUMMER && md < BROADCAST_WINTER;
-}
-
-/* A start without an end: it began then and goes on, over the new year too. Only in that date's own season, before it,
- * it is still to come */
-static bool begun(int from, int md) {
-#define IN_WINTER(d) ((d) >= BROADCAST_WINTER ? (d) - 1300 : (d))
-    return is_summer(from) != is_summer(md) || IN_WINTER(md) >= IN_WINTER(from);
-#undef IN_WINTER
-}
-
 static bool starts_on(const line_t *l, int32_t day) {
     int md = s.dates[day - s.day0];
 
     return (l->wdays >> (day + 4) % 7 & 1) &&       /* 1970 began on a Thursday */
-           (l->from >= 0 && l->to < 0 ? begun(l->from, md) : in_season(md, l->from, l->to)) &&
+           (l->from >= 0 && l->to < 0 ? broadcast_begun(l->from, md) : in_season(md, l->from, l->to)) &&
            (!l->nth || (md % 100 - 1) / 7 + 1 == l->nth);
 }
 
@@ -311,7 +299,7 @@ static void set_now(int32_t now) {
             gmtime_r(&t, &utc);
             s.dates[i] = (int16_t)((utc.tm_mon + 1) * 100 + utc.tm_mday);
         }
-        for (s.season_end = 1; s.season_end < DATES && is_summer(s.dates[s.season_end]) == is_summer(s.dates[1]); )
+        for (s.season_end = 1; s.season_end < DATES && broadcast_is_summer(s.dates[s.season_end]) == broadcast_is_summer(s.dates[1]); )
             s.season_end++;
         s.season_end += s.day0;
     }
