@@ -13,6 +13,7 @@
 #include "board.h"
 #include "qth/qth.h"
 #include "scheduler.h"
+#include "sun.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -38,12 +39,14 @@
 #define SIDE            10      /* a square of 4 characters is looked at in 10 x 10 points, 13 x 11 km apart */
 #define NEAR_MAX        256     /* transmitters a lookup compares: some 60 on the fullest channel */
 #define BEARINGS        12      /* the aerial's loss is known each 30 degrees */
+#define SUN_UP          (-0.83) /* degrees: its upper edge on the horizon, refraction counted */
 
 typedef struct {
     int32_t khz;
     float   x, y;               /* km east and north of the middle of the place */
     float   power;              /* dB over 1 kW */
     float   height;             /* FM: dB over 1 m */
+    char    hours;              /* 'D', 'N' as local_station_t's */
     bool    directed;           /* the aerial favours some sides: */
     uint8_t loss[BEARINGS];     /* dB off the power, from north on, by east */
     char    name[sizeof(((local_station_t *)0)->name)];
@@ -107,12 +110,34 @@ static float field_at(const tx_t *t, float x, float y) {
     return t->directed ? db - aerial_loss(t, x - t->x, y - t->y) : db;
 }
 
+static double lat_of(const place_t *p, const tx_t *t) {
+    return p->lat + t->y / KM_PER_DEG;
+}
+
+static double lon_of(const place_t *p, const tx_t *t) {
+    return p->lon + t->x / (KM_PER_DEG * cos((lat_of(p, t) + p->lat) * M_PI / 360.0));
+}
+
+/* Sunrise to sunset is the day of a US licence, to a quarter of an hour (47 CFR 73.1720) */
+static bool is_on(char hours, double lat, double lon, time_t utc) {
+    double  slat, slon;
+
+    if (!hours) return true;
+    sun_subsolar(utc, &slat, &slon);
+    return (sun_elevation(slat, slon, lat, lon) > SUN_UP) == (hours == 'D');
+}
+
+bool local_station_on(const local_station_t *s, time_t utc) {
+    return is_on(s->hours, s->lat, s->lon, utc);
+}
+
 static float field_min(int32_t khz) {
     return is_fm(khz) ? FM_MIN : AM_MIN;
 }
 
 /* "kHz;latitude;longitude;kW;height in m;name", the height may be empty, and with a directed aerial ";" and a letter for
- * each of its BEARINGS, 2 dB from one to the next. False: another line, or too far to be heard anywhere in the place */
+ * each of its BEARINGS, 2 dB from one to the next, or on medium wave "D" or "N" for its hours. False: another line, or
+ * too far to be heard anywhere in the place */
 static bool parse_line(char *line, const place_t *p, tx_t *t) {
     char    *col[6], *aerial;
     float   lat, lon, kw, m, x, y;
@@ -141,6 +166,7 @@ static bool parse_line(char *line, const place_t *p, tx_t *t) {
     t->power = 10.0f * log10f(kw);
     t->height = 20.0f * log10f(fmaxf(m, FM_HEIGHT_MIN_M));
     snprintf(t->name, sizeof(t->name), "%s", col[5]);
+    t->hours = aerial && (!strcmp(aerial, "D") || !strcmp(aerial, "N")) ? aerial[0] : 0;
 
     /* At the point of the place nearest to it, and in a square whatever its aerial does there: it may favour the rest */
     t->directed = false;
@@ -300,29 +326,50 @@ static int most_heard(const place_t *p, const tx_t *const *tx, int n, float *fie
     return best;
 }
 
+static void fill_out(const place_t *p, const tx_t *t, local_station_t *out) {
+    snprintf(out->name, sizeof(out->name), "%s", t->name);
+    out->khz = t->khz;
+    out->strong = is_fm(t->khz) || out->field >= AM_STRONG;
+    out->hours = t->hours;
+    out->lat = lat_of(p, t);
+    out->lon = lon_of(p, t);
+}
+
 /* In the reader's thread: 100 points times every transmitter around a city is too long for the GUI's */
 static void list_around(place_t *p) {
     int khz_n = 0;
 
     for (size_t i = 0; i < p->tx_n; i++) khz_n += !i || p->tx[i].khz != p->tx[i - 1].khz;
-    if (khz_n) p->around = malloc(khz_n * sizeof(*p->around));
+    if (khz_n) p->around = malloc(2 * khz_n * sizeof(*p->around));
     if (!p->around) return;
     for (size_t at = 0, end; at < p->tx_n; at = end) {
-        local_station_t *s = &p->around[p->around_n];
-        const tx_t      *tx[NEAR_MAX];
-        int             n = 0, i;
+        const tx_t  *tx[NEAR_MAX];
+        int         n = 0, all;
 
         for (end = at; end < p->tx_n && p->tx[end].khz == p->tx[at].khz; end++)
             if (n < NEAR_MAX) tx[n++] = &p->tx[end];
-        i = most_heard(p, tx, n, &s->field);
-        if (i < 0) continue;
-        snprintf(s->name, sizeof(s->name), "%s", tx[i]->name);
-        s->khz = tx[i]->khz;
-        s->strong = is_fm(s->khz) || s->field >= AM_STRONG;
-        /* Over the whole place: a small transmitter is strong where it is heard, near it, and unheard in the rest */
-        s->field = 0.0f;
-        for (int k = 0; k < p->points; k++) s->field += field_at(tx[i], p->px[k], p->py[k]) / p->points;
-        p->around_n++;
+        do {
+            local_station_t *s = &p->around[p->around_n];
+            int             i = most_heard(p, tx, n, &s->field);
+
+            if (i < 0) break;
+            fill_out(p, tx[i], s);
+            /* Over the whole place: a small transmitter is strong where it is heard, near it, and unheard in the rest */
+            s->field = 0.0f;
+            for (int k = 0; k < p->points; k++) {
+                float   top = field_at(tx[i], p->px[k], p->py[k]);
+
+                for (int j = i + 1; j < n; j++)     /* the same station, tx[i] is the first of its name */
+                    if (!strcmp(tx[j]->name, tx[i]->name)) top = fmaxf(top, field_at(tx[j], p->px[k], p->py[k]));
+                s->field += top / p->points;
+            }
+            p->around_n++;
+            if (!s->hours) break;
+            all = n;            /* once more without those that are not on round the clock */
+            n = 0;
+            for (int k = 0; k < all; k++)
+                if (!tx[k]->hours) tx[n++] = tx[k];
+        } while (n);
     }
 }
 
@@ -334,6 +381,7 @@ int local_stations_around(const local_station_t **list) {
 
 bool local_stations_find(int32_t freq_hz, local_station_t *out) {
     int     tolerance = is_fm(freq_hz / 1000) ? FM_TOLERANCE_HZ : AM_TOLERANCE_HZ;
+    time_t  now = time(NULL);
     size_t  end = here ? here->tx_n : 0, lo = 0, hi = end;
 
     while (lo < hi) {
@@ -346,7 +394,7 @@ bool local_stations_find(int32_t freq_hz, local_station_t *out) {
     /* The nearest channel, then the next one out if nothing is heard there */
     for (int from = 0, near; ; from = near + 1) {
         const tx_t  *tx[NEAR_MAX];
-        int         n = 0, i;
+        int         n = 0, on = 0, i;
 
         near = tolerance + 1;
         for (size_t k = lo; k < end && here->tx[k].khz * 1000 <= freq_hz + tolerance; k++) {
@@ -358,11 +406,18 @@ bool local_stations_find(int32_t freq_hz, local_station_t *out) {
             if (n < NEAR_MAX) tx[n++] = &here->tx[k];
         }
         if (!n) return false;
-        i = most_heard(here, tx, n, &out->field);
+        for (int k = 0; k < n; k++) {       /* those on the air now first */
+            const tx_t *t = tx[k];
+
+            if (!is_on(t->hours, lat_of(here, t), lon_of(here, t), now)) continue;
+            tx[k] = tx[on];
+            tx[on++] = t;
+        }
+        i = on ? most_heard(here, tx, on, &out->field) : -1;
+        if (i < 0) i = on < n ? most_heard(here, tx, n, &out->field) : -1;
         if (i < 0) continue;
-        snprintf(out->name, sizeof(out->name), "%s", tx[i]->name);
-        out->khz = tx[i]->khz;
-        out->strong = is_fm(out->khz) || out->field >= AM_STRONG;
+        fill_out(here, tx[i], out);
+        if (i >= on) out->strong = false;
         return true;
     }
 }

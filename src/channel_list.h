@@ -71,6 +71,8 @@ bool channels_add(const channel_t *c);
 /* The file read first, then the current settings at the end with that name (the HF Air Band and CB apps' Save): false
  * when either write fails, the list then as it was */
 bool channels_add_named(const char *name);
+/* The same for a station that is not tuned: on its frequency and in its mode, the rest as it is now (Broadcasts) */
+bool channels_add_station(const char *name, uint32_t freq, radio_mode_t mode);
 bool channels_delete(uint16_t i);                   /* the ones after it move up; saved */
 bool channels_set_name(uint16_t i, const char *name);   /* saved */
 bool channels_set_app(uint16_t i, const char *app);     /* saved; "" or NULL: no app */

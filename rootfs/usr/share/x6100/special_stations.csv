@@ -1,0 +1,146 @@
+# The Broadcasts app's Special list: number stations, military ones, markers, jammers, time signals and other odd
+# ones (src/special_stations.c). Schedules: the EiBi list (eibispace.de), broadcast.csv, which knows most of them; the
+# others' times and frequencies, and which of its lines are out of date, are of 30 December 2026, from what listeners
+# have published: priyom.org, ENIGMA 2000, the ITU's monitoring reports, NCDXF/IARU, shortwavedx.blogspot.com.
+#
+# A station: kind;name;its name in the EiBi list;mode;country;which of its lines there;what one hears
+#   name in the EiBi list: a * at the end = whatever begins so; empty: not in it
+#   country: ITU code; empty: as the first line says; -: not one country
+#   which lines: empty = all; =6925 =*@1100 only those on that frequency (kHz) or starting then (UTC); -8456@0315 not
+#     that one, -17378@0745/Fr not on that day; irr = no fixed times
+# Below it, +kHz;hours UTC;days;country;name;language;target;remarks;P;from;to: times the EiBi list does not have, in its
+# columns, "irr" for no fixed times. Such a line counts until the EiBi list has the station on that frequency then.
+# The ends of the hours are estimates for most number stations: the sources name the start.
+numbers;E07 numbers (Russian 7);E07 *;USB;;-*@1100 -*@1120 -*@1140 -*@1410 -*@1430 -*@1450;Calls an agent by 3 digits, then reads code groups in English; repeats 20 minutes later.
++18281;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0101;3101
++18364;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0102;2902
++18192;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0103;3103
++18273;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0104;3004
++17468;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0105;3105
++17453;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0106;3006
++19235;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0107;3107
++18241;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0108;3108
++18287;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0109;3009
++17456;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0110;3110
++17428;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0111;3011
++17469;1000-1020;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0112;3112
++17437;1020-1040;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0101;3101
++17451;1020-1040;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0102;2902
++16132;1020-1040;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0111;3011
++16217;1020-1040;Th,Sa;RUS;E07 numbers (Russian 7);E;;;1;0112;3112
+numbers;XPA2 spy data tones;E07 *;USB;;=*@1100 =*@1120 =*@1140;Once spoken numbers, now a tune-like run of 14 tones that carries the same kind of code.
+numbers;E11 numbers (Oblique);E11 *;USB;;-8456@0315 -11092@0315 -11581@0315 -14972@0315 -4909@0450 -5371@0450 -7469@0450 -23004@0600 -19515@0600 -7840@0645 -8091@0645 -9130@0715 -15720@0715 -10429@0715 -11104@0715 -18030@0715 -13908@0745 -14865@0745 -14940@0745 -17378@0745/Fr -17410@0745/Fr -15720@0745/Fr -6986@0820 -6807@0820 -14611@0820/Tu -19184@0820/Tu -17378@0820/Tu -11092@0900 -9052@0900 -11100@1045 -12089@1045 -4909@1530 -4505@1530 -5082@1530 -5779@1730 -7864@1730 -8088@1730 -4505@1910 -4181@1910 -4783@1910;Polish spy station: a call such as 640 oblique 00 means "nothing today"; ends with "out".
++8180;0720-0730;Th,Fr;POL;E11 numbers (Oblique);E;;;1;0111;2902
++8423;0720-0730;Th,Fr;POL;E11 numbers (Oblique);E;;;1;0103;3004
++8423;0720-0730;Th,Fr;POL;E11 numbers (Oblique);E;;;1;0109;3110
++7984;0720-0730;Th,Fr;POL;E11 numbers (Oblique);E;;;1;0105;3108
++15915;0900-0910;Mo,We;POL;E11 numbers (Oblique);E;;;1;0111;2902
++11116;0900-0910;Mo,We;POL;E11 numbers (Oblique);E;;;1;0105;3108
++14611;0930-0940;Tu;POL;E11 numbers (Oblique);E;;;1;0111;2902
++19184;0930-0940;Tu;POL;E11 numbers (Oblique);E;;;1;0103;3004
++19184;0930-0940;Tu;POL;E11 numbers (Oblique);E;;;1;0109;3110
++17378;0930-0940;Tu;POL;E11 numbers (Oblique);E;;;1;0105;3108
++14410;1045-1055;Mo,We;POL;E11 numbers (Oblique);E;;;1;0111;2902
++10210;1045-1055;Mo,We;POL;E11 numbers (Oblique);E;;;1;0105;3108
++4505;1610-1620;We,Sa;POL;E11 numbers (Oblique);E;;;1;0111;2902
++4181;1610-1620;We,Sa;POL;E11 numbers (Oblique);E;;;1;0103;3004
++4181;1610-1620;We,Sa;POL;E11 numbers (Oblique);E;;;1;0109;3110
++4783;1610-1620;We,Sa;POL;E11 numbers (Oblique);E;;;1;0105;3108
++4909;1645-1655;Sa,Su;POL;E11 numbers (Oblique);E;;;1;0111;2902
++4505;1645-1655;Sa;POL;E11 numbers (Oblique);E;;;1;0103;3004
++4505;1645-1655;Sa;POL;E11 numbers (Oblique);E;;;1;0109;3110
++5082;1645-1655;Sa,Su;POL;E11 numbers (Oblique);E;;;1;0105;3108
+numbers;S11a numbers (Cherta);S11a *;USB;;-6252@0915/Fr -6480@0915/Fr -6814@0915/Fr -23486@0725 -21854@0725 -20905@0725;The Russian-speaking twin of E11, also from Warsaw; the dash is read as "cherta".
++6252;1040-1050;Fr;POL;S11a numbers (Cherta);R;;;1;0111;2902
++6480;1040-1050;Fr;POL;S11a numbers (Cherta);R;;;1;0103;3004
++6480;1040-1050;Fr;POL;S11a numbers (Cherta);R;;;1;0109;3110
++6814;1040-1050;Fr;POL;S11a numbers (Cherta);R;;;1;0105;3108
+numbers;S06 numbers (Russian man);S06 *;USB;;-*@1900 -*@2000 -*@2100;A man reads number groups in Russian on weekday nights, sent from Chita for the Far East.
+numbers;V07 numbers (Spanish);V07 *;USB;;;A woman reads numbers in Spanish on Sundays, although the sender is in eastern Russia.
+numbers;New Star numbers (V13);Star-Star*;USB;;-8300@0000 -8300@0100 -13974@0200 -8169@0300 -13974@0300 -9276@0800 -13974@1100 -19052@1100 -19052@1300 -8300@1500;Music, then a lady reads 4-digit groups in Chinese: Taiwan calling its agents in China.
+numbers;M01 numbers in Morse;;CW;;;Hand-sent Morse from Russia: a call, then always 30 groups of 5 digits, each sent twice.
++5465;0700-0715;Su;RUS;M01 numbers in Morse;-CW;;;1;0111;2902
++6510;0700-0715;Su;RUS;M01 numbers in Morse;-CW;;;1;0103;3004
++6510;0700-0715;Su;RUS;M01 numbers in Morse;-CW;;;1;0109;3110
++6780;0700-0715;Su;RUS;M01 numbers in Morse;-CW;;;1;0105;3108
++5810;1500-1515;Sa;RUS;M01 numbers in Morse;-CW;;;1;0111;2902
++6260;1500-1515;Sa;RUS;M01 numbers in Morse;-CW;;;1;0103;3004
++6260;1500-1515;Sa;RUS;M01 numbers in Morse;-CW;;;1;0109;3110
++6435;1500-1515;Sa;RUS;M01 numbers in Morse;-CW;;;1;0105;3108
++5320;1800-1815;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0111;2902
++5475;1800-1815;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0103;3004
++5475;1800-1815;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0109;3110
++5280;1800-1815;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0105;3108
++4490;2000-2015;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0111;2902
++5020;2000-2015;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0103;3004
++5020;2000-2015;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0109;3110
++4903;2000-2015;Tu,Th;RUS;M01 numbers in Morse;-CW;;;1;0105;3108
+numbers;M12 fast Morse numbers;;CW;;;Machine-fast Morse numbers from Russia; the message comes back twice at 20 minute steps.
++11564;1900-1920;Th,Sa;RUS;M12 fast Morse numbers;-CW;;;1;;
++10487;1920-1940;Th,Sa;RUS;M12 fast Morse numbers;-CW;;;1;;
++9319;1940-2000;Th,Sa;RUS;M12 fast Morse numbers;-CW;;;1;;
+numbers;VC05 Chinese time caller;;USB;;;A voice calls four signs for minutes, tells the Beijing time and says "nothing, out".
++5449;0900-0905;;CHN;VC05 Chinese time caller;M;;;1;;
+numbers;HM01 numbers (Cuba);;AM;;;Cuban spy station: a Spanish voice reads 5-digit numbers, mixed with bursts of data tones.
++10860;0000-2400;irr;CUB;HM01 numbers (Cuba);S;;;1;;
++13435;0000-2400;irr;CUB;HM01 numbers (Cuba);S;;;1;;
++10345;0000-2400;irr;CUB;HM01 numbers (Cuba);S;;;1;;
++11635;0000-2400;irr;CUB;HM01 numbers (Cuba);S;;;1;;
++11435;0000-2400;irr;CUB;HM01 numbers (Cuba);S;;;1;;
++11530;0000-2400;irr;CUB;HM01 numbers (Cuba);S;;;1;;
+military;4XZ Israeli Navy;4XZ *;CW;;;One of the last navies on Morse: "VVV DE 4XZ", then messages in groups of five letters.
+military;US Air Force HFGCS;US Air Force M*;USB;;;Coded orders to bombers, read letter by letter; at times "Skyking". 11175 by day.
+military;Russian Air Transport;AF Transport *;USB;;;Ground stations with code names such as Korsar talk to Russian military cargo planes.
+military;FAV22 French Army Morse;;CW;;;French Army code practice, nearly non-stop: five-character groups at many speeds.
++3881;0000-2400;;F;FAV22 French Army Morse;-CW;;;1;;
++6825;0000-2400;;F;FAV22 French Army Morse;-CW;;;1;;
+military;FAV22 Morse lesson;;CW;;;The day's Morse lesson of the French Army, in code and plain French; also on 3881.
++6825;1230-1305;Mo-Fr;F;FAV22 Morse lesson;-CW;;;1;2810;2703
++6825;1130-1205;Mo-Fr;F;FAV22 Morse lesson;-CW;;;1;2803;2710
+military;UM04 Bulgarian Morse;;CW;;;Tones, then a table of figures keyed by hand and sent twice; may start a little late.
++4735;0800-0815;;BUL;UM04 Bulgarian Morse;-CW;;;1;2810;2703
++4735;0700-0715;;BUL;UM04 Bulgarian Morse;-CW;;;1;2803;2710
+military;FGKT patriotic songs;;USB;;;Russian code message; odd UTC hours bring a patriotic song. Real army or prank? Unproven.
++5400;1745-1755;;RUS;FGKT patriotic songs;R;;;1;;
+military;XSL Japanese slot machine;;USB;;;Data of the Japanese Navy; when idle it jingles like a one-armed bandit.
++6445.1;0000-2400;;J;XSL Japanese slot machine;-TY;;;1;;
++4291;0000-2400;;J;XSL Japanese slot machine;-TY;;;1;;
+marker;The Buzzer (UVB-76);The Buzzer*;USB;;;A buzz day and night for decades; now and then a voice reads a coded order in Russian.
+marker;The Pip;The Pip*;USB;;;Short pips all day long, from Rostov; sometimes a Russian voice breaks in with a code.
+marker;The Squeaky Wheel;The Squeaky Wheel*;USB;;;Named after its old squeak, now a low pip; holds the channel for Russian coded orders.
+marker;Russian letter beacons;Channel Marker *;CW;;=5153.7 =7038.7 =7508.7 =10871.7 =13527.7 =16331.7 =20047.7;One Morse letter for ever: D Sevastopol, P Kaliningrad, S Severomorsk, C Moscow.
+marker;T Marker;;USB;;;Endless dashes, like the letter T, hold this channel for coded orders in Russian.
++4325;0000-2400;;RUS;T Marker;R;;;1;;
+jammer;China jammer (Firedrake);CNR1 Jammer*;AM;;=9155 =13805 =15360 =15410 =15610 =16100 =18950;Radio used as a weapon: Chinese radio or loud music laid over stations Beijing dislikes.
+jammer;Noise jammers;Noise Jammer*;AM;-;;A plain roar of noise on a foreign station: North Korea on 6015, Ethiopia further up.
+time;RWM Moscow time signal;RWM *;CW;;;Pure seconds from Moscow, no speech; Morse callsign at 9 and 39 minutes past the hour.
+time;WWV Colorado time signal;WWV *;AM;;;Atomic clock you can hear: ticks and, every minute, a man who gives the time in UTC.
+time;WWVH Hawaii time signal;WWVH *;AM;;;Shares its channels with WWV; a woman speaks just before the man. A test of good hearing.
+time;BPM Xian time signal;BPM *;AM;;;Chinese clock ticks under WWV on the same channels; listen when the USA is fading.
+time;MIKES Finland time signal;MIKES *;AM;;;A tiny Finnish time sender on 25 MHz; if you hear it, the band is wide open.
+time;OK0EPB pendulum clock;OK0EPB *;CW;;;A real pendulum in a Czech clock keys this small transmitter with every swing.
+other;Shiokaze (Sea Breeze);Shiokaze*;AM;;;From Japan to people abducted to North Korea; moves about to escape the jammers.
+other;Furusato no Kaze;Furusato no Kaze*;AM;;;"Wind of Home": Japan's government speaks to its citizens abducted to North Korea.
+other;Nippon no Kaze;Nippon no Kaze*;AM;;;"Wind of Japan": the same Japanese abduction appeal, told in Korean to North Koreans.
+other;Free North Korea Radio;Free North Korea R*;AM;;;Run by people who fled North Korea; sent home by way of a transmitter in Uzbekistan.
+other;Voice of Tibet;Voice of Tibet*;AM;;;Exile radio on odd frequencies: it hops by a few kHz to slip away from China's jammers.
+other;Radio Mojahedin;Radio Mojahedin*;AM;;;Iranian exile opposition on three channels at once; the transmitter site is not known.
+other;Radio Barandazi;Radio Barandazi*;AM;;;Its Persian name means "overthrow": aimed at Iran twice a week from an unknown site.
+other;Radio Republica;Radio Republica*;AM;;;Cuban exiles speak to the island by night, over a transmitter in the middle of France.
+other;Scandinavian Weekend Radio;Scandinavian Weekend R*;AM;;;Finnish hobby station: small power, on the air only for the first Saturday of the month.
+other;N. American pirates;Various pirates*;AM;;=6925;Unlicensed hobby radio from the USA, any night and most at weekends; try AM, then USB.
+other;World beacon chain (IBP);;CW;-;;Up to 18 beacons round the world take turns, each dropping from 100 W to 0.1 W.
++14100;0000-2400;;XUU;World beacon chain (IBP);-CW;;;1;;
++18110;0000-2400;;XUU;World beacon chain (IBP);-CW;;;1;;
++21150;0000-2400;;XUU;World beacon chain (IBP);-CW;;;1;;
++24930;0000-2400;;XUU;World beacon chain (IBP);-CW;;;1;;
++28200;0000-2400;;XUU;World beacon chain (IBP);-CW;;;1;;
+other;Merseyland Alternative R.;;AM;;;Free radio from the north-west of England, heard on many days; also try 6335.
++6262.5;0000-2400;irr;G;Merseyland Alternative R.;E;;;1;;
+other;European pirates 48 m;;AM;-;;Unlicensed weekend stations with music and greetings; tune slowly from 6200 to 6340.
++6290;0000-2400;irr;XUU;European pirates 48 m;;;;1;;
+other;Dutch pirates, medium wave;;AM;;;Unlicensed Dutch stations just above the medium wave band, most evenings, often strong.
++1620;0000-2400;irr;HOL;Dutch pirates, medium wave;NL;;;1;;
++1629;0000-2400;irr;HOL;Dutch pirates, medium wave;NL;;;1;;
++1611;0000-2400;irr;HOL;Dutch pirates, medium wave;NL;;;1;;
++1638;0000-2400;irr;HOL;Dutch pirates, medium wave;NL;;;1;;
