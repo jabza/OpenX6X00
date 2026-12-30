@@ -37,8 +37,10 @@ colours Strength in that one colour by brightness, instead of blue to red) and
 `d3_trace` (the newest trace). The screensaver's characters fall behind the 3D
 waterfall's traces and behind the spectrum, a few at a time and very faint, in
 `saver`; in TX the spectrum's in `tx`, more of them and faster. Nothing else
-moves by itself. A file on base `Matrix` with other colours for these roles
-gets all of it in its own colours.
+moves by itself. The passband's shade is `focus`. A switch that is on has a
+bright track and a dark knob, one that is off a dark track and a pale knob, and
+the frame alone says it has the focus. A file on base `Matrix` with other
+colours for these roles gets all of it in its own colours.
 
 ## File format
 
