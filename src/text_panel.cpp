@@ -27,6 +27,9 @@ extern "C" {
     #include "freq_strip.h"
     #include "screen_main.h"
     #include "matrix_code.h"
+    #include "app_window.h"
+    #include "cw_box.h"
+    #include "glass_over.h"
 }
 
 /* The decoder text over the waterfall (CW decoder, RTTY, NavTex): a label of the last lines,
@@ -60,9 +63,18 @@ static radio_mode_t prev_mode;      /* CW-R kept as CW: switching between them k
 static bool         full;           /* over the whole screen (panel_set_full(), #352) */
 static uint32_t     full_index;     /* its place among the screen's children, for the way back */
 
+/* CW's box: there only with something to read, and not while the dial turns (cw_box.h). Not drawn then, the object
+ * itself stays shown: the decoder is on, and its text goes on. RTTY keeps its box, the tuning scope is in it */
+static cw_box_t     box;
+static bool         away;           /* not drawn now */
+static lv_timer_t  *box_timer;
+static bool         tuned;          /* the dial turned since the last text, which came at text_freq */
+static int32_t      text_freq;
+
 static void mode_cb(Subject *subj, void *user_data);
 static void dim_on_tuning(Subject *subj, void *user_data);
 static void fade_to(void *var, int32_t opa);
+static void fade(lv_opa_t from, lv_opa_t to, uint32_t delay, lv_anim_ready_cb_t then);
 static bool too_wide();
 
 /* RTTY tuning scope, bottom right of the panel: mark filter on X, space on Y. Tuned, two
@@ -376,8 +388,56 @@ static void add(const char *text, bool mine) {
     show();
 }
 
+static bool in_cw() {
+    radio_mode_t mode = (radio_mode_t)cfg_sm.cp_cur_mode.get();
+
+    return mode == radio_mode_cw || mode == radio_mode_cwr;
+}
+
+/* The knob labels are where the box is; none over a window */
+static void knobs_follow() {
+    knobs_display(away && !dialog_is_run());
+}
+
+/* The box as it is to be now. The object's opacity 0: LVGL leaves it out whole, no layer made; it comes back by its
+ * parts' (fade_to()) */
+static void box_update() {
+    bool want = in_cw() && !full && !box.live;
+
+    if (want == away || lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return;
+    away = want;
+    lv_anim_del(obj, fade_to);
+    if (away) {
+        lv_obj_set_style_opa_layered(obj, LV_OPA_TRANSP, 0);
+    } else {
+        fade_to(obj, LV_OPA_TRANSP);
+        lv_obj_remove_local_style_prop(obj, LV_STYLE_OPA_LAYERED, 0);
+        fade(LV_OPA_TRANSP, LV_OPA_COVER, 0, NULL);
+    }
+    knobs_follow();
+}
+
+static void box_tick(lv_timer_t *t) {
+    if (!cw_box_tick(&box, lv_tick_get())) lv_timer_pause(t);
+    box_update();
+}
+
 static void add_text(void *arg) {
-    add((const char *)arg, false);
+    const char *text = (const char *)arg;
+
+    if (in_cw()) {
+        if (!cw_box_text(&box, text, lv_tick_get()) && !full) return;
+        /* After the dial turned: another station's on a line of its own, the same one's a word of its own */
+        if (tuned && buf_write > buf && buf_write[-1] != '\n') {
+            if (abs(cfg_sm.cp_fg_freq.get() - text_freq) > 200) add("\n", false);
+            else if (buf_write[-1] != ' ' && *text != ' ') add(" ", false);
+        }
+        tuned     = false;
+        text_freq = cfg_sm.cp_fg_freq.get();
+        lv_timer_resume(box_timer);
+    }
+    add(text, false);
+    box_update();
 }
 
 static void add_tx_text(void *arg) {
@@ -432,7 +492,7 @@ static void glass_cb(lv_event_t *e) {
             lv_color_t c;
 
             c.full = from[x];
-            to[x] = lv_color_mix(c, to[x], glass_opa);
+            to[x] = glass_over(c, to[x], glass_opa);
         }
     }
 }
@@ -468,6 +528,9 @@ lv_obj_t *panel_init(lv_obj_t *parent) {
     lv_anim_set_var(&dim_anim, obj);
     lv_anim_set_exec_cb(&dim_anim, fade_to);
     lv_anim_set_time(&dim_anim, 200);
+    if (!box_timer) box_timer = lv_timer_create(box_tick, 200, NULL);   /* not again on a theme change */
+    away      = false;      /* the object is a new one */
+    glass_opa = LV_OPA_COVER;
 
     /* Shown by the mode and the CW decoder switch; the font follows Settings */
     prev_mode = (radio_mode_t)cfg_sm.cp_cur_mode.get();
@@ -543,6 +606,7 @@ void panel_set_full(bool on, lv_coord_t y, lv_coord_t h) {
         lv_obj_remove_local_style_prop(obj, LV_STYLE_Y, 0);
         lv_obj_remove_local_style_prop(obj, LV_STYLE_HEIGHT, 0);
     }
+    box_update();           /* over the whole screen it stays, whatever it has to read */
     text_size_cb(NULL, NULL);
     panel_info_place();     /* CW's speed over the panel, also where the frequency strip has it otherwise */
 }
@@ -623,10 +687,11 @@ void panel_update_visibility(bool clear) {
 
     if (on && lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) {
         lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-        knobs_display(false);
+        knobs_follow();
     } else if (!on) {
         panel_hide();
     }
+    box_update();
     /* Switching off the decoder drops its suggestion. MSG only hides the
      * panel (panel_hide), so its macros keep the call the operator saw. */
     if (clear) clear_text();
@@ -674,10 +739,15 @@ static void fade_back(lv_anim_t *a) {
     fade(LV_OPA_40, LV_OPA_COVER, 200, NULL);
 }
 
-/* Tuning: the text fades to 40% (it was decoded on another frequency), and back once the
+/* Tuning: CW's box goes (cw_box.h; also one that is not shown yet: the dial may be on its way into the CW part).
+ * RTTY's text, and CW's over the whole screen, fades to 40% (it was decoded on another frequency), and back once the
  * knob rests; each step starts the fade again from where it is */
 static void dim_on_tuning(Subject *subj, void *user_data) {
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return;
+    cw_box_tuned(&box, lv_tick_get());
+    tuned = true;
+    lv_timer_resume(box_timer);
+    box_update();
+    if (away || lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return;
     lv_anim_del(obj, fade_to);
     fade(lv_obj_get_style_text_opa(obj, 0), LV_OPA_40, 0, fade_back);
 }
