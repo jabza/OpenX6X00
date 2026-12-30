@@ -249,12 +249,21 @@ typedef struct {
     uint8_t args[1500];
 } frame_t;
 
-static void set_vfo(void *arg) {
-    if (!arg) {
-        LV_LOG_ERROR("arg is NULL");
-    }
-    radio_vfo_t vfo = *(radio_vfo_t *)arg;
-    cfg_sm.p_band_current_vfo.set(vfo);
+/* VFO A or B in use, as the VFO key does it: the band follows. Set alone, the band stayed the other VFO's until the next
+ * tuning step, and the mode changed then. The mode the program gave that VFO stays, not the one its band had last */
+static void select_vfo(radio_vfo_t vfo) {
+    if (cfg_sm.p_band_current_vfo.get() == vfo) return;
+
+    int32_t mode = (vfo == RADIO_VFO_A ? cfg_sm.p_band_vfoa_mode : cfg_sm.p_band_vfob_mode).get();
+
+    cfg_sm.vfo_toggle();
+    if (!cfg_sm.p_indep_vfo.get() && cfg_sm.cp_cur_mode.get() != mode) cfg_sm.cp_cur_mode.set(mode);
+}
+
+/* The CI-V modes the radio has: RTTY and RTTY-R are answered NG, not OK with some other mode set */
+static bool ci_mode_known(uint8_t mode) {
+    return mode == M_LSB || mode == M_USB || mode == M_AM || mode == M_CW || mode == M_NFM || mode == M_WFM ||
+           mode == M_CWR;
 }
 
 static radio_mode_t ci_mode_2_x_mode(uint8_t mode, bool data_mode=false) {
@@ -283,7 +292,7 @@ static radio_mode_t ci_mode_2_x_mode(uint8_t mode, bool data_mode=false) {
             r_mode = radio_mode_cwr;
             break;
         default:
-            break;
+            return (radio_mode_t)cfg_sm.cp_cur_mode.get();
     }
     return r_mode;
 }
@@ -511,7 +520,9 @@ static Frame *process_req(const Frame *req) {
             break;
 
         case C_SET_MODE:
-            if ((data_size >= 1) && (data_size <= 2)) {
+            if (data_size >= 1 && data_size <= 2 && !ci_mode_known(req->data[0])) {
+                resp->set_code(CODE_NG);
+            } else if ((data_size >= 1) && (data_size <= 2)) {
                 cfg_sm.cp_cur_mode.set(ci_mode_2_x_mode(req->data[0]));
                 if (data_size == 2) {
                     // filter selector -> req->data[1]
@@ -524,32 +535,19 @@ static Frame *process_req(const Frame *req) {
 
         case C_SET_VFO:
             if (data_size == 1) {
-                radio_vfo_t new_vfo;
                 switch (req->data[0]) {
                     case S_VFOA:
-                        if (cur_vfo != RADIO_VFO_A) {
-                            new_vfo = RADIO_VFO_A;
-                            cfg_sm.p_band_current_vfo.set(new_vfo);
-                        }
-
+                        select_vfo(RADIO_VFO_A);
                         resp->set_code(CODE_OK);
                         break;
 
                     case S_VFOB:
-                        if (cur_vfo != RADIO_VFO_B) {
-                            new_vfo = RADIO_VFO_B;
-                            cfg_sm.p_band_current_vfo.set(new_vfo);
-                        }
+                        select_vfo(RADIO_VFO_B);
                         resp->set_code(CODE_OK);
                         break;
 
                     case S_XCHNG:
-                        if (cur_vfo == RADIO_VFO_A) {
-                            new_vfo = RADIO_VFO_B;
-                        } else {
-                            new_vfo = RADIO_VFO_A;
-                        }
-                        cfg_sm.p_band_current_vfo.set(new_vfo);
+                        select_vfo(cur_vfo == RADIO_VFO_A ? RADIO_VFO_B : RADIO_VFO_A);
                         resp->set_code(CODE_OK);
                         break;
 
@@ -574,8 +572,8 @@ static Frame *process_req(const Frame *req) {
             if (data_size == 0) {
                 resp->set_payload_len(2);
                 resp->data[0] = cfg_sm.p_band_split.get();
-            } else if (data_size == 1) {
-                cfg_sm.p_band_split.set(req->data[0]);
+            } else if (data_size == 1 && (req->data[0] <= 0x01 || req->data[0] == 0x10)) {
+                cfg_sm.p_band_split.set(req->data[0] == 0x01);      /* 10: simplex */
                 resp->set_code(CODE_OK);
             } else {
                 set_unsupported(req, resp);
@@ -616,6 +614,9 @@ static Frame *process_req(const Frame *req) {
                             to_bcd_be(&resp->data[1], cfg_sm.p_volume.get() * 255 / BOARD_VOL_MAX, 3);
                         } else if (data_size == 3) {
                             cfg_sm.p_volume.set(from_bcd_be(&req->data[1], 3) * BOARD_VOL_MAX / 255);
+                            resp->set_code(CODE_OK);
+                        } else {
+                            set_unsupported(req, resp);
                         }
                         break;
                     case 0x02:
@@ -625,6 +626,9 @@ static Frame *process_req(const Frame *req) {
                             to_bcd_be(&resp->data[1], cfg_sm.p_rfgain.get() * 255 / 100, 3);
                         } else if (data_size == 3) {
                             cfg_sm.p_rfgain.set(from_bcd_be(&req->data[1], 3) * 100 / 255);
+                            resp->set_code(CODE_OK);
+                        } else {
+                            set_unsupported(req, resp);
                         }
                         break;
                     case 0x03:
@@ -634,6 +638,9 @@ static Frame *process_req(const Frame *req) {
                             to_bcd_be(&resp->data[1], cfg_sm.p_squelch.get() * 255 / 100, 3);
                         } else if (data_size == 3) {
                             cfg_sm.p_squelch.set(from_bcd_be(&req->data[1], 3) * 100 / 255);
+                            resp->set_code(CODE_OK);
+                        } else {
+                            set_unsupported(req, resp);
                         }
                         break;
                     case 0x09:
@@ -643,6 +650,9 @@ static Frame *process_req(const Frame *req) {
                             to_bcd_be(&resp->data[1], x_cw_pitch_2_ci(cfg_sm.p_key_tone.get()), 3);
                         } else if (data_size == 3) {
                             cfg_sm.p_key_tone.set(ci_cw_pitch_2_x(from_bcd_be(&req->data[1], 3)));
+                            resp->set_code(CODE_OK);
+                        } else {
+                            set_unsupported(req, resp);
                         }
                         break;
                     case 0x0a:
@@ -654,6 +664,9 @@ static Frame *process_req(const Frame *req) {
                             float pwr = from_bcd_be(&req->data[1], 3) * 10.0f / 255.0f;
                             pwr = LV_MIN(pwr, 10.0f);
                             cfg_sm.p_pwr.set(pwr);
+                            resp->set_code(CODE_OK);
+                        } else {
+                            set_unsupported(req, resp);
                         }
                         break;
                     case 0x15:
@@ -937,6 +950,10 @@ static Frame *process_req(const Frame *req) {
                         data_mode = req->data[2];
                     case 2:
                         // Write command
+                        if (!ci_mode_known(req->data[1])) {
+                            resp->set_code(CODE_NG);
+                            break;
+                        }
                         new_mode = ci_mode_2_x_mode(req->data[1], data_mode);
                         mode_par->set(new_mode);
                         resp->set_code(CODE_OK);

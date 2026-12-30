@@ -20,7 +20,9 @@ struct Settings {
         p_band_vfob_mode, p_key_tone, p_mode_freq_step, p_mode_zoom, p_moni, p_nb, p_nr, p_rfgain, p_rit, p_squelch,
         p_volume, p_xit;
     Parameter<float> p_pwr;
+    Parameter<int32_t> p_indep_vfo;
     void cfg_band_vfo_copy() {}
+    void vfo_toggle() { p_band_current_vfo.set(!p_band_current_vfo.get()); }
 };
 
 inline Settings cfg_sm;

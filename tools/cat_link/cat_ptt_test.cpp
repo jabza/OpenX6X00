@@ -122,6 +122,40 @@ int main() {
     request("text on the line", get, off, false);
     request("unknown state", {0x1C, 0, 2}, ng, false);
     request("trailing data", {0x1C, 0, 1, 'X'}, ng, false);
+
+    /* The other setters: OK for what was set, NG for what the radio does not have, which changes nothing */
+    auto is = [](const char *what, int32_t got, int32_t want) {
+        if (got == want) return;
+        printf("FAIL %s: %d, not %d\n", what, (int)got, (int)want);
+        failed++;
+    };
+    request("mode RTTY", {0x06, 4}, ng, false);
+    request("mode RTTY-R by 26", {0x26, 0, 8}, ng, false);
+    is("mode after RTTY", cfg_sm.cp_cur_mode.get(), radio_mode_usb_dig);
+    request("mode CW", {0x06, 3, 1}, ok, false);
+    is("mode CW", cfg_sm.cp_cur_mode.get(), radio_mode_cw);
+    request("volume", {0x14, 1, 1, 0x28}, ok, false);
+    request("RF gain", {0x14, 2, 2, 0x55}, ok, false);
+    is("RF gain", cfg_sm.p_rfgain.get(), 100);
+    request("squelch", {0x14, 3, 0, 0}, ok, false);
+    request("CW pitch", {0x14, 9, 1, 0x28}, ok, false);
+    request("power", {0x14, 0x0A, 2, 0x55}, ok, false);
+    request("power, a byte short", {0x14, 0x0A, 2}, ng, false);
+    is("power", (int32_t)cfg_sm.p_pwr.get(), 10);
+    request("split on", {0x0F, 1}, ok, false);
+    is("split on", cfg_sm.p_band_split.get(), 1);
+    request("DUP+", {0x0F, 0x12}, ng, false);
+    is("split after DUP+", cfg_sm.p_band_split.get(), 1);
+    request("simplex", {0x0F, 0x10}, ok, false);
+    is("split after simplex", cfg_sm.p_band_split.get(), 0);
+    cfg_sm.p_band_vfob_mode.set(radio_mode_lsb);
+    request("VFO B", {0x07, 1}, ok, false);
+    is("VFO B", cfg_sm.p_band_current_vfo.get(), RADIO_VFO_B);
+    is("the mode given to VFO B before", cfg_sm.cp_cur_mode.get(), radio_mode_lsb);
+    request("VFO B again", {0x07, 1}, ok, false);
+    is("VFO B again", cfg_sm.p_band_current_vfo.get(), RADIO_VFO_B);
+    request("VFOs swapped", {0x07, 0xB0}, ok, false);
+    is("VFOs swapped", cfg_sm.p_band_current_vfo.get(), RADIO_VFO_A);
     if (presses != 3 || releases != 3) {
         printf("FAIL %d presses and %d releases\n", presses, releases);
         failed++;
