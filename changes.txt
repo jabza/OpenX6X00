@@ -9,3 +9,5 @@ matrix-theme
 filter-presets
 bug-fixes
 fm-am-stations
+
+mcp-server
