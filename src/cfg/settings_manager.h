@@ -314,6 +314,9 @@ class SettingsManager {
     // (FILTER_SHADE_PASSBAND, FILTER_SHADE_OUTSIDE in filter_shade.h)
     Parameter<int32_t> p_filter_shade_where{"filter_shade_where", 0, 0, 1,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // The VFO line on the spectrum and the waterfall: 0 1 px wide, 1 3 px (as it was), 2 5 px (theme_vfo_line_w())
+    Parameter<int32_t> p_vfo_line_width{"vfo_line_width", 1, 0, 2,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
     // Spectrum trace and fill: 0xRRGGBB, -1 the theme's (the fill: as the trace)
     Parameter<int32_t> p_spectrum_line_color{"spectrum_line_color", -1, -1, 0xffffff,
         StorageType::GLOBAL, pending_writes_, &global_params_};

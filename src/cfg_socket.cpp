@@ -134,6 +134,7 @@ static const struct {
     {"filter_color", &cfg_sm.p_filter_color, 0, 8},
     {"filter_shade", &cfg_sm.p_filter_shade, 0, 4},
     {"filter_shade_where", &cfg_sm.p_filter_shade_where, 0, 1},
+    {"vfo_line_width", &cfg_sm.p_vfo_line_width, 0, 2},
     {"spectrum_line_color", &cfg_sm.p_spectrum_line_color, -1, 0xffffff},
     {"spectrum_fill_color", &cfg_sm.p_spectrum_fill_color, -1, 0xffffff},
     {"spectrum_fill_gradient", &cfg_sm.p_spectrum_fill_gradient, 0, 1},

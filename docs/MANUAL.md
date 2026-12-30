@@ -588,7 +588,7 @@ press time counted as held: a tap of F1 did its long action (#233).
 |---|---|
 | Quick | none, screenshot, RX recorder on/off, screen rec on/off, mute, speech mode, Charger Off/On/Shadow (the [Charger](#general-tab) setting to its next state, shown on the screen, #276), frequency lock on/off, step up, step down, WF mode, WF 3D on/off, WF full screen on/off (the waterfall over the whole screen, and back: see [Waterfall](#waterfall)), CW decoder on/off, CW ZAP (in CW and CW-R, the dial onto the signal the CW Tuner hears, as the CW 1:2 ZAP button; up to v0.3.9 neither was a key action, #196), SWL panel (as the X6100 hand mic's GENE: the broadcast stations on the air within 2 kHz, again the next one), SWL: save channel (as its NW: the station shown saved as a channel; up to v0.3.11 neither was a key action, so an X6200 could not open the panel, #155), Save channel (the same with the name asked first: see [Channels](#channels); FST held unless changed), ATT on/off, PRE on/off, tuner on/off, tuner tune (transmits a carrier), TUNE ext. tuner on/off (a carrier for a tuner at the antenna, see [TUNE for an external tuner](#tune-for-an-external-tuner)) |
 | Digital modes | RTTY, FT8, WSPR, JS8, SSTV, WeFax, NavTex, RADE |
-| Tools | Cluster, xOTA Hunter, CW Trainer, CW Keyboard, CW Console, Mail, Field Ops, Bands, Propagation, Channels, SWL list, Scanner, Internet radio, Zello, SVXConnect, AllStarLink, EchoLink, DMR, D-Star/Fusion, HFDL, Flights, HF Air Band, CB, Weather, RX recorder, SWR Scan, GPS / Clock, QTH grid, Settings |
+| Tools | Cluster, xOTA Hunter, CW Trainer, CW Keyboard, CW Console, Mail, Field Ops, Bands, Propagation, Channels, SWL list, Scanner, Internet radio, Zello, SVXConnect, AllStarLink, EchoLink, DMR, D-Star/Fusion, HFDL, Flights, HF Air Band, CB, Broadcasts, Weather, RX recorder, SWR Scan, GPS / Clock, QTH grid, Settings |
 
 The hand mic F1 and F2 keys (and the H-22's F3 on the X6200), short and long
 press, are set in the same tab, from the quick actions (all but the
@@ -1805,7 +1805,7 @@ Where: Settings > Display > WATERFALL.
 | Cursor | off by default; the dial moves the VFO line and where you listen, and the radio's oscillator stays where it is (below). Shown only on an X6100 whose base has an IF shift: 1.1.9 or later, or the patched base from r8 on |
 | Auto level, offset | the levels follow the noise floor; the offset makes it darker or brighter |
 | Min / max | the manual levels, used when auto level is off |
-| Line, zoom | The line marks the VFO: 3 px wide on the waterfall as on the spectrum, at any zoom, and 1 px on both in CW and CW-R, where the signal tuned in is under it (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
+| Line, zoom | The line marks the VFO: as wide on the waterfall as on the spectrum, at any zoom (3 px, or what [VFO line width](#waterfall) under MAIN SCREEN says), and 1 px on both in CW and CW-R, where the signal tuned in is under it (the spectrum had none in CW, and the waterfall's grew to 7 px with the zoom). With zoom off, the waterfall stays at 100 kHz for narrower spectrum views. It follows 192 and 384 kHz on the X6200. |
 | Smooth scroll | scrolls by pixels instead of lines |
 | Speed | 3 = 15 lines/s (default), 4 = 20, 5 = 30; 2 = 7.5 and 1 = 5 average the frames into a line: less noise and less CPU |
 | 3D | the last 6 seconds as traces one behind the other, the newest in front (below); on by default, off for the flat waterfall; off and greyed under Amber Trey, which draws no 3D |
@@ -1960,6 +1960,7 @@ Over the waterfall. Where: Settings > Display > MAIN SCREEN.
 | Memory channels | mark saved [channels](#channels) by name on the waterfall and spectrum (off by default) |
 | Cluster spots | the DX cluster calls at their frequencies (see [DX Cluster](#dx-cluster)) |
 | Cluster column | the spot list in a box on the right |
+| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. In CW and CW-R it is 1 px whatever is chosen, and the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
 
 **Custom markers**
 
@@ -2499,7 +2500,7 @@ Per band S-meter cal: see [S-meter](#s-meter). TCI SERVER: see
 | BACKLIGHT | Timeout (0 off), Brightness (see below), buttons brightness (Always Off, Always On, Temporarily On), Screensaver (None, Matrix rain), Screensaver (min) (with a screensaver: 1-120 minutes without use), Rain speed (Normal, Slow, Very slow), Screen off (min) (minutes without use, 0 never; the key that wakes it does nothing else), Screen always off (the screen stays dark for a radio run from the VFO-Knob or a browser, no screensaver; POWER shows it for the blank time, a minute at least); see [Screensaver](#screensaver); Panel stripes fix (off by default; see [Panel stripes fix](#panel-stripes-fix)) |
 | SPECTRUM | Spectrum; with it on Fill, Peaks, Fill gradient, Fill by level, Filter colour, Filter shade, Shaded part, Height (see [Waterfall](#waterfall)) |
 | WATERFALL | see [Waterfall](#waterfall) |
-| MAIN SCREEN | Band plan, Calling marks, Custom markers, Edit markers, Hold VOL to mark, Memory channels, Cluster spots, Cluster column, Broadcast names, S-meter type, S-meter colours, Needle lamp, Birdies (see [Birdie Cal](#birdie-cal)), Zoom and step per mode, Step per zoom, Tuning steps from, to (see [Waterfall](#waterfall)), Power display (% + time, Volts, Alternate, % + V; see [battery time](#battery-time)), Low external voltage (Off by default), Callsign (see below), CW tune and WPM (Spectrum, Frequency strip), [CW bar position](#cw-decoder) (Top, Middle, Bottom) |
+| MAIN SCREEN | Band plan, Calling marks, Custom markers, Edit markers, Hold VOL to mark, Memory channels, Cluster spots, Cluster column, Broadcast names, VFO line width (1, 3 or 5 px), S-meter type, S-meter colours, Needle lamp, Birdies (see [Birdie Cal](#birdie-cal)), Zoom and step per mode, Step per zoom, Tuning steps from, to (see [Waterfall](#waterfall)), Power display (% + time, Volts, Alternate, % + V; see [battery time](#battery-time)), Low external voltage (Off by default), Callsign (see below), CW tune and WPM (Spectrum, Frequency strip), [CW bar position](#cw-decoder) (Top, Middle, Bottom) |
 | INTERFACE | Popups Freq/Info/TX, Icon menus, Knob info, Hide buttons (Off, After 3 s, After 5 s, After 10 s), Keep knob lines, Knob press: next control, Theme, Font, Language, Decoder text, FT8/FT4 info |
 
 - Timeout (0 off), Brightness: the seconds without a key or a knob before

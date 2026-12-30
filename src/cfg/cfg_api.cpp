@@ -71,6 +71,7 @@ ParamInt         *cfg_wf_palette          = nullptr;
 ParamInt         *cfg_filter_color        = nullptr;
 ParamInt         *cfg_filter_shade        = nullptr;
 ParamInt         *cfg_filter_shade_where  = nullptr;
+ParamInt         *cfg_vfo_line_width      = nullptr;
 ParamInt         *cfg_spectrum_line_color = nullptr;
 ParamInt         *cfg_spectrum_fill_color = nullptr;
 ParamInt         *cfg_spectrum_fill_gradient = nullptr;
@@ -370,6 +371,7 @@ void cfg_api_init(void (*on_db_error)(const char *)) {
     cfg_filter_color        = &cfg_sm.p_filter_color;
     cfg_filter_shade        = &cfg_sm.p_filter_shade;
     cfg_filter_shade_where  = &cfg_sm.p_filter_shade_where;
+    cfg_vfo_line_width      = &cfg_sm.p_vfo_line_width;
     cfg_spectrum_line_color = &cfg_sm.p_spectrum_line_color;
     cfg_spectrum_fill_color = &cfg_sm.p_spectrum_fill_color;
     cfg_spectrum_fill_gradient = &cfg_sm.p_spectrum_fill_gradient;

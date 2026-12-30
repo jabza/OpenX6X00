@@ -93,7 +93,7 @@ static bool             vfo_line_cw;        /* CW or CW-R: the VFO line thin */
 static bool             direct;
 static uint32_t        *strip;
 static int32_t          strip_h;
-static int32_t          drawn_markers[17];
+static int32_t          drawn_markers[18];
 
 /* Pixels from the centre of a view w wide for hz, rounded either way from 0 (half up, a VFO
  * tuned below the centre of the Fixed view had its trace a pixel to the right) */
@@ -537,7 +537,7 @@ void spectrum_draw_cb(lv_event_t *e) {
 
     /* The VFO line as the waterfall's (theme_vfo_line_w()), red while recording: thin in CW, where 3 px hid the
      * signal tuned in and there was none (half a line down the screen, the waterfall's alone) */
-    line.width = theme_vfo_line_w(vfo_line_cw);
+    line.width = theme_vfo_line_w(vfo_line_cw, param_i_get(cfg_vfo_line_width));
     line.color = recorder_is_on() ? TC(err_strong) : TC(vfo_line);
     if (theme_shape.mono && !vfo_line_cw) {     /* 1bit: 1 px ink in a paper halo, readable over the bars */
         line.color = TC(panel);
@@ -656,7 +656,7 @@ static void markers_check(void) {
         rtty_get_state(), params.rtty_center, params.rtty_shift,
         dialog_navtex_is_active() | dialog_wefax_is_active() << 1, vfo_line_cw, recorder_is_on(),
         zoom, param_i_get(cfg_filter_shade), param_i_get(cfg_filter_color), param_i_get(cfg_filter_shade_where),
-        dial_px(POINTS)
+        dial_px(POINTS), param_i_get(cfg_vfo_line_width)
     };
 
     if (memcmp(now, drawn_markers, sizeof(now))) {

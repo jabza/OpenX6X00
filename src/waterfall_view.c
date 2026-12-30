@@ -2247,7 +2247,8 @@ static void update_middle_line(void) {
     int32_t      span  = zoom_span_hz(line_zoom);
     radio_mode_t mode  = subject_i_get((SubjectInt *)cfg_cur_mode);
     bool         cw    = mode == radio_mode_cw || mode == radio_mode_cwr;
-    lv_coord_t   width = theme_shape.mono && !cw ? 3 : theme_vfo_line_w(cw);    /* 1bit: vfo_core_cb()'s paper halo */
+    lv_coord_t   width = theme_shape.mono && !cw ? 3 : theme_vfo_line_w(cw, param_i_get(cfg_vfo_line_width));
+                                                                    /* 1bit: vfo_core_cb()'s paper halo, always 3 */
     lv_coord_t   vfo_x = (if_shift + waterfall_view_shift()) * WIDTH / span;
 
     lv_obj_set_pos(vfo_line, vfo_x + width / 2, d3_strip);
@@ -2467,6 +2468,7 @@ lv_obj_t * waterfall_init(lv_obj_t * parent) {
     subject_subscribe_delayed_and_notify((Subject *)cfg_filter_color, on_filter_color_change, NULL);
     subject_subscribe_delayed((Subject *)cfg_filter_shade, on_filter_color_change, NULL);
     subject_subscribe_delayed((Subject *)cfg_filter_shade_where, on_filter_color_change, NULL);
+    subject_subscribe_delayed((Subject *)cfg_vfo_line_width, on_filter_change, NULL);     /* the line again */
     subject_subscribe_and_notify((Subject *)cfg_mode_lo_offset, on_mode_lo_offset_change, NULL);
     subject_subscribe_and_notify((Subject *)cfg_mode_tx_lo_offset, on_tx_lo_offset_change, NULL);
     subject_subscribe((Subject *)cfg_auto_level_enabled, on_levels_change, NULL);
