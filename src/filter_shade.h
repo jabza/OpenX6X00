@@ -51,6 +51,14 @@ static inline int filter_shade_spans(int where, int32_t left, int32_t right, int
     return n;
 }
 
+/* The passband's first and last column on a view w px wide that shows span Hz, the dial at column dial_x and the edges
+ * from and to Hz from it: the same on the spectrum and on the waterfall under it, one column at least */
+static inline filter_shade_span_t filter_shade_columns(int32_t dial_x, int32_t from, int32_t to, int32_t w, int32_t span) {
+    int32_t x1 = dial_x + from * w / span, x2 = dial_x + to * w / span - 1;
+
+    return (filter_shade_span_t){x1, x2 > x1 ? x2 : x1};
+}
+
 /* Which side of the dial a passband is on, its edges in Hz from the dial: 1 above, -1 below. By its middle: an edge on
  * the dial, a filter down to 0 Hz, is on neither side by itself, and had RTTY's lower tone line mirrored to the other
  * side of the dial (#364). 1 for one evenly around the dial (AM) */

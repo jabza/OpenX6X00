@@ -2259,12 +2259,11 @@ static void update_middle_line(void) {
     int32_t from, to;
 
     line_passband(&from, &to);
-    lv_coord_t x1 = WIDTH / 2 + vfo_x + from * WIDTH / span;
-    lv_coord_t x2 = WIDTH / 2 + vfo_x + to * WIDTH / span;
+    filter_shade_span_t c = filter_shade_columns(WIDTH / 2 + vfo_x, from, to, WIDTH, span);
 
-    lv_obj_set_pos(filter_band, x1, d3_strip);
-    lv_obj_set_width(filter_band, LV_MAX(x2 - x1, 1));
-    filter_out_move(x1, x1 + LV_MAX(x2 - x1, 1) - 1);
+    lv_obj_set_pos(filter_band, c.x1, d3_strip);
+    lv_obj_set_width(filter_band, c.x2 - c.x1 + 1);
+    filter_out_move(c.x1, c.x2);
 }
 
 /* Shown or not as set (params), checked at each draw */

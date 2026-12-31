@@ -66,8 +66,9 @@ static void theme_matrix_use(void) {
     theme_shape = (theme_shape_t){.border = 1, .box_gradient = true, .btn_gradient = true, .focus_solid = true,
                                   .font = FONT_CODEC, .pill_border = 1, .mode_box = true, .btn_gap = 1,
                                   .btn_text_size = 24, .codec = true, .matrix = true, .backdrop = matrix_backdrop,
-                                  /* Its background is black: the shade of it over the spectrum did not show */
-                                  .spectrum_shade = 77,
+                                  /* The spectrum's background is black: a shade of it did not show, and the VFO line's red
+                                   * alone was redder there than the waterfall's shade, which has the noise's teal in it */
+                                  .spectrum_shade = 0xff7e90,
                                   /* As RF.Guru's reads: the noise on one quiet colour (a dark blue teal, never black: on
                                    * black to green its peaks were a speckle that hid weak signals), a signal a hue
                                    * apart, green from 10 dB over the noise, lime at 20, yellow and amber for the
