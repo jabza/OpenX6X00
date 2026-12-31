@@ -4934,7 +4934,7 @@ static int         smc_tick;
 static float       smc_sum, smc_min, smc_max;
 static float       smc_read[SMC_STEPS];
 static int32_t     smc_pre, smc_att, smc_rfg;     /* as they were */
-static int32_t     smc_band;                       /* the band measured: PRE and ATT are per band */
+static int32_t     smc_band;                       /* the band measured */
 #ifdef BOARD_X6200
 static bool        smc_bat;                        /* measured on the battery alone: the attenuator's figure for it */
 #endif
@@ -4962,23 +4962,16 @@ static void smc_apply(int step) {
     param_i_set(cfg_rfgain, step == 3 ? SMC_RFG_LOW : 100);
 }
 
-/* front_end false: PRE and ATT are not put back (they are the band's, and the band changed) */
-static void smc_stop_fe(const char *text, bool front_end) {
+static void smc_stop(const char *text) {
     if (smc_timer) {
         lv_timer_del(smc_timer);
         smc_timer = NULL;
-        if (front_end) {
-            cparam_i_set(cfg_cur_pre, smc_pre);
-            cparam_i_set(cfg_cur_att, smc_att);
-        }
+        cparam_i_set(cfg_cur_pre, smc_pre);
+        cparam_i_set(cfg_cur_att, smc_att);
         param_i_set(cfg_rfgain, smc_rfg);
     }
     smc_btn_label("Measure");
     if (text) smc_note_set(text);
-}
-
-static void smc_stop(const char *text) {
-    smc_stop_fe(text, true);
 }
 
 /* A slider to a value: its callback writes the setting and the label */
@@ -5004,9 +4997,7 @@ static void smc_timer_cb(lv_timer_t *t) {
         return;
     }
     if (param_i_get(cfg_band_id) != smc_band) {
-        /* PRE and ATT belong to the band: the readings would mix two bands, and the old band's
-         * values cannot be written from here */
-        smc_stop_fe("Stopped: band changed. Check PRE and ATT on the band you left.", false);
+        smc_stop("Stopped: band changed.");     /* the readings would mix two bands */
         return;
     }
 #ifdef BOARD_X6200

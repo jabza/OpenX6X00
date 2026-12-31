@@ -164,6 +164,14 @@ class SettingsManager {
         StorageType::GLOBAL, pending_writes_, &global_params_};
     Parameter<int32_t> p_atu_enabled{"atu", false, 0, 1,
         StorageType::GLOBAL, pending_writes_, &global_params_};
+    // ATT, PRE and AGC: one of each for every band and both VFOs, in the VFOs' own params below for the base, which has
+    // them per VFO (shared_set). -1: not set yet, the first start takes those of the band in use
+    Parameter<int32_t> p_att{"att", -1, -1, (int32_t)radio_att_on,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    Parameter<int32_t> p_pre{"pre", -1, -1, (int32_t)radio_pre_on,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
+    Parameter<int32_t> p_agc{"agc", -1, -1, (int32_t)radio_agc_auto,
+        StorageType::GLOBAL, pending_writes_, &global_params_};
 
     // UI
     Parameter<int32_t> p_auto_level_enabled{"auto_level_enabled", true, 0, 1,
@@ -1436,8 +1444,9 @@ class SettingsManager {
     // reverse fn for cp_cur_mode: writes mode into the active VFO's mode param.
     void cur_mode_set(int32_t mode);
 
-    // compute/reverse fns for cp_cur_att / cp_cur_pre / cp_cur_agc: read/write
-    // the active VFO's att/pre/agc param based on p_band_current_vfo.
+    // compute/reverse fns for cp_cur_att / cp_cur_pre / cp_cur_agc: read the
+    // active VFO's param, write the one for every band and both VFOs.
+    void    shared_set(Parameter<int32_t> &all, Parameter<int32_t> &a, Parameter<int32_t> &b, int32_t v);
     int32_t cur_att_get();
     void    cur_att_set(int32_t att);
     int32_t cur_pre_get();

@@ -14173,8 +14173,8 @@ msgid "Stopped: the radio transmitted. Nothing changed."
 msgstr "Зупинено: радіо передало. Нічого не змінено."
 
 #: src/settings_window.cpp
-msgid "Stopped: band changed. Check PRE and ATT on the band you left."
-msgstr "Зупинено: діапазон змінено. Перевірте PRE і ATT на попередньому діапазоні."
+msgid "Stopped: band changed."
+msgstr "Зупинено: діапазон змінено."
 
 #: src/settings_window.cpp
 msgid "Stopped: the supply came or went. Nothing changed."

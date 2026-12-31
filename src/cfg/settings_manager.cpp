@@ -135,6 +135,11 @@ void SettingsManager::init_load(void (*on_db_error)(const char *msg)) {
 
     load_band_all(band_id_);
 
+    // The first start with one ATT, PRE and AGC for every band: as the band in use has them
+    if (p_att.get() < 0) cur_att_set(cur_att_get());
+    if (p_pre.get() < 0) cur_pre_set(cur_pre_get());
+    if (p_agc.get() < 0) cur_agc_set(cur_agc_get());
+
     // Subscribe the VFO frequency observers that trigger an implicit band
     // switch when a frequency is tuned into a different band. Subscribed after
     // the initial load so the initial restore does not trigger a switch.
@@ -557,9 +562,6 @@ void SettingsManager::vfos_put(const cfg_vfos_t *v) {
     };
     put(on_a ? p_band_vfob_freq : p_band_vfoa_freq, v->freq);
     put(on_a ? p_band_vfob_mode : p_band_vfoa_mode, v->mode);
-    put(on_a ? p_band_vfob_att : p_band_vfoa_att, v->att);
-    put(on_a ? p_band_vfob_pre : p_band_vfoa_pre, v->pre);
-    put(on_a ? p_band_vfob_agc : p_band_vfoa_agc, v->agc);
     (on_a ? p_vfob_band : p_vfoa_band).set(v->other_band);
     cp_bg_freq.recompute();
 }
@@ -846,16 +848,19 @@ void SettingsManager::cur_mode_set(int32_t mode) {
     }
 }
 
+// Both VFOs, not stored in the band: its rows stay as the version that had them per band left them
+void SettingsManager::shared_set(Parameter<int32_t> &all, Parameter<int32_t> &a, Parameter<int32_t> &b, int32_t v) {
+    all.set(v);
+    a.set_quiet(all.get());
+    b.set_quiet(all.get());
+}
+
 int32_t SettingsManager::cur_att_get() {
     return p_band_current_vfo.get() == RADIO_VFO_A ? p_band_vfoa_att.get() : p_band_vfob_att.get();
 }
 
 void SettingsManager::cur_att_set(int32_t att) {
-    if (p_band_current_vfo.get() == RADIO_VFO_A) {
-        p_band_vfoa_att.set(att);
-    } else {
-        p_band_vfob_att.set(att);
-    }
+    shared_set(p_att, p_band_vfoa_att, p_band_vfob_att, att);
 }
 
 int32_t SettingsManager::cur_pre_get() {
@@ -863,11 +868,7 @@ int32_t SettingsManager::cur_pre_get() {
 }
 
 void SettingsManager::cur_pre_set(int32_t pre) {
-    if (p_band_current_vfo.get() == RADIO_VFO_A) {
-        p_band_vfoa_pre.set(pre);
-    } else {
-        p_band_vfob_pre.set(pre);
-    }
+    shared_set(p_pre, p_band_vfoa_pre, p_band_vfob_pre, pre);
 }
 
 int32_t SettingsManager::cur_agc_get() {
@@ -875,11 +876,7 @@ int32_t SettingsManager::cur_agc_get() {
 }
 
 void SettingsManager::cur_agc_set(int32_t agc) {
-    if (p_band_current_vfo.get() == RADIO_VFO_A) {
-        p_band_vfoa_agc.set(agc);
-    } else {
-        p_band_vfob_agc.set(agc);
-    }
+    shared_set(p_agc, p_band_vfoa_agc, p_band_vfob_agc, agc);
 }
 
 int32_t SettingsManager::bg_freq_get() {
@@ -1415,6 +1412,13 @@ void SettingsManager::load_band_vfo(int band_id, bool implicit, bool keep) {
                                                            : std::nullopt, active_vfo == RADIO_VFO_A));
     }
 
+    // ATT, PRE and AGC are every band's (shared_set); the band's own only at the first start with that
+    auto shared = [&](Parameter<int32_t> &all, Parameter<int32_t> &p) -> int {
+        if (all.get() < 0) return p.load(band_id);
+        p.set_quiet(all.get());
+        return SUCCESS;
+    };
+
     // VFOA mode/att/pre/agc: kept when VFOA is the inactive VFO kept (keep_a).
     if (!keep_a) {
         int rc = p_band_vfoa_mode.load(band_id);
@@ -1424,11 +1428,11 @@ void SettingsManager::load_band_vfo(int band_id, bool implicit, bool keep) {
     }
     if (!keep_a) {
         int rc;
-        rc = p_band_vfoa_att.load(band_id);
+        rc = shared(p_att, p_band_vfoa_att);
         (void)rc;
-        rc = p_band_vfoa_pre.load(band_id);
+        rc = shared(p_pre, p_band_vfoa_pre);
         (void)rc;
-        rc = p_band_vfoa_agc.load(band_id);
+        rc = shared(p_agc, p_band_vfoa_agc);
         (void)rc;
     }
 
@@ -1473,15 +1477,15 @@ void SettingsManager::load_band_vfo(int band_id, bool implicit, bool keep) {
     }
     if (!keep_b) {
         int rc;
-        rc = p_band_vfob_att.load(band_id);
+        rc = shared(p_att, p_band_vfob_att);
         if (rc == NOT_FOUND) {
             p_band_vfob_att.set_quiet(a_here(p_band_vfoa_att, p_band_vfoa_att.get()));
         }
-        rc = p_band_vfob_pre.load(band_id);
+        rc = shared(p_pre, p_band_vfob_pre);
         if (rc == NOT_FOUND) {
             p_band_vfob_pre.set_quiet(a_here(p_band_vfoa_pre, p_band_vfoa_pre.get()));
         }
-        rc = p_band_vfob_agc.load(band_id);
+        rc = shared(p_agc, p_band_vfob_agc);
         if (rc == NOT_FOUND) {
             p_band_vfob_agc.set_quiet(a_here(p_band_vfoa_agc, p_band_vfoa_agc.get()));
         }
