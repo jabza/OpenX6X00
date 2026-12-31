@@ -19,7 +19,6 @@
 
 #include "board.h"
 #include "band_names.h"
-#include "band_plan.h"
 #include "cfg/cfg_api.h"
 #include "cfg/cursor_tune.h"
 #include "cfg/scope_zoom.h"
@@ -74,7 +73,6 @@ static bool          ready;             /* the buffers are made */
 
 static lv_style_t    vfo_line_style;
 static lv_obj_t     *vfo_line;
-static lv_obj_t     *vfo_over;              /* its piece over the band plan's strip */
 static lv_obj_t     *filter_band;
 /* Filter shade Outside (#250): one object the waterfall's size, which draws the shade left and right of the passband
  * (filter_out_draw_cb()), on columns out_x1..out_x2 as filter_band covers them */
@@ -2256,10 +2254,6 @@ static void update_middle_line(void) {
      * still view, and the stack with it at every step: there the view's centre */
     d3_vanish = param_i_get(cfg_wf_mode) || cfg_cursor_on() ? WIDTH / 2 : LV_CLAMP(0, WIDTH / 2 + vfo_x, WIDTH - 1);
     lv_style_set_line_width(&vfo_line_style, width);
-    if (vfo_over) {
-        lv_obj_set_x(vfo_over, WIDTH / 2 + vfo_x - width / 2);
-        lv_obj_set_width(vfo_over, width);
-    }
 
     /* The passband, same scale as the line */
     int32_t from, to;
@@ -2296,37 +2290,6 @@ static void vfo_core_cb(lv_event_t *e) {
     d.color = TC(vfo_line);
     d.width = 1;
     lv_draw_line(lv_event_get_draw_ctx(e), &d, &a, &b);
-}
-
-/* The strip shown or not and the line as set (params), checked at each draw */
-static void vfo_over_cb(lv_event_t *e) {
-    lv_obj_t          *o = lv_event_get_target(e);
-    lv_area_t          a = o->coords;
-    lv_draw_rect_dsc_t d;
-
-    if (!params.waterfall_center_line.x || !param_i_get(cfg_band_plan)) return;
-    lv_draw_rect_dsc_init(&d);
-    d.bg_color = theme_shape.mono ? TC(panel) : TC(vfo_line);
-    lv_draw_rect(lv_event_get_draw_ctx(e), &d, &a);
-    if (theme_shape.mono) {         /* as vfo_core_cb() */
-        d.bg_color = TC(vfo_line);
-        a.x1 = a.x2 = (a.x1 + a.x2) / 2;
-        lv_draw_rect(lv_event_get_draw_ctx(e), &d, &a);
-    }
-}
-
-void waterfall_line_over_init(lv_obj_t *parent, lv_coord_t y) {
-    vfo_over = lv_obj_create(parent);
-    lv_obj_remove_style_all(vfo_over);
-    lv_obj_clear_flag(vfo_over, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_height(vfo_over, BAND_PLAN_H);
-    lv_obj_add_event_cb(vfo_over, vfo_over_cb, LV_EVENT_DRAW_MAIN, NULL);
-    waterfall_line_over_set_y(y);
-    update_middle_line();
-}
-
-void waterfall_line_over_set_y(lv_coord_t y) {
-    lv_obj_set_y(vfo_over, y);
 }
 
 static void set_line_height(void) {
@@ -2430,7 +2393,6 @@ static void on_levels_change(Subject *subj, void *user_data) {
 /* ---- Making it ---- */
 
 lv_obj_t * waterfall_init(lv_obj_t * parent) {
-    vfo_over = NULL;        /* gone with the old theme's: waterfall_line_over_init() again */
     subject_subscribe_and_notify((Subject *)cfg_fg_freq, on_fg_freq_change, NULL);
     wf_center_freq = radio_center_freq;
 
@@ -2529,7 +2491,6 @@ static void make_objs(void) {
         lv_obj_move_background(img);
     }
     band_info_init(obj);
-    lv_obj_move_foreground(vfo_line);       /* the bands' names lie under it */
     closeup_init(obj);
 }
 

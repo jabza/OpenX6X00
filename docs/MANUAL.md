@@ -2021,7 +2021,7 @@ Over the waterfall. Where: Settings > Display > MAIN SCREEN.
 | Memory channels | mark saved [channels](#channels) by name at the top of the waterfall (off by default) |
 | Cluster spots | the DX cluster calls at their frequencies (see [DX Cluster](#dx-cluster)) |
 | Cluster column | the spot list in a box on the right |
-| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px, over the band plan's strip and the bands' names too. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
+| VFO line width | the line on the VFO, on the spectrum and the waterfall alike: 1 px, 3 px (as it comes) or 5 px. Seen at once, behind the Settings window. The same in every mode, CW too; the 1bit theme keeps its own (ink in a paper halo). On the radio only, not on the web page |
 
 **Custom markers**
 
