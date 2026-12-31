@@ -247,10 +247,36 @@ static bool on_vfo_a(void) {
     return param_i_get(cfg_band_current_vfo) == RADIO_VFO_A;
 }
 
+/* AGC, ATT and PRE are one each for both VFOs and every band: what the client changed for its own work goes back too,
+ * unless the operator has changed it since */
+static struct {
+    ComputedParamInt **p;
+    int32_t            was, left;
+    bool               changed;
+} lent[] = {{&cfg_cur_agc}, {&cfg_cur_att}, {&cfg_cur_pre}};
+
+static void lent_set(ComputedParamInt **p, int32_t v, bool lend) {
+    for (int i = 0; i < COUNT(lent); i++) {
+        if (lent[i].p != p) continue;
+        if (lend && !lent[i].changed) lent[i].was = cparam_i_get(*p);
+        lent[i].changed = lend;
+        lent[i].left    = v;
+    }
+    cparam_i_set(*p, v);
+}
+
+static void lent_back(void) {
+    for (int i = 0; i < COUNT(lent); i++) {
+        if (lent[i].changed && cparam_i_get(*lent[i].p) == lent[i].left) cparam_i_set(*lent[i].p, lent[i].was);
+        lent[i].changed = false;
+    }
+}
+
 static void b_borrow(void) {
     b_done = false;
     if (b_lent) return;
     b_lent   = true;
+    for (int i = 0; i < COUNT(lent); i++) lent[i].changed = false;
     b_from_a = on_vfo_a();
     if (b_from_a) cfg_vfos_get(&b_was);
     else cfg_vfos_used_get(&b_was);
@@ -259,29 +285,25 @@ static void b_borrow(void) {
 /* Once it may: not under a transmission, an app or a listening job */
 static void b_back(void) {
     b_lent = false;
+    lent_back();
     if (!on_vfo_a() && !b_from_a) {
         main_screen_set_freq((uint64_t)b_was.freq);
         cparam_i_set(cfg_cur_mode, b_was.mode);
-        cparam_i_set(cfg_cur_agc, b_was.agc);
-        cparam_i_set(cfg_cur_att, b_was.att);
-        cparam_i_set(cfg_cur_pre, b_was.pre);
         return;
     }
     if (!on_vfo_a()) radio_toggle_vfo();
     param_i_set(cfg_band_vfob_freq, b_was.freq);
     param_i_set(cfg_band_vfob_mode, b_was.mode);
-    param_i_set(cfg_band_vfob_agc, b_was.agc);
-    param_i_set(cfg_band_vfob_att, b_was.att);
-    param_i_set(cfg_band_vfob_pre, b_was.pre);
     b_was.vfo = RADIO_VFO_A;
     cfg_vfos_put(&b_was);       /* and its own band */
 }
 
 void mcp_radio_tick(void) {
     if (!b_lent || mcp_ear_on()) return;
-    if (cparam_i_get(on_vfo_a() ? cfg_bg_freq : cfg_fg_freq) != b_hz || param_i_get(cfg_band_vfob_mode) != b_mode)
-        b_lent = false;
-    else if ((b_done || on_vfo_a()) && !mcp_radio_held()[0])
+    if (cparam_i_get(on_vfo_a() ? cfg_bg_freq : cfg_fg_freq) != b_hz || param_i_get(cfg_band_vfob_mode) != b_mode) {
+        b_lent = false;     /* the operator's now */
+        lent_back();
+    } else if ((b_done || on_vfo_a()) && !mcp_radio_held()[0])
         b_back();
 }
 
@@ -359,7 +381,10 @@ const char *mcp_radio_set(const cJSON *req) {
     if ((hz || mode || filter || other || copy) && mcp_radio_held()[0]) return mcp_radio_held();
 
     backlight_tick();
-    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "borrow"))) {
+
+    bool borrow = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(req, "borrow"));
+
+    if (borrow) {
         b_borrow();
     } else if (copy || (vfo && !strcmp(vfo->valuestring, "B"))) {
         b_lent = false;                     /* set up for the operator, to stay */
@@ -368,11 +393,14 @@ const char *mcp_radio_set(const cJSON *req) {
     if (hz) main_screen_set_freq((uint64_t)f);
     if (mode) cparam_i_set(cfg_cur_mode, m);
     if (filter) set_filter(lo, hi);
-    if (agc) cparam_i_set(cfg_cur_agc, a);
+
+    bool lend = b_lent && (borrow || !vfo);     /* a VFO named: for the operator, to stay */
+
+    if (agc) lent_set(&cfg_cur_agc, a, lend);
     for (int i = 0; i < COUNT(switches); i++) {
         const cJSON *v = cJSON_GetObjectItemCaseSensitive(req, switches[i].name);
 
-        if (v) cparam_i_set(*switches[i].p, cJSON_IsTrue(v));
+        if (v) lent_set(switches[i].p, cJSON_IsTrue(v), lend);
     }
     for (int i = 0; i < COUNT(params); i++) {
         const cJSON *v = cJSON_GetObjectItemCaseSensitive(req, params[i].name);

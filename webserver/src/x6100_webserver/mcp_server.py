@@ -341,7 +341,8 @@ TOOLS = (
       "stay": switch("Set that vfo without going to it: the radio stays on the one in use"),
       "back": switch("Done with a borrowed VFO B: the radio goes back, nothing else is done")}, (), True),
     ("set_receiver", "Receiver settings", "Change the receiver's settings, those given alone. None of them is a "
-     "transmit setting. Mode, AGC, preamp and attenuator are each VFO's own.", set_receiver,
+     "transmit setting. The mode is each VFO's own; AGC, preamp and attenuator are one each for both VFOs and "
+     "every band.", set_receiver,
      {"vfo": VFO, "stay": STAY, "copy_vfo": switch("Then make the other VFO the same as this one"), "mode": MODE,
       "filter_low_hz": number("The filter's low edge: 50 to 300 for voice, 0 in AM and FM", 0, 8000, True),
       "filter_high_hz": number("Its high edge: 2700 to 3000 for voice, 3000 to 5000 in AM. In CW the two are around "
