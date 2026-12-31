@@ -546,13 +546,46 @@ void drm_wf_present(const uint32_t *src, int32_t x, int32_t w) {
 /* The strips presented (waterfall, spectrum) and the buffers that miss their latest
  * columns: those get them from wf_shadow just before they are shown (drm_commit),
  * unless the strip was presented again meanwhile. A range for all of them, copied
- * at the next present, also copied again the strips that present was redrawing. */
+ * at the next present, also copied again the strips that present was redrawing.
+ * A strip that moves (the spectrum's height, a theme, the waterfall full screen) is
+ * another one: the one it was, which it lies over, is let go. Kept, the places ran out,
+ * the spectrum and the waterfall took each other's entry and each brought back the
+ * other's picture of before, side to side while tuning. */
 #define MAX_STRIPS 4
 static struct {
     int32_t x, w;
     bool    stale[2];
 } strips[MAX_STRIPS];
-static int nstrips;
+static int  nstrips;
+static bool all_stale[2];   /* misses columns of a strip let go: it gets the whole plane */
+
+static void strip_drop(int i) {
+    for (int b = 0; b < 2; b++) {
+        all_stale[b] |= strips[i].stale[b];
+    }
+    strips[i] = strips[--nstrips];
+}
+
+static int strip_at(int32_t x, int32_t w) {
+    int i;
+
+    for (i = nstrips - 1; i >= 0; i--) {
+        if (strips[i].x != x && strips[i].x < x + w && x < strips[i].x + strips[i].w) {
+            strip_drop(i);
+        }
+    }
+    for (i = 0; i < nstrips && strips[i].x != x; i++) {}
+    if (i == nstrips) {
+        if (nstrips == MAX_STRIPS) {
+            strip_drop(0);      /* not expected */
+        }
+        i = nstrips++;
+        strips[i].x = x;
+        strips[i].stale[0] = strips[i].stale[1] = false;
+    }
+    strips[i].w = w;
+    return i;
+}
 
 static void copy_cols(struct drm_buffer *buf, int32_t x, int32_t w) {
     for (int32_t y = 0; y < PANEL_H; y++) {
@@ -561,7 +594,7 @@ static void copy_cols(struct drm_buffer *buf, int32_t x, int32_t w) {
 }
 
 void drm_wf_present_ring(const uint32_t *src, int32_t x, int32_t w, int32_t head) {
-    int i, b;
+    int b;
 
     /* Portrait: no waterfall on the screen, the primary plane stays black */
     if (!planes || portrait_mode || x < 0 || w <= 0 || x + w > PANEL_W) {
@@ -574,16 +607,9 @@ void drm_wf_present_ring(const uint32_t *src, int32_t x, int32_t w, int32_t head
         memcpy(d, s + head, (w - head) * 4);
         memcpy(d + w - head, s, head * 4);
     }
-    for (i = 0; i < nstrips && strips[i].x != x; i++) {}
-    if (i == nstrips) {
-        if (nstrips == MAX_STRIPS) {
-            i = 0;              /* not expected: the oldest is forgotten */
-        } else {
-            nstrips++;
-        }
-        strips[i].x = x;
-    }
-    strips[i].w = w;
+
+    int i = strip_at(x, w);
+
     wait_flip();
     b = primary.back;
     copy_cols(&primary.bufs[b], x, w);
@@ -609,6 +635,13 @@ void drm_commit(void) {
     }
     wait_flip();
     if (planes && primary.ready) {
+        if (all_stale[primary.back]) {
+            copy_cols(&primary.bufs[primary.back], 0, PANEL_W);
+            all_stale[primary.back] = false;
+            for (int i = 0; i < nstrips; i++) {
+                strips[i].stale[primary.back] = false;
+            }
+        }
         for (int i = 0; i < nstrips; i++) {
             if (strips[i].stale[primary.back]) {
                 copy_cols(&primary.bufs[primary.back], strips[i].x, strips[i].w);
