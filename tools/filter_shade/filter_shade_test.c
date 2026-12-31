@@ -168,6 +168,17 @@ int main(void) {
     for (int i = 0; i < nm; i++) cols += m[i].x2 - m[i].x1 + 1;
     check(nm == 2 && cols == 4, "a 1 px move: 4 columns drawn again (2 at each edge)");
 
+    /* The passband's columns, the same for the spectrum and the waterfall: USB 50-2950 Hz over 100 kHz on 800 px, LSB,
+     * CW evenly around the dial, and one narrower than a column */
+    filter_shade_span_t c = filter_shade_columns(400, 50, 2950, 800, 100000);
+    check(c.x1 == 400 && c.x2 == 422, "USB's columns: 400-422");
+    c = filter_shade_columns(400, -2950, -50, 800, 100000);
+    check(c.x1 == 377 && c.x2 == 399, "LSB's columns: 377-399");
+    c = filter_shade_columns(400, -400, 400, 800, 25000);
+    check(c.x1 == 388 && c.x2 == 411, "CW's columns: 388-411, twelve each side");
+    c = filter_shade_columns(400, 300, 350, 800, 384000);
+    check(c.x1 == c.x2 && c.x1 == 400, "a passband under a column: one column");
+
     printf("filter_shade: %d checks, %d failed\n", checks, failed);
     return failed != 0;
 }
