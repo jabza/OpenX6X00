@@ -14091,8 +14091,8 @@ msgid "Stopped: the radio transmitted. Nothing changed."
 msgstr "Detenido: la radio transmitió. No se cambió nada."
 
 #: src/settings_window.cpp
-msgid "Stopped: band changed. Check PRE and ATT on the band you left."
-msgstr "Detenido: cambió la banda. Revise PRE y ATT en la banda que dejó."
+msgid "Stopped: band changed."
+msgstr "Detenido: cambió la banda."
 
 #: src/settings_window.cpp
 msgid "Stopped: the supply came or went. Nothing changed."

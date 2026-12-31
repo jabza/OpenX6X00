@@ -13526,7 +13526,7 @@ msgid "Stopped: the radio transmitted. Nothing changed."
 msgstr ""
 
 #: src/settings_window.cpp
-msgid "Stopped: band changed. Check PRE and ATT on the band you left."
+msgid "Stopped: band changed."
 msgstr ""
 
 #: src/settings_window.cpp

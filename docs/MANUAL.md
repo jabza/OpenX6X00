@@ -1240,8 +1240,8 @@ occupied bandwidth and local operating limits before transmitting.
   not been on yet did the same (see below).
 - Tuned into another band (the knob from 7.040 in 40m SSB to 7.039 in 40m
   CW, or a frequency from CAT, TCI, a spot or an app), the radio is on that
-  band: the VFO you tune keeps its frequency and takes the mode, ATT, PRE and
-  AGC last used there; the other VFO stays as it was. Where that band has
+  band: the VFO you tune keeps its frequency and takes the mode last used
+  there; the other VFO stays as it was. Where that band has
   split on, the other VFO, the one the radio transmits on, comes from the
   band, as with the band keys. Up to v0.3.6 the other VFO always came from
   the new band: tuning A across 7.040 moved B.
@@ -1290,8 +1290,15 @@ occupied bandwidth and local operating limits before transmitting.
 - On HF outside the amateur bands (CB, the broadcast bands, marine) the radio
   does not transmit either, by default: "No TX on 27.185 MHz", then "Out of
   band: Settings > TX Cal". See [Amateur bands only](#amateur-bands-only).
-- PRE and ATT are on the VOL 2:2 button page (F1 from the main screen), per
-  band, and can go on a knob (see [Buttons and knobs](#buttons-and-knobs)).
+- PRE, ATT and ATU are on the VOL 2:2 button page (F1 from the main screen),
+  AGC on MFK 2:5, and each can go on a knob (see
+  [Buttons and knobs](#buttons-and-knobs)). Each is one setting for every
+  band and both VFOs: a band change or the VFO key leaves it as it is. Up to
+  v0.3.17.6 each band and VFO had its own PRE, ATT and AGC; the first start
+  after that takes those of the band the radio is on. A channel, a memory and
+  a walkie channel still bring the ones saved with them, which then stay.
+  What stays with the frequency is the match the ATU found there, and the
+  attenuator's dB for the S-meter.
   The X6200 has no PRE key, and its receiver is specified with the
   preamplifier on: turn PRE on when the band sounds quiet.
 
@@ -1744,7 +1751,7 @@ Where: Settings > General > CONTROLS > Per band S-meter cal.
   an attenuator figure with its slider or Measure, it is set on the other
   part too, and a part never set takes the other part's value before the start
   above. Nothing else is shared: each part
-  keeps its own VFOs, mode, PRE and ATT, and the frequency picks the part,
+  keeps its own VFOs and mode, and the frequency picks the part,
   not the mode (CW on 7.100 MHz is 40m SSB).
 - Which bands share goes by frequency, not by name: the bands whose middle
   lies from 7.000 to 7.300 MHz share one value, and those from 14.000 to
@@ -3168,8 +3175,7 @@ switch the radio off. A
 reading that wanders more than 3 dB during a step, a carrier outside that
 range, or ATT taking the reading down to S1 (the attenuator value far too
 low: raise it, or feed a stronger carrier) stops the measurement and
-changes nothing. A band change stops it too ("Stopped: band changed"): PRE
-and ATT belong to the band, so check them on the band you left.
+changes nothing. A band change stops it too ("Stopped: band changed").
 
 The attenuator value stops at its top, 70 dB on the X6200 and 40 dB on the
 X6100. When Measure comes out there it says so, and on the X6200 leaves PRE

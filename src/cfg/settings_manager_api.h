@@ -196,7 +196,7 @@ bool cfg_band_dial_get_id(int32_t id, cfg_band_dial_t *d);
 /* cb is told each band the radio goes to, before it is loaded or changed (SettingsManager::on_band_enter) */
 void cfg_on_band_enter(void (*cb)(int32_t band_id));
 
-/* The VFO in use and what the other one holds. Taken as an app opens; put back once the radio is on the band and VFO of
+/* The VFO in use and what the other one holds (att, pre and agc are both VFOs': not put back). Taken as an app opens; put back once the radio is on the band and VFO of
  * then (nothing is done on the other VFO). LVGL thread */
 typedef struct {
     int32_t vfo;

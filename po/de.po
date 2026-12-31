@@ -13693,8 +13693,8 @@ msgid "Stopped: the radio transmitted. Nothing changed."
 msgstr "Gestoppt: das Funkgerät hat gesendet. Nichts geändert."
 
 #: src/settings_window.cpp
-msgid "Stopped: band changed. Check PRE and ATT on the band you left."
-msgstr "Gestoppt: Band gewechselt. PRE und ATT auf dem verlassenen Band prüfen."
+msgid "Stopped: band changed."
+msgstr "Gestoppt: Band gewechselt."
 
 #: src/settings_window.cpp
 msgid "Stopped: the supply came or went. Nothing changed."

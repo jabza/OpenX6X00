@@ -14188,8 +14188,8 @@ msgid "Stopped: the radio transmitted. Nothing changed."
 msgstr "已停止: 电台发射了. 未做更改."
 
 #: src/settings_window.cpp
-msgid "Stopped: band changed. Check PRE and ATT on the band you left."
-msgstr "已停止: 波段已更改. 请检查原波段的 PRE 和 ATT."
+msgid "Stopped: band changed."
+msgstr "已停止: 波段已更改."
 
 #: src/settings_window.cpp
 msgid "Stopped: the supply came or went. Nothing changed."
