@@ -1,0 +1,255 @@
+% rebase('base.html', title='Network')
+<h2><svg class="i"><use href="#i-ethernet"/></svg>Network</h2>
+<p class="sub">Set the radio's name and choose DHCP or a fixed address for each saved WiFi network and the USB Ethernet adapter. These settings are also under Settings &rarr; Wireless on the radio. An Ethernet cable with a gateway holds WiFi off while connected.</p>
+
+<form class="dp-card" id="nameform">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-network"/></svg></span><div><h3>Network name<span class="eff">Takes effect: now, reachable under the new name in a few seconds</span></h3><p>Any browser on the LAN reaches the radio as <b id="local">x6100.local</b> (mDNS, announced by Avahi), on WiFi and Ethernet alike. The name is kept on the DATA partition.</p></div></div>
+  <div class="dp-row">
+    <div class="dp-lbl"><label for="hn"><b>Name</b></label><span>Letters, digits and '-', up to 32</span></div>
+    <div class="dp-ctl"><input id="hn" autocomplete="off" maxlength="32" spellcheck="false"></div>
+  </div>
+  <div class="dp-row">
+    <button type="submit" class="primary">Apply</button>
+    <span class="status" id="namestatus"></span>
+  </div>
+</form>
+
+<form class="dp-card" id="ownform">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-globe"/></svg></span><div><h3>Other names<span class="eff">Takes effect: at once</span></h3><p>These pages change settings and open the Files page, and the Panel, the Screen page and the Winlink mailbox connect, only when opened by one of the radio's own names: by any other name a page from another site could do the same through your browser. Its own names now: <span id="ownnow">its address</span>.</p></div></div>
+  <div class="dp-body">
+    <input id="own" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Other names" placeholder="x6100.example.nl">
+    <p style="margin:10px 0 0;color:var(--dim);font-size:13px">Names your own DNS or a reverse proxy gives the radio, separated by spaces, up to <span id="ownmax">8</span>: whole names, not addresses (those count already), no wildcards. Only names of your own: a page opened by a name on this list can change everything here, so never add one a web site or a message asks for. <span id="ownauto"></span></p>
+    <div class="actions">
+      <button type="submit" class="primary">Apply</button>
+      <span class="status" id="ownstatus"></span>
+    </div>
+  </div>
+</form>
+
+% for prefix in ("wifi-", ""):
+% if prefix:
+<h3 class="sub" style="margin-top:1.5em">WiFi</h3>
+<div class="dp-card">
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-network"/></svg></span><div><h3>WiFi hotspot</h3><p>Host a local network instead of joining one. Find the name and password on the radio under Settings &rarr; Wireless. Once connected, open <b>http://10.42.0.1</b>.</p></div></div>
+  <div class="dp-row">
+    <button type="button" class="primary" id="hotspot" disabled>Start hotspot</button>
+    <span class="status" id="hotspot-state" role="status"></span>
+  </div>
+</div>
+<p id="wifi-none" hidden>No saved WiFi networks.</p>
+<form class="dp-card" id="wifi-conf" hidden>
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-network"/></svg></span><div><h3>Saved network</h3><p>Changing the current network reconnects the radio. You may need to reopen this page at its new address.</p></div></div>
+  <div class="dp-row">
+    <div class="dp-lbl"><label for="profile"><b>Network</b></label></div>
+    <div class="dp-ctl"><select id="profile"></select></div>
+  </div>
+% else:
+<h3 class="sub" style="margin-top:1.5em">Ethernet</h3>
+<p id="none" hidden>No Ethernet adapter connected.</p>
+
+<form class="dp-card" id="conf" hidden>
+  <div class="dp-head"><span class="dp-ico"><svg class="i"><use href="#i-ethernet"/></svg></span><div><h3>Adapter<span class="eff">Takes effect: now, the adapter reconnects</span></h3><p id="iface">-</p></div></div>
+  <div class="dp-row">
+    <div class="dp-lbl"><b>Status</b><span id="inuse">-</span></div>
+    <div class="dp-ctl"><span class="status" id="state"></span></div>
+  </div>
+% end
+  <div class="dp-row">
+    <div class="dp-lbl"><b>Mode</b><span>DHCP takes the address from the network</span></div>
+    <div class="dp-ctl"><div class="seg" id="{{prefix}}mode"><button type="button" data-dhcp="1">DHCP</button><button type="button" data-dhcp="0">Static</button></div><input type="hidden" id="{{prefix}}dhcpv"></div>
+  </div>
+  <div class="dp-row">
+    <div class="dp-lbl"><label for="{{prefix}}ip"><b>IP address</b></label><span>For example 192.168.1.20</span></div>
+    <div class="dp-ctl"><input id="{{prefix}}ip" class="st" autocomplete="off" maxlength="15" inputmode="decimal"></div>
+  </div>
+  <div class="dp-row">
+    <div class="dp-lbl"><label for="{{prefix}}mask"><b>Netmask</b></label><span>255.255.255.0 or /24</span></div>
+    <div class="dp-ctl"><input id="{{prefix}}mask" class="st" autocomplete="off" maxlength="15"></div>
+  </div>
+  <div class="dp-row">
+    <div class="dp-lbl"><label for="{{prefix}}gw"><b>Gateway</b></label><span>Optional{{"" if prefix else ". Leave it empty and internet stays on WiFi"}}</span></div>
+    <div class="dp-ctl"><input id="{{prefix}}gw" class="st" autocomplete="off" maxlength="15" inputmode="decimal"></div>
+  </div>
+  <div class="dp-row">
+    <div class="dp-lbl"><label for="{{prefix}}dns"><b>DNS</b></label><span>Optional</span></div>
+    <div class="dp-ctl"><input id="{{prefix}}dns" class="st" autocomplete="off" maxlength="15" inputmode="decimal"></div>
+  </div>
+  <div class="dp-row">
+    <button type="submit" class="primary">Apply</button>
+    <span class="status" id="{{prefix}}status"></span>
+  </div>
+</form>
+% end
+
+<script src="/static/js/edit_flow.js?v=3"></script>
+<script>
+const FIELDS = ["ip", "mask", "gw", "dns"];
+const nameForm = EditFlow.form($("#nameform"), $("#namestatus"), $("#nameform button[type=submit]"));
+
+/* The network name */
+var renderName = function(d) {
+  $("#hn").val(d.name);
+  $("#local").text(d.name + ".local");
+  nameForm.reset();
+  if (!d.mdns) showStatus($("#namestatus"), "This image has no Avahi: the name is set, .local needs a newer card image", true);
+}
+$.get('/api/hostname', {}, renderName);
+$("#nameform").on("submit", function(e) {
+  e.preventDefault();
+  const name = $("#hn").val().trim();
+  showStatus($("#namestatus"), "Setting...");
+  $.ajax({url: "/api/hostname", type: "POST", data: JSON.stringify({name: name}), contentType: "application/json",
+    success: function(d) { renderName(d); showStatus($("#namestatus"), "Set. Reachable as " + d.name + ".local in a few seconds"); $.get('/api/own_names', {}, renderOwn); },
+    error: function(xhr) { showStatus($("#namestatus"), xhr.responseJSON ? xhr.responseJSON.msg : "Not set", true); }});
+});
+
+/* The other names (#105): changed only by one of the radio's own names, as the radio checks */
+const ownForm = EditFlow.form($("#ownform"), $("#ownstatus"), $("#ownform button[type=submit]"));
+var renderOwn = function(d) {
+  const now = [d.address ? "its address (" + d.address + ")" : "its address"]
+    .concat(d.names, d.listed.filter(function(n) { return d.names.indexOf(n) < 0; }));
+  if (d.tailscale) now.push("its Tailscale name (" + d.tailscale + ")");
+  $("#ownnow").text(now.join(", "));
+  $("#ownmax").text(d.max);
+  const domains = d.names.slice(1);
+  $("#ownauto").text(domains.length ? "From your network, by its domain: " + domains.join(", ") + "." : "");
+  $("#own").val(d.listed.join(" ")).prop("disabled", !d.host_ok);
+  ownForm.reset();
+  if (!d.host_ok) showStatus($("#ownstatus"), d.refused, true);
+}
+$.get('/api/own_names', {}, renderOwn);
+$("#ownform").on("submit", function(e) {
+  e.preventDefault();
+  const names = $("#own").val().split(/[\s,;]+/).filter(function(n) { return n; });
+  showStatus($("#ownstatus"), "Applying...");
+  $.ajax({url: "/api/own_names", type: "POST", data: JSON.stringify({names: names}), contentType: "application/json",
+    success: function(d) { renderOwn(d); showStatus($("#ownstatus"), "Applied"); },
+    error: function(xhr) { showStatus($("#ownstatus"), xhr.responseJSON ? xhr.responseJSON.msg : "Not applied", true); }});
+});
+
+var showStatus = function(el, text, error=false) {
+  el.toggleClass("error", error);
+  el.html('<span class="dot"></span>').append(document.createTextNode(text));
+}
+
+function ipForm(prefix, url) {
+  const field = k => $("#" + prefix + k);
+  const form = field("conf"), status = field("status");
+  const edits = EditFlow.form(form, status, form.find("button[type=submit]"));
+  function setMode(on) {
+    field("dhcpv").val(on ? "1" : "0");
+    field("mode").find("button").each(function() { $(this).attr("aria-pressed", String((this.dataset.dhcp === "1") === on)); });
+    form.find(".st").prop("disabled", on);
+    edits.check();
+  }
+  function render(d) {
+    status.empty();
+    FIELDS.forEach(k => field(k).val(d[k]));
+    setMode(!!d.dhcp);
+    edits.reset();
+  }
+  field("mode").find("button").on("click", function() { setMode(this.dataset.dhcp === "1"); });
+  form.on("submit", function(e) {
+    e.preventDefault();
+    const data = {dhcp: field("dhcpv").val() === "1"};
+    if (prefix) data.uuid = $("#profile").val();
+    FIELDS.forEach(k => data[k] = field(k).val().trim());
+    showStatus(status, "Applying...");
+    $.ajax({
+      url: url, type: "POST", data: JSON.stringify(data), contentType: "application/json", dataType: "json",
+      success: function() {
+        if (prefix) {
+          const saved = profiles.find(p => p.uuid === data.uuid);
+          Object.assign(saved, data);
+          if (data.dhcp) FIELDS.forEach(k => saved[k] = "");
+          if ($("#profile").val() !== data.uuid) return;
+          render(saved);
+          showStatus(status, saved.active ? "Applied. WiFi is reconnecting" : "Saved for the next connection");
+        } else {
+          edits.reset();
+          showStatus(status, "Applied. The adapter reconnects in a few seconds");
+          setTimeout(function() { $.get(url, {}, renderEthernet); }, 4000);
+        }
+      },
+      error: function(xhr) {
+        if (!prefix || $("#profile").val() === data.uuid)
+          showStatus(status, xhr.responseJSON ? xhr.responseJSON.msg : "Apply failed", true);
+      }
+    });
+  });
+  return render;
+}
+
+const hotspotUrl = "/api/network/hotspot";
+const hotspot = $("#hotspot"), hotspotState = $("#hotspot-state");
+let switching = false;
+function readHotspot() {
+  if (switching) return;
+  $.get(hotspotUrl, {}, function(d) {
+    if (switching) return;
+    const on = d.state === "on";
+    hotspot.text(on ? "Stop hotspot" : "Start hotspot").attr("aria-pressed", String(on))
+      .prop("disabled", !!d.reason || (!on && d.state !== "off"));
+    hotspotState.text(d.reason || d.state);
+  }).fail(function() {
+    if (!switching) {
+      hotspot.prop("disabled", true);
+      hotspotState.text("Check Settings → Wireless on the radio");
+    }
+  });
+}
+hotspot.on("click", function() {
+  const on = hotspot.attr("aria-pressed") !== "true";
+  if (!confirm(on ? "Leave the current WiFi network and start a hotspot? This page may disconnect." :
+                    "Stop the hotspot? All devices on it will disconnect.")) return;
+  switching = true;
+  hotspot.prop("disabled", true);
+  hotspotState.text("Switching WiFi. Check Settings → Wireless on the radio.");
+  $.ajax({url: hotspotUrl, type: "POST", timeout: X6100_WAIT_MS, contentType: "application/json", data: JSON.stringify({on: on}),
+    success: function() { switching = false; readHotspot(); },
+    error: function(xhr) {
+      switching = false;
+      if (xhr.responseJSON) hotspotState.text(xhr.responseJSON.msg);
+    }});
+});
+readHotspot();
+
+let profiles = [];
+const renderWifi = ipForm("wifi-", "/api/network/wifi");
+$("#profile").on("change", function() { renderWifi(profiles[this.selectedIndex]); });
+$.get("/api/network/wifi", {}, function(d) {
+  profiles = d.profiles;
+  $("#wifi-none").prop("hidden", !!profiles.length);
+  if (!profiles.length) return;
+  profiles.forEach(p => $("<option>").val(p.uuid).text(p.name + (p.active ? " (connected)" : "")).prop("selected", p.active).appendTo("#profile"));
+  $("#wifi-conf").prop("hidden", false);
+  $("#profile").trigger("change");
+}).fail(function() {
+  $("#wifi-none").text("Could not load saved WiFi networks.").prop("hidden", false);
+});
+
+const renderAdapter = ipForm("", "/api/network");
+var renderState = function(d) {
+  $("#none").prop("hidden", !!d.present);
+  $("#conf").prop("hidden", !d.present);
+  $("#iface").text(d.iface);
+  showStatus($("#state"), d.state, !d.connected);
+  $("#inuse").text(d.addr ? "In use: " + d.addr + (d.gateway ? ", gateway " + d.gateway : "") : "No address in use");
+}
+
+function renderEthernet(d) {
+  renderState(d);
+  renderAdapter(d);
+}
+
+/* An adapter plugged in: the form with its saved values; otherwise only the state */
+var poll = function() {
+  readHotspot();
+  $.get('/api/network', {}, function(d) { (d.present && $("#conf").prop("hidden") ? renderEthernet : renderState)(d); });
+}
+
+$.get('/api/network', {}, renderEthernet).fail(function(xhr) {
+  showStatus($("#status"), xhr.responseJSON ? xhr.responseJSON.msg : "Radio not reachable", true);
+});
+setInterval(poll, 3000);
+</script>
